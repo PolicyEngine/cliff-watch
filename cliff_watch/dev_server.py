@@ -14,6 +14,7 @@ from api._shared import (
     compute_household_types,
     compute_series_request,
     handle_options,
+    handle_post,
     metadata_response,
     parse_household_payload,
     read_json_body,
@@ -33,6 +34,10 @@ class DevApiHandler(BaseHTTPRequestHandler):
         send_error_json(self, 404, f"Unknown route: {self.path}")
 
     def do_POST(self) -> None:
+        if self.path == "/api/series":
+            handle_post(self, compute_series_request)
+            return
+
         try:
             payload = read_json_body(self)
 
@@ -40,8 +45,6 @@ class DevApiHandler(BaseHTTPRequestHandler):
                 response = {
                     "result": compute_household(parse_household_payload(payload))
                 }
-            elif self.path == "/api/series":
-                response = compute_series_request(payload)
             elif self.path == "/api/households":
                 response = compute_household_types(parse_household_payload(payload))
             else:

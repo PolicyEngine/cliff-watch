@@ -59,6 +59,7 @@ def compute_series(
         "data": data,
         "step_annual": series["step_annual"],
         "requested_step_annual": series["requested_step_annual"],
+        "step_adjusted": series["step_adjusted"],
         "max_earned_income": series["max_earned_income"],
         "requested_max_earned_income": series["requested_max_earned_income"],
         "truncated": series["truncated"],

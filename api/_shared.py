@@ -15,6 +15,7 @@ from cliff_watch.calculator import (
     DEFAULT_SERIES_MAX_EARNINGS,
     DEFAULT_SERIES_STEP,
     HouseholdInput,
+    SeriesBoundsError,
     calculate_household,
     calculate_household_types,
 )
@@ -226,6 +227,9 @@ def handle_post(
     try:
         payload = read_json_body(handler)
         response = builder(payload)
+    except SeriesBoundsError as exc:
+        send_error_json(handler, 400, str(exc))
+        return
     except Exception as exc:
         send_error_json(handler, 500, f"Calculation failed: {exc}")
         return
