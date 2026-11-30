@@ -48,6 +48,10 @@ class CalculatorDependencyError(RuntimeError):
     pass
 
 
+class SeriesBoundsError(ValueError):
+    """The requested earnings interval is empty or reversed."""
+
+
 @dataclass(frozen=True)
 class HouseholdMemberInput:
     age: int
@@ -1609,7 +1613,7 @@ def _series_axis(
     lower = max(0, int(lower_bound))
     upper = int(max_earned_income)
     if upper <= lower:
-        raise ValueError("The upper earnings bound must exceed the lower bound")
+        raise SeriesBoundsError("The upper earnings bound must exceed the lower bound")
     intervals = math.ceil((upper - lower) / max(1, step))
     return lower, upper, min(DEFAULT_SERIES_TARGET_POINTS, intervals + 1)
 
@@ -2177,6 +2181,9 @@ def calculate_income_series(
         "data": series,
         "requested_step_annual": step,
         "step_annual": max(point["step_annual"] for point in series),
+        "step_adjusted": (
+            min_earned_income is None and upper > max(1, step) * (point_count - 1)
+        ),
         "requested_max_earned_income": max_earned_income,
         "max_earned_income": series[-1]["earned_income"] if series else 0,
         "truncated": truncated,

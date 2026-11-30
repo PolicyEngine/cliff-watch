@@ -166,6 +166,25 @@ vercel --prod --force --yes --scope policy-engine
 With that variable set, browser requests go to the Modal backend's
 `/api/metadata`, `/api/calculate`, `/api/series`, and `/api/households` routes.
 
+## Earnings series bounds
+
+`POST /api/series` varies the primary earner's annual wages and holds other
+earners' wages fixed. Each returned `earned_income` is total household wages.
+
+- Omit `min_earned_income` or set it to `null` for the legacy full-range grid.
+  It starts the primary earner at zero and can extend and round up the requested
+  `max_earned_income`. The point target is 201. Rounding up the last endpoint
+  can produce 202 points.
+- Supply `min_earned_income`, including an explicit `0`, for an exact interval.
+  The lower bound is clamped to zero and both endpoints are included. The API
+  returns HTTP 400 if `max_earned_income` is at or below the effective lower
+  bound. The points are evenly spaced before rounding, with at most 201 points.
+
+The response reports the largest observed gap in `step_annual` and the
+requested step in `requested_step_annual`. `step_adjusted` is true when the
+full-range grid uses a larger step to meet the point target. The separate
+`truncated` and `truncation_reason` fields describe an incomplete series.
+
 ## Cold-start install
 
 Vercel's Python runtime ships a function's dependencies in its zip while the function totals 225 MiB or less. Past that, it installs the public packages into `/tmp` when an instance starts, before any of this app's code runs, and those packages leave the zip. `pyproject.toml` removes packages a household calculation never imports, so this function totals about 189 MiB and no install runs. The builder then fills the zip with bytecode up to 220 MiB. That fill shrinks as the function grows, and a preview with none of it took 38 to 42 seconds on first requests, a few seconds longer than previews with the fill and inside the routes' 60-second limit.
