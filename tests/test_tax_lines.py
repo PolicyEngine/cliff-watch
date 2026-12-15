@@ -116,20 +116,32 @@ def test_the_state_and_local_lines_hold_local_taxes_and_credits(
         )
         for payload in (_payload(state, zip_code, wage) for wage in (20_000, 60_000))
     )
+    series = {
+        point["earned_income"]: point
+        for point in calculate_income_series(
+            _payload(state, zip_code),
+            min_earned_income=20_000,
+            max_earned_income=60_000,
+            step=40_000,
+        )["data"]
+    }
     household, simulation = low
     credit = _engine_total(simulation, [local_credit])
     assert credit > 0
-    assert household["programs"]["state_refundable_credits"] == pytest.approx(
-        credit + _engine_total(simulation, ["household_refundable_state_tax_credits"]),
-        abs=0.05,
-    )
+    for lines in (household["programs"], series[20_000]):
+        assert lines["state_refundable_credits"] == pytest.approx(
+            credit
+            + _engine_total(simulation, ["household_refundable_state_tax_credits"]),
+            abs=0.05,
+        )
     household, simulation = high
     tax = _engine_total(simulation, [local_tax])
     assert tax > 0
-    assert household["totals"][
-        "state_taxes_before_refundable_credits"
-    ] == pytest.approx(
-        tax
-        + _engine_total(simulation, ["household_state_tax_before_refundable_credits"]),
-        abs=0.05,
-    )
+    for lines in (household["totals"], series[60_000]):
+        assert lines["state_taxes_before_refundable_credits"] == pytest.approx(
+            tax
+            + _engine_total(
+                simulation, ["household_state_tax_before_refundable_credits"]
+            ),
+            abs=0.05,
+        )

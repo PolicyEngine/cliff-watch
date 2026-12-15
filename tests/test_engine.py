@@ -70,7 +70,7 @@ def _situation(**overrides):
     return {
         "people": {
             "a": {"age": {YEAR: 40}, "employment_income": {YEAR: None}},
-            "b": {"age": {YEAR: 38}, "receives_wic": _periods()},
+            "b": {"age": {YEAR: 38}, "takes_up_wic_if_eligible": _periods()},
             "c": {"age": {YEAR: 5}},
         },
         "families": {"family": {"members": everyone}},
@@ -93,7 +93,7 @@ def test_kwargs_turn_periods_into_annual_values():
     # one value, which policyengine-us spreads back over the months.
     assert kwargs["people"] == [
         {"age": 40},
-        {"age": 38, "receives_wic": True},
+        {"age": 38, "takes_up_wic_if_eligible": True},
         {"age": 5},
     ]
     assert kwargs["spm_unit"] == {"is_tanf_enrolled": True}
@@ -474,6 +474,7 @@ def test_metadata_loads_without_the_engine():
     # takes longer than that on a cold instance.
     code = (
         "import sys; import api.metadata; "
+        "assert api.metadata.metadata_response()['series_revision']; "
         "loaded = {'policyengine', 'policyengine_us', 'policyengine_core'} & set(sys.modules); "
         "assert not loaded, loaded"
     )

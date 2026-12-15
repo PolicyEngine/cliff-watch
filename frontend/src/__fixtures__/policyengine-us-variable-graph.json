@@ -1,6 +1,6 @@
 {
   "source": "scripts/generate_variable_graph.py",
-  "policyengine_us_version": "2.229.3",
+  "policyengine_us_version": "2.229.4",
   "variables": {
     "age": {
       "entity": "person",
@@ -1248,11 +1248,6 @@
       "subtracts": []
     },
     "is_enrolled_in_ccdf": {
-      "entity": "person",
-      "adds": [],
-      "subtracts": []
-    },
-    "is_enrolled_in_head_start": {
       "entity": "person",
       "adds": [],
       "subtracts": []
@@ -2705,11 +2700,6 @@
       "adds": [],
       "subtracts": []
     },
-    "receives_wic": {
-      "entity": "person",
-      "adds": [],
-      "subtracts": []
-    },
     "recovery_rebate_credit": {
       "entity": "tax_unit",
       "adds": [
@@ -2895,11 +2885,6 @@
     },
     "short_term_capital_gains": {
       "entity": "person",
-      "adds": [],
-      "subtracts": []
-    },
-    "slcsp_rating_area": {
-      "entity": "household",
       "adds": [],
       "subtracts": []
     },
@@ -3103,6 +3088,11 @@
     },
     "takes_up_tanf_if_eligible": {
       "entity": "spm_unit",
+      "adds": [],
+      "subtracts": []
+    },
+    "takes_up_wic_if_eligible": {
+      "entity": "person",
       "adds": [],
       "subtracts": []
     },

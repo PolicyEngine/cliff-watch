@@ -13,7 +13,11 @@ import pytest
 
 pytest.importorskip("policyengine_us")
 
+from policyengine_us import Simulation
+
 from cliff_watch.calculator import (
+    build_household_situation,
+    calculate_household,
     calculate_income_series,
     household_input_from_dict,
 )
@@ -43,15 +47,17 @@ CASES = {
         "early_head_start",
         41_000,
     ),
-    "Texas parent of children 7 and 10": (
-        {"state": "TX", "people": [_adult(35), _child(7), _child(10)]},
+    "Florida parent of children 7 and 10": (
+        {"state": "FL", "people": [_adult(35), _child(7), _child(10)]},
         "free_school_meals",
         41_000,
     ),
 }
 
 
-@pytest.mark.parametrize("raw, program, all_year_wages", CASES.values(), ids=CASES.keys())
+@pytest.mark.parametrize(
+    "raw, program, all_year_wages", CASES.values(), ids=CASES.keys()
+)
 def test_a_family_with_snap_from_october_gets_three_twelfths(
     raw, program, all_year_wages
 ):
@@ -61,15 +67,50 @@ def test_a_family_with_snap_from_october_gets_three_twelfths(
         max_earned_income=all_year_wages + 5_000,
         step=500,
     )["data"]
-    year_of_program = series[0][program]
     assert series[0]["snap"] > 0
-    assert year_of_program > 0
+    assert series[-1]["snap"] == 0
+    with_snap, without_snap = series[0][program], series[-1][program]
+    if program == "free_school_meals":
+        # These wages still qualify the family for reduced-price meals.
+        assert with_snap > without_snap > 0
+    else:
+        assert with_snap > without_snap == 0
 
-    shares = [round(point[program] / year_of_program, 3) for point in series]
-    # A year, then three twelfths, then nothing, as wages rise.
+    shares = [
+        round((point[program] - without_snap) / (with_snap - without_snap), 3)
+        for point in series
+    ]
+    # SNAP's whole effect, then three twelfths of it, then none, as wages rise.
     assert list(dict.fromkeys(shares)) == [1, 0.25, 0]
     for point, share in zip(series, shares):
         assert (point["snap"] > 0) == (share > 0), point["earned_income"]
+
+
+def test_the_school_meals_line_holds_free_and_reduced_price_meals():
+    """A wage between the free and reduced-price income limits, with no SNAP."""
+    payload = household_input_from_dict(
+        {
+            "year": 2026,
+            "state": "FL",
+            "earned_income": 46_000,
+            "people": [_adult(35), _child(7), _child(10)],
+        }
+    )
+    simulation = Simulation(situation=build_household_situation(payload))
+    free, reduced = (
+        float(simulation.calculate(variable, 2026, map_to="household")[0])
+        for variable in ("free_school_meals", "reduced_price_school_meals")
+    )
+    assert free == 0
+    assert reduced > 0
+    point = calculate_income_series(
+        payload, min_earned_income=46_000, max_earned_income=46_500, step=500
+    )["data"][0]
+    for value in (
+        point["free_school_meals"],
+        calculate_household(payload)["programs"]["free_school_meals"],
+    ):
+        assert value == pytest.approx(reduced, abs=0.01)
 
 
 def test_school_meals_end_once_a_family_passes_every_income_test():

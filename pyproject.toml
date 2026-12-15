@@ -14,7 +14,7 @@ requires-python = ">=3.11"
 #   too, but that pin moves only when PolicyEngine certifies a national dataset
 #   with a newer policyengine-us. CliffWatch calculates single households and loads
 #   no dataset, so it leaves the extra out and pins the engine below.
-# - policyengine-us VERSION is the first release that prorates Head Start, Early Head
+# - policyengine-us 2.229.4 is the first release that prorates Head Start, Early Head
 #   Start and school meals by qualifying months (policyengine-us#10766).
 # - policyengine's `us` extra pins spm-calculator to this version as well.
 #
@@ -22,7 +22,7 @@ requires-python = ">=3.11"
 # the cold-start install: see "Cold-start install" in the README.
 dependencies = [
     "policyengine @ https://files.pythonhosted.org/packages/c2/5a/3b3e5411dbdd260fd822d6c9fb574250752f8c79d9a1cc8a8b64a24c14af/policyengine-6.28.3-py3-none-any.whl",
-    "policyengine-us==2.229.3",
+    "policyengine-us @ https://files.pythonhosted.org/packages/28/c0/fe5f34a08b7d70a7d1fa9ff10d1f176dd7b4add451b3988ad6261dfe4c6d/policyengine_us-2.229.4-py3-none-any.whl",
     "policyengine-core==3.49.10",
     "spm-calculator==1.1.0",
 ]

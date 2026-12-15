@@ -7,7 +7,7 @@ make that deployment show different amounts.
 
 from __future__ import annotations
 
-import re
+import ast
 import tomllib
 from pathlib import Path
 
@@ -20,8 +20,13 @@ ENGINE = {"policyengine", "policyengine-us", "policyengine-core", "spm-calculato
 
 
 def _pin(line: str) -> tuple[str, str]:
-    """A requirement's package and the one version it allows."""
+    """A requirement's package and the one version it allows.
+
+    policyengine's `us` extra pins its own policyengine-us and policyengine-core, so
+    an extra anywhere would fight the versions below it.
+    """
     requirement = Requirement(line)
+    assert not requirement.extras, line
     name = canonicalize_name(requirement.name)
     if requirement.url:
         wheel, version, *_ = parse_wheel_filename(requirement.url.rsplit("/", 1)[1])
@@ -47,8 +52,28 @@ def test_the_lock_holds_the_pinned_versions():
     assert locked == _pyproject_pins()
 
 
-@pytest.mark.parametrize("name", ["requirements.txt", "modal_app.py"])
-def test_other_installs_use_the_same_versions(name):
-    text = (REPO / name).read_text()
-    pattern = r"(?:policyengine|spm-calculator)[\w\[\]-]*\s*==[\w.]+"
-    assert dict(_pin(line) for line in re.findall(pattern, text)) == _pyproject_pins()
+def _requirements_lines() -> list[str]:
+    lines = (REPO / "requirements.txt").read_text().splitlines()
+    return [line for line in lines if line.strip() and not line.startswith("#")]
+
+
+def _modal_lines() -> list[str]:
+    """The strings modal_app.py passes to pip_install."""
+    tree = ast.parse((REPO / "modal_app.py").read_text())
+    [install] = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "pip_install"
+    ]
+    return [ast.literal_eval(argument) for argument in install.args]
+
+
+@pytest.mark.parametrize("lines", [_requirements_lines, _modal_lines])
+def test_other_installs_use_the_same_versions(lines):
+    engine = [
+        line for line in lines() if canonicalize_name(Requirement(line).name) in ENGINE
+    ]
+    assert len(engine) == len(ENGINE)
+    assert dict(_pin(line) for line in engine) == _pyproject_pins()

@@ -629,7 +629,7 @@ function buildPersonData(person, year) {
     takes_up_head_start_if_eligible: { [year]: true },
     takes_up_early_head_start_if_eligible: { [year]: true },
     is_enrolled_in_ccdf: { [year]: true },
-    receives_wic: { [`${year}-01`]: true },
+    takes_up_wic_if_eligible: { [`${year}-01`]: true },
     is_aca_ptc_eligible: { [year]: null },
     is_medicaid_eligible: { [year]: null },
     is_chip_eligible: { [year]: null },
@@ -782,7 +782,7 @@ export function buildSituation(payload, options = {}) {
     personData.is_enrolled_in_ccdf = {
       [year]: programIncluded(payload, 'child_care_subsidies', options.metadata),
     }
-    personData.receives_wic = Object.fromEntries(
+    personData.takes_up_wic_if_eligible = Object.fromEntries(
       Array.from({ length: 12 }, (_, month) => [
         `${year}-${String(month + 1).padStart(2, '0')}`,
         programIncluded(payload, 'wic', options.metadata),

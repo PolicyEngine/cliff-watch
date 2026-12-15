@@ -11,7 +11,7 @@ image = (
         "fastapi[standard]",
         # Same engine pins as pyproject.toml, which explains them.
         "policyengine==6.28.3",
-        "policyengine-us==2.229.3",
+        "policyengine-us==2.229.4",
         "policyengine-core==3.49.10",
         "spm-calculator==1.1.0",
     )

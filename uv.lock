@@ -283,7 +283,7 @@ requires-dist = [
     { name = "hypothesis", marker = "extra == 'dev'", specifier = ">=6" },
     { name = "policyengine", url = "https://files.pythonhosted.org/packages/c2/5a/3b3e5411dbdd260fd822d6c9fb574250752f8c79d9a1cc8a8b64a24c14af/policyengine-6.28.3-py3-none-any.whl" },
     { name = "policyengine-core", specifier = "==3.49.10" },
-    { name = "policyengine-us", specifier = "==2.229.3" },
+    { name = "policyengine-us", url = "https://files.pythonhosted.org/packages/28/c0/fe5f34a08b7d70a7d1fa9ff10d1f176dd7b4add451b3988ad6261dfe4c6d/policyengine_us-2.229.4-py3-none-any.whl" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=5" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.6" },
@@ -1606,8 +1606,8 @@ wheels = [
 
 [[package]]
 name = "policyengine-us"
-version = "2.229.3"
-source = { registry = "https://pypi.org/simple" }
+version = "2.229.4"
+source = { url = "https://files.pythonhosted.org/packages/28/c0/fe5f34a08b7d70a7d1fa9ff10d1f176dd7b4add451b3988ad6261dfe4c6d/policyengine_us-2.229.4-py3-none-any.whl" }
 dependencies = [
     { name = "microdf-python" },
     { name = "pandas" },
@@ -1616,10 +1616,28 @@ dependencies = [
     { name = "tables", marker = "sys_platform == 'never'" },
     { name = "tqdm" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e1/45/4b496396327d112fad6da5d77e06e924183ada12a12c51d20cf07d93648e/policyengine_us-2.229.3.tar.gz", hash = "sha256:0d0545c5cbe7290f7f1e2edea0e209d99e6f1b4b3c9190a7d22687b8f730ec7a", size = 23958233, upload-time = "2026-12-15T09:42:36.7Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/69/26/8e516413a3c7d3c5bce6f769320f0feafa197f897c01911499ad93e81fdb/policyengine_us-2.229.3-py3-none-any.whl", hash = "sha256:e075e9bbefc2b7fe7c7df104ae16d5f5e71dbfce56997af4a2e0bfec13513759", size = 18909774, upload-time = "2026-12-15T09:42:32.417Z" },
+    { url = "https://files.pythonhosted.org/packages/28/c0/fe5f34a08b7d70a7d1fa9ff10d1f176dd7b4add451b3988ad6261dfe4c6d/policyengine_us-2.229.4-py3-none-any.whl", hash = "sha256:6e3ccae3add36d8a2338594cf03ebbb8a36638abbbdae9997b58965d60f0d549" },
 ]
+
+[package.metadata]
+requires-dist = [
+    { name = "build", marker = "extra == 'dev'", specifier = ">=1.2.2.post1" },
+    { name = "coverage", marker = "extra == 'dev'", specifier = ">=7.9.2" },
+    { name = "furo", marker = "extra == 'dev'", specifier = ">=2024.8.6" },
+    { name = "hypothesis", marker = "extra == 'dev'", specifier = ">=6.100.0" },
+    { name = "jupyter-book", marker = "extra == 'dev'", specifier = ">=1.0.4.post1" },
+    { name = "microdf-python", specifier = ">=1.0.0" },
+    { name = "pandas", specifier = ">=3.0" },
+    { name = "policyengine-core", specifier = ">=3.40.0" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.9.0" },
+    { name = "setuptools", marker = "extra == 'dev'", specifier = ">=80.9.0" },
+    { name = "spm-calculator", specifier = ">=1.1.0,<1.2" },
+    { name = "tables", specifier = ">=3.9" },
+    { name = "towncrier", marker = "extra == 'dev'", specifier = ">=24.8.0" },
+    { name = "tqdm", specifier = ">=4.67.1" },
+]
+provides-extras = ["dev"]
 
 [[package]]
 name = "prompt-toolkit"

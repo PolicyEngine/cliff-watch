@@ -157,6 +157,11 @@ STATE_AND_LOCAL_CREDIT_VARIABLES = (
     "household_refundable_local_tax_credits",
 )
 
+# The school meals line holds the value of free and of reduced-price meals. A family
+# can get both in one year: free meals in the months it qualifies through SNAP, and
+# reduced-price meals in the others.
+SCHOOL_MEAL_VARIABLES = ("free_school_meals", "reduced_price_school_meals")
+
 # Everything the calculator reads from the engine in both of its paths, apart
 # from the variables that depend on the state (_engine_variables).
 ENGINE_VARIABLES = (
@@ -166,7 +171,7 @@ ENGINE_VARIABLES = (
     *STATE_AND_LOCAL_CREDIT_VARIABLES,
     "snap",
     "wic",
-    "free_school_meals",
+    *SCHOOL_MEAL_VARIABLES,
     "head_start",
     "early_head_start",
     "housing_assistance",
@@ -562,7 +567,7 @@ def _base_household_groups(
         person_data["is_enrolled_in_ccdf"] = {
             year: _program_included(payload, "child_care_subsidies")
         }
-        person_data["receives_wic"] = {
+        person_data["takes_up_wic_if_eligible"] = {
             f"{year}-{month:02d}": _program_included(payload, "wic")
             for month in range(1, 13)
         }
@@ -996,11 +1001,9 @@ def _simulate_core(payload: HouseholdInput) -> dict[str, Any]:
         year,
         map_to="household",
     )
-    free_school_meals = _calculate_variable(
-        simulation,
-        "free_school_meals",
-        year,
-        map_to="household",
+    free_school_meals = sum(
+        _calculate_variable(simulation, variable, year, map_to="household")
+        for variable in SCHOOL_MEAL_VARIABLES
     )
     head_start = _calculate_variable(
         simulation,
@@ -1603,14 +1606,8 @@ def calculate_income_series(
         ),
         point_count,
     )
-    free_school_meal_values = _normalize_series_values(
-        _calculate_variable_array(
-            simulation,
-            "free_school_meals",
-            payload.year,
-            map_to="household",
-        ),
-        point_count,
+    free_school_meal_values = _household_total_by_point(
+        simulation, SCHOOL_MEAL_VARIABLES, payload.year, point_count
     )
     head_start_values = _normalize_series_values(
         _calculate_variable_array(

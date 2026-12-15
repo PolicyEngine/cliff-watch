@@ -293,9 +293,9 @@ PROGRAM_DEFINITIONS = [
     },
     {
         "key": "free_school_meals",
-        "label": "Free school meals",
+        "label": "Free or reduced price school meals",
         "short_label": "Meals",
-        "description": "Modeled value of free school breakfast and lunch.",
+        "description": "Modeled value of free and reduced-price school breakfast and lunch.",
     },
     {
         "key": "head_start",
@@ -524,7 +524,7 @@ def build_state_program_overrides() -> dict[str, dict[str, dict[str, str]]]:
                 "description": f"Children's public health coverage through {state_name}'s CHIP program.",
             },
             "state_refundable_credits": {
-                "label": f"{state_name} refundable state tax credits",
+                "label": f"{state_name} state and local refundable tax credits",
                 "short_label": "State credits",
                 "description": f"Refundable state and local income tax credits modeled for {state_name}.",
             },

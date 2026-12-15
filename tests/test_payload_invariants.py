@@ -326,6 +326,14 @@ def test_variable_graph_snapshot_covers_python_builder(raw):
             )
 
 
+def test_the_snapshot_script_still_runs():
+    """The two tests above send people to the script when the snapshot goes stale."""
+    from scripts.generate_variable_graph import python_emitted_variables
+
+    snapshot = json.loads(SNAPSHOT.read_text())["variables"]
+    assert {name for _, name in python_emitted_variables()} <= snapshot.keys()
+
+
 # ---------------------------------------------------------------------------
 # Run built situations through the installed engine.
 
