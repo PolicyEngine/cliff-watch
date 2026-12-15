@@ -146,11 +146,14 @@ def _program_label_for_state(key: str, state_code: str | None = None) -> str:
 
 # The engine keeps local income, wage and occupational taxes apart from state taxes,
 # and New York City's and Montgomery County's refundable credits apart from state
-# credits. The chart shows each pair as one line.
+# credits. The chart shows each pair as one line. It also counts state payroll
+# contributions, such as California's State Disability Insurance, in employee payroll
+# tax beside Social Security and Medicare, so the state and local line takes them too.
 STATE_AND_LOCAL_TAX_VARIABLES = (
     "household_state_tax_before_refundable_credits",
     "local_income_tax_before_refundable_credits",
     "local_occupational_tax",
+    "employee_state_payroll_tax",
 )
 STATE_AND_LOCAL_CREDIT_VARIABLES = (
     "household_refundable_state_tax_credits",

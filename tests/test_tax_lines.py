@@ -1,9 +1,11 @@
-"""Local taxes and credits sit on the chart's state and local lines.
+"""Local taxes, local credits and state payroll contributions sit on the chart's state
+and local lines.
 
 policyengine-us keeps a place's income, wage and occupational taxes apart from its
-state's, and counts all of them in a household's total tax. CliffWatch takes the
-federal line as that total less the state and local line, so a local tax missing from
-the second would show as a federal tax.
+state's, counts state payroll contributions in employee payroll tax beside Social
+Security and Medicare, and counts all of them in a household's total tax. CliffWatch
+takes the federal line as that total less the state and local line, so a tax missing
+from the second would show as a federal tax.
 """
 
 from __future__ import annotations
@@ -26,7 +28,9 @@ from cliff_watch.calculator import (
 
 YEAR = 2026
 FEDERAL = (
-    "employee_payroll_tax",
+    "employee_social_security_tax",
+    "employee_medicare_tax",
+    "additional_medicare_tax",
     "self_employment_tax",
     "income_tax_before_refundable_credits",
     "dependent_income_tax",
@@ -43,6 +47,10 @@ PLACES = {
     "Denver": ("CO", "80202"),
     "Portland": ("OR", "97201"),
     "Dallas": ("TX", "75201"),
+    "Los Angeles": ("CA", "90012"),
+    "Honolulu": ("HI", "96813"),
+    "Newark": ("NJ", "07102"),
+    "Seattle": ("WA", "98104"),
 }
 
 
@@ -140,6 +148,39 @@ def test_the_state_and_local_lines_hold_local_taxes_and_credits(
     for lines in (household["totals"], series[60_000]):
         assert lines["state_taxes_before_refundable_credits"] == pytest.approx(
             tax
+            + _engine_total(
+                simulation,
+                [
+                    "household_state_tax_before_refundable_credits",
+                    "employee_state_payroll_tax",
+                ],
+            ),
+            abs=0.05,
+        )
+
+
+@pytest.mark.parametrize(
+    "state, zip_code, contribution",
+    [
+        ("CA", "90012", "ca_employee_state_payroll_tax"),
+        ("HI", "96813", "hi_employee_state_payroll_tax"),
+    ],
+)
+def test_the_state_and_local_line_holds_state_payroll_contributions(
+    state, zip_code, contribution
+):
+    """California's State Disability Insurance and Hawaii's Temporary Disability
+    Insurance come out of wages, so a $60,000 earner pays each."""
+    payload = _payload(state, zip_code, 60_000)
+    simulation = Simulation(situation=build_household_situation(payload))
+    paid = _engine_total(simulation, [contribution])
+    assert paid > 0
+    point = calculate_income_series(
+        payload, min_earned_income=60_000, max_earned_income=60_500, step=500
+    )["data"][0]
+    for lines in (calculate_household(payload)["totals"], point):
+        assert lines["state_taxes_before_refundable_credits"] == pytest.approx(
+            paid
             + _engine_total(
                 simulation, ["household_state_tax_before_refundable_credits"]
             ),
