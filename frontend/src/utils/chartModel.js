@@ -71,7 +71,7 @@ const costComponent = (key, label, stroke, fill) => ({
 
 export const SUPPORT_COMPONENTS = [
   supportComponent('federal_refundable_credits', 'Federal refundable tax credits', '#7C3AED', '#DDD6FE', { credit: true }),
-  supportComponent('state_refundable_credits', 'State refundable tax credits', '#6D28D9', '#C4B5FD', { credit: true }),
+  supportComponent('state_refundable_credits', 'State and local refundable tax credits', '#6D28D9', '#C4B5FD', { credit: true }),
   supportComponent('tanf', 'TANF', '#9A5A3C', '#D7AE8E'),
   supportComponent('snap', 'SNAP', '#4A9B68', '#9BD3A8'),
   supportComponent('wic', 'WIC', '#D17AA4', '#F1C4D8'),

@@ -144,13 +144,26 @@ def _program_label_for_state(key: str, state_code: str | None = None) -> str:
     return _program_definition_for_state(key, state_code)["label"]
 
 
+# The engine keeps local income, wage and occupational taxes apart from state taxes,
+# and New York City's and Montgomery County's refundable credits apart from state
+# credits. The chart shows each pair as one line.
+STATE_AND_LOCAL_TAX_VARIABLES = (
+    "household_state_tax_before_refundable_credits",
+    "local_income_tax_before_refundable_credits",
+    "local_occupational_tax",
+)
+STATE_AND_LOCAL_CREDIT_VARIABLES = (
+    "household_refundable_state_tax_credits",
+    "household_refundable_local_tax_credits",
+)
+
 # Everything the calculator reads from the engine in both of its paths, apart
 # from the variables that depend on the state (_engine_variables).
 ENGINE_VARIABLES = (
     "household_market_income",
     "household_tax_before_refundable_credits",
-    "household_state_tax_before_refundable_credits",
-    "household_refundable_state_tax_credits",
+    *STATE_AND_LOCAL_TAX_VARIABLES,
+    *STATE_AND_LOCAL_CREDIT_VARIABLES,
     "snap",
     "wic",
     "free_school_meals",
@@ -549,9 +562,6 @@ def _base_household_groups(
         person_data["is_enrolled_in_ccdf"] = {
             year: _program_included(payload, "child_care_subsidies")
         }
-        person_data["is_enrolled_in_head_start"] = {
-            year: _program_included(payload, "head_start")
-        }
         person_data["receives_wic"] = {
             f"{year}-{month:02d}": _program_included(payload, "wic")
             for month in range(1, 13)
@@ -786,6 +796,20 @@ def _normalize_series_values(
     raise ValueError(f"Expected {point_count} series values but received {len(values)}")
 
 
+def _household_total_by_point(
+    simulation: Any, variables: tuple[str, ...], year: int, point_count: int
+) -> list[float]:
+    """The household's total of several variables at each earnings point."""
+    columns = [
+        _normalize_series_values(
+            _calculate_variable_array(simulation, variable, year, map_to="household"),
+            point_count,
+        )
+        for variable in variables
+    ]
+    return [sum(values) for values in zip(*columns, strict=True)]
+
+
 def _person_display_labels(members: list[dict[str, Any]]) -> dict[str, str]:
     adult_count = 0
     child_count = 0
@@ -952,11 +976,9 @@ def _simulate_core(payload: HouseholdInput) -> dict[str, Any]:
         year,
         map_to="household",
     )
-    state_taxes_before_refundable_credits = _calculate_variable(
-        simulation,
-        "household_state_tax_before_refundable_credits",
-        year,
-        map_to="household",
+    state_taxes_before_refundable_credits = sum(
+        _calculate_variable(simulation, variable, year, map_to="household")
+        for variable in STATE_AND_LOCAL_TAX_VARIABLES
     )
     federal_taxes_before_refundable_credits = max(
         0.0,
@@ -1040,11 +1062,9 @@ def _simulate_core(payload: HouseholdInput) -> dict[str, Any]:
         year,
         map_to="tax_unit",
     )
-    state_refundable_credits = _calculate_variable(
-        simulation,
-        "household_refundable_state_tax_credits",
-        year,
-        map_to="household",
+    state_refundable_credits = sum(
+        _calculate_variable(simulation, variable, year, map_to="household")
+        for variable in STATE_AND_LOCAL_CREDIT_VARIABLES
     )
     tanf = _calculate_tanf_amount(simulation, payload)
     if payload.state in CCDF_MODELED_STATES:
@@ -1550,14 +1570,8 @@ def calculate_income_series(
         ),
         point_count,
     )
-    state_tax_values = _normalize_series_values(
-        _calculate_variable_array(
-            simulation,
-            "household_state_tax_before_refundable_credits",
-            payload.year,
-            map_to="household",
-        ),
-        point_count,
+    state_tax_values = _household_total_by_point(
+        simulation, STATE_AND_LOCAL_TAX_VARIABLES, payload.year, point_count
     )
     federal_refundable_credit_values = _normalize_series_values(
         _calculate_variable_array(
@@ -1568,14 +1582,8 @@ def calculate_income_series(
         ),
         point_count,
     )
-    state_refundable_credit_values = _normalize_series_values(
-        _calculate_variable_array(
-            simulation,
-            "household_refundable_state_tax_credits",
-            payload.year,
-            map_to="household",
-        ),
-        point_count,
+    state_refundable_credit_values = _household_total_by_point(
+        simulation, STATE_AND_LOCAL_CREDIT_VARIABLES, payload.year, point_count
     )
     snap_values = _normalize_series_values(
         _calculate_variable_array(

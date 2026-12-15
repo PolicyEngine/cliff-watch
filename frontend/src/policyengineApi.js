@@ -87,7 +87,7 @@ const DEFAULT_PUBLIC_ASSISTANCE_PROGRAM_OPTIONS = [
   { key: 'chip', label: 'Medicaid for children / CHIP' },
   { key: 'aca_ptc', label: 'Health Insurance Marketplace Subsidy' },
   { key: 'federal_refundable_credits', label: 'Federal refundable tax credits' },
-  { key: 'state_refundable_credits', label: 'State refundable tax credits' },
+  { key: 'state_refundable_credits', label: 'State and local refundable tax credits' },
   { key: 'ssi', label: 'Supplemental Security Income (SSI)' },
 ]
 
@@ -629,7 +629,6 @@ function buildPersonData(person, year) {
     takes_up_head_start_if_eligible: { [year]: true },
     takes_up_early_head_start_if_eligible: { [year]: true },
     is_enrolled_in_ccdf: { [year]: true },
-    is_enrolled_in_head_start: { [year]: true },
     receives_wic: { [`${year}-01`]: true },
     is_aca_ptc_eligible: { [year]: null },
     is_medicaid_eligible: { [year]: null },
@@ -782,9 +781,6 @@ export function buildSituation(payload, options = {}) {
     }
     personData.is_enrolled_in_ccdf = {
       [year]: programIncluded(payload, 'child_care_subsidies', options.metadata),
-    }
-    personData.is_enrolled_in_head_start = {
-      [year]: programIncluded(payload, 'head_start', options.metadata),
     }
     personData.receives_wic = Object.fromEntries(
       Array.from({ length: 12 }, (_, month) => [

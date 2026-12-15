@@ -220,8 +220,8 @@ python3 -m cliff_watch.calculator examples/sample_household.json --mode series
 - Head Start, Early Head Start and school meals cover part of the year for a family that qualifies only through monthly assistance such as SNAP. policyengine-us counts them from the family's first month of that assistance through December ([PolicyEngine/policyengine-us#10766](https://github.com/PolicyEngine/policyengine-us/pull/10766)). USDA updates SNAP's income limits and benefits each October, so just past the limits that apply in January, a family can get three months of SNAP and three twelfths of a year of these programs.
 - The modeled bundle is intentionally narrower than every possible administrative program.
 - Every adult counts as working 40 hours a week at every earnings level, including zero, because the form doesn't ask about hours. Work tests therefore pass: SNAP's time limit, child care activity tests and, from 2027, Medicaid's community engagement test.
-- A household that selects TANF counts as enrolled at every earnings level, even where the calculated grant is zero, so rules that favor enrolled families apply throughout, such as Nebraska's waived child care fee. Florida's extra earnings disregard ignores enrollment and follows the engine's new-applicant rule, so TANF for a Florida family of three stops as earnings pass about $4,700.
-- State and local taxes include Maryland's county income tax, at the rate of the county the API resolves from the ZIP.
+- A household that selects TANF counts as enrolled at every earnings level, even where the calculated grant is zero, so rules that favor enrolled families apply throughout, such as Nebraska's waived child care fee and Florida's extra earnings disregard.
+- State and local taxes include the local taxes policyengine-us derives from a household's county: New York City's income tax, Maryland's and Indiana's county income taxes, Louisville's and Lexington's occupational taxes, and Multnomah County's preschool tax in Oregon. The engine needs to know more than a county for other local taxes, such as Philadelphia's wage tax, so the chart leaves them out.
 
 ## License
 

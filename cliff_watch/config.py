@@ -94,9 +94,9 @@ STATE_INFO = [
 
 STATE_NAME_BY_CODE = {item["code"]: item["name"] for item in STATE_INFO}
 
-# States with a modeled CCDF child care subsidy in policyengine-us. For all
-# other states the aggregate returns 0 no matter what, so we skip computing
-# and reporting it to avoid showing a misleading empty line.
+# The states where CliffWatch shows a CCDF child care subsidy. policyengine-us models
+# one in every state and DC; nobody has checked the other 41 in CliffWatch, so it
+# leaves the subsidy out there.
 CCDF_MODELED_STATES = frozenset(
     {"CA", "CO", "DE", "MA", "ME", "NE", "NH", "PA", "RI", "VT"}
 )
@@ -341,9 +341,9 @@ PROGRAM_DEFINITIONS = [
     },
     {
         "key": "state_refundable_credits",
-        "label": "State refundable tax credits",
+        "label": "State and local refundable tax credits",
         "short_label": "State credits",
-        "description": "Modeled refundable state income tax credits combined.",
+        "description": "Modeled refundable state and local income tax credits combined.",
     },
     {
         "key": "medicaid",
@@ -485,7 +485,7 @@ PUBLIC_ASSISTANCE_PROGRAM_OPTIONS = [
     },
     {
         "key": "state_refundable_credits",
-        "label": "State refundable tax credits",
+        "label": "State and local refundable tax credits",
     },
     {
         "key": "ssi",
@@ -526,7 +526,7 @@ def build_state_program_overrides() -> dict[str, dict[str, dict[str, str]]]:
             "state_refundable_credits": {
                 "label": f"{state_name} refundable state tax credits",
                 "short_label": "State credits",
-                "description": f"Refundable state income tax credits modeled for {state_name}.",
+                "description": f"Refundable state and local income tax credits modeled for {state_name}.",
             },
         }
         if state_code in CCDF_MODELED_STATES:

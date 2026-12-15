@@ -70,3 +70,24 @@ def test_a_family_with_snap_from_october_gets_three_twelfths(
     assert list(dict.fromkeys(shares)) == [1, 0.25, 0]
     for point, share in zip(series, shares):
         assert (point["snap"] > 0) == (share > 0), point["earned_income"]
+
+
+def test_school_meals_end_once_a_family_passes_every_income_test():
+    """policyengine-us gives free school meals to any child marked as enrolled in Head
+    Start, so an enrollment input would hold them at every wage."""
+    [low, high] = calculate_income_series(
+        household_input_from_dict(
+            {
+                "year": 2026,
+                "state": "TX",
+                "people": [_adult(35), _child(4), _child(7)],
+            }
+        ),
+        min_earned_income=20_000,
+        max_earned_income=90_000,
+        step=70_000,
+    )["data"]
+    assert low["free_school_meals"] > 0
+    assert low["head_start"] > 0
+    assert high["free_school_meals"] == 0
+    assert high["head_start"] == 0
