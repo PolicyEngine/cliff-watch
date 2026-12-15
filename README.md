@@ -1,6 +1,6 @@
 # Benefit Cliff Calculator
 
-This repo is a dynamic benefit cliff calculator for comparing modeled household resources across earnings levels and across states using individually entered household members and ages. It keeps the lightweight repo shape of [`tanf-calculator`](https://github.com/PolicyEngine/tanf-calculator), but swaps the static precompute grid for an on-demand PolicyEngine-backed API.
+CliffWatch compares modeled household resources across earnings levels and states. Users can open a precomputed chart for a sampled household or enter their own household for an on-demand PolicyEngine calculation.
 
 ## What This Repo Does
 
@@ -33,17 +33,18 @@ Because differencing is linear, the marginal tax rate decomposes exactly: each p
 
 | Layer | Technology |
 | --- | --- |
-| Frontend | React 18, Vite 5, Recharts, react-simple-maps |
+| Frontend | Next.js static export, React, Recharts |
 | Runtime calculations | Python, `calculate_household` from [policyengine.py](https://github.com/PolicyEngine/policyengine.py), which runs [PolicyEngine US](https://github.com/PolicyEngine/policyengine-us) |
 | Local API | built-in `http.server` wrapper around shared compute helpers |
 | Deploy target | static frontend + serverless-style `api/` handlers |
 
-The important product constraint is that we do **not** precompute every state, income point, and program combination. Instead:
+CliffWatch calculates custom households on demand and caches repeated requests in memory by input signature.
 
-1. the frontend stays static
-2. household, state, and series requests are computed on demand
-3. repeated requests are cached in memory by input signature
-4. only metadata is effectively static
+**Try a sample household** opens a chart from the shared wizard’s 2024 US microdata catalog. The catalog supplies the state. CliffWatch uses an editable example ZIP from that state or keeps the user’s ZIP if it matches. An example ZIP is the most populous single-county residential ZIP in the state that the wizard recognizes, using the bundled 2020 Census lookup.
+
+For a sample with an example ZIP, CliffWatch downloads the selected household’s earnings curve, including the more closely spaced observations around each cliff. Its share link opens the same chart. The browser checks the calculation inputs and model revision. It can reopen a finished chart from browser storage. For an older link without a sample ID, the browser looks for a match locally using the state’s chart file. Custom inputs, missing intervals and model revisions without matching results use the live calculator.
+
+After changing the model, ZIP data, sample catalog or refinement intervals, install the frontend dependencies and run `uv run python -m scripts.build_sample_charts` from the repository root. Commit the regenerated state bundles with the change. The frontend extracts individual chart files from those bundles during development and production builds. CI checks that every catalog slot and every requested cliff interval has a saved result.
 
 More detail is in [COMPUTE_STRATEGY.md](COMPUTE_STRATEGY.md).
 
@@ -66,7 +67,15 @@ Install the locked environment Vercel deploys:
 uv sync --extra dev
 ```
 
-The calculator runs on `pe.us.calculate_household` from [policyengine.py](https://github.com/PolicyEngine/policyengine.py). `pyproject.toml` pins `policyengine`, whose `us` extra pins `policyengine-us`, `policyengine-core` and `spm-calculator` exactly, and `uv.lock` locks the rest. `GET /api/metadata` reports the deployed versions under `engine`. Bump the pin on purpose: engine releases change displayed numbers, so compare `/api/series` output before and after. A bump that moves `policyengine-us` also moves its wheel URL in `pyproject.toml`, and `uv lock` fails until the two agree.
+The calculator runs on `pe.us.calculate_household` from [policyengine.py](https://github.com/PolicyEngine/policyengine.py). `pyproject.toml` pins `policyengine` and the engine (`policyengine-us`, `policyengine-core`, `spm-calculator`) exactly, with the reason for each pin, and `uv.lock` locks the rest. `requirements.txt` and `modal_app.py` repeat the four pins, and `tests/test_engine_pins.py` fails when they disagree. `GET /api/metadata` reports the deployed versions under `engine`. Bump a pin on purpose: engine releases change displayed numbers, so compare `/api/series` output before and after.
+
+policyengine.py warns at import when the installed `policyengine-us` differs from the release its national dataset was certified with, and it calculates with the installed one. CliffWatch loads no dataset, so `cliff_watch/engine.py` hides that warning.
+
+To calculate with a local `policyengine-us` checkout, install it into the environment. CliffWatch then calculates sample charts with that checkout as well.
+
+```bash
+uv pip install -e ../policyengine-us
+```
 
 ### 2. Frontend setup
 
@@ -114,7 +123,9 @@ graph; regenerate it after changing either builder or the pinned
 uv run python scripts/generate_variable_graph.py
 ```
 
-Opt-in live checks post built situations to api.policyengine.org:
+Opt-in live checks post built situations to api.policyengine.org. They send no
+credential, so they stop working once the Public API accepts only PolicyEngine's
+own servers:
 
 ```bash
 POLICYENGINE_LIVE_API=1 uv run pytest tests/test_live_policyengine_api.py
@@ -180,9 +191,7 @@ A series response carries a `location` block saying which county the calculation
 
 The small-area rent variables read the ZIP too, but no household takes up housing assistance. CliffWatch has no input for whether a household holds a voucher (#30), and its rent field also takes mortgage payments, so wherever the ZIP carries a payment standard the engine would otherwise pay a voucher's subsidy to renters and homeowners alike.
 
-policyengine-us finds a county's ACA rating area by joining the county's code to its `aca_rating_areas.csv`, and it gives rating area 1 to any county the join misses. That file spells 31 counties differently from their codes: `BAYLOR_TX` for `BAYLOR_COUNTY_TX`, `DONA_ANA_NM` for `DOÑA_ANA_COUNTY_NM`, and the former Valdez-Cordova and Wade Hampton rows for the census areas that replaced them. `RATING_AREA_OVERRIDES` in `cliff_watch/zip_county.py` sends those counties' rating areas with the county. Oglala Lakota County, South Dakota, has no row under any name and keeps rating area 1. `tests/test_zip_county_engine.py` fails when an engine update changes those rows or fixes the names, so the list goes when the gap does.
-
-policyengine-us has no benchmark premium for three counties: Calhoun and Edgefield in South Carolina, and Gulf in Florida. A household there reads no premium tax credit, so `location.has_benchmark_premium` turns false and the results page says so. `tests/test_zip_county_engine.py` compares that list with the engine and fails when an engine update adds those rating areas, so the note goes when the gap does.
+policyengine-us finds a county's ACA rating area by joining the county's code to its rating-area files, and it gives rating area 1 to any county the join misses. `tests/test_zip_county_engine.py` fails if an engine update leaves any county in the table without a rating area or a benchmark premium.
 
 `scripts/build_zip_county.py` builds `cliff_watch/data/zip_county.json.gz`. It reads the [Census 2020 ZCTA-county relationship file](https://www.census.gov/geographies/reference-files/time-series/geo/relationship-files.html), [2020 DHC table P1](https://api.census.gov/data/2020/dec/dhc) at summary level 881, [GeoNames US postal codes](https://www.geonames.org/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the table keeps each ZIP's county and drops the rest) and the UDS Mapper ZIP-to-ZCTA crosswalk as `policyengine-us-data` stored it. The script's docstring lists the sources, and the table's `meta` block records each downloaded file's hash.
 
@@ -208,6 +217,7 @@ python3 -m cliff_watch.calculator examples/sample_household.json --mode series
 - Earnings are assigned to the first adult and held constant over the year.
 - A second adult is treated as a spouse, and later adults are modeled as additional household members in the same household unit.
 - The form has no county field. The API resolves the county from the ZIP, as [County from ZIP](#county-from-zip) describes.
+- Head Start, Early Head Start and school meals cover part of the year for a family that qualifies only through monthly assistance such as SNAP. policyengine-us counts them from the family's first month of that assistance through December ([PolicyEngine/policyengine-us#10766](https://github.com/PolicyEngine/policyengine-us/pull/10766)). USDA updates SNAP's income limits and benefits each October, so just past the limits that apply in January, a family can get three months of SNAP and three twelfths of a year of these programs.
 - The modeled bundle is intentionally narrower than every possible administrative program.
 - Every adult counts as working 40 hours a week at every earnings level, including zero, because the form doesn't ask about hours. Work tests therefore pass: SNAP's time limit, child care activity tests and, from 2027, Medicaid's community engagement test.
 - A household that selects TANF counts as enrolled at every earnings level, even where the calculated grant is zero, so rules that favor enrolled families apply throughout, such as Nebraska's waived child care fee. Florida's extra earnings disregard ignores enrollment and follows the engine's new-applicant rule, so TANF for a Florida family of three stops as earnings pass about $4,700.

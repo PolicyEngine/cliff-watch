@@ -74,10 +74,6 @@ KNOWN_COMPUTED_INPUTS = {
         "Set to the household's utility bills. The formula applies Los Angeles "
         "County's schedule by bedroom count and gives 0 elsewhere."
     ),
-    "is_ccdf_reason_for_care_eligible": (
-        "Set to True, the value the formula gives when meets_ccdf_activity_test "
-        "holds, which the builders also set to True."
-    ),
     "is_full_time_student": (
         "Entered for each person; the formula infers it from school enrollment."
     ),
@@ -87,12 +83,13 @@ KNOWN_COMPUTED_INPUTS = {
         "makes SNAP and WIC categorically eligible, so the builders leave that "
         "one unset."
     ),
-    "slcsp_rating_area": (
-        "Set only for the 31 counties in RATING_AREA_OVERRIDES, to the rating "
-        "area the engine's aca_rating_areas.csv holds for them under another "
-        "name. The formula joins the county's code to that file, misses these "
-        "names and gives rating area 1. Python only: the JS builder doesn't "
-        "carry this map."
+    "social_security_disability": (
+        "The SSDI each person enters. The formula applies reform levers to the "
+        "engine's own base amount, and an input replaces the result."
+    ),
+    "social_security_retirement": (
+        "The Social Security the household enters. The formula applies reform "
+        "levers to the engine's own base amount, and an input replaces the result."
     ),
     "state_name": "The household's state as entered.",
 }

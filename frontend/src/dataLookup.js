@@ -434,17 +434,21 @@ export async function calculateStateResult(inputs, metadata) {
   return response.result
 }
 
-export async function calculateSeries(inputs, metadata, options = {}) {
+export function buildSeriesPayload(inputs, metadata, options = {}) {
   const normalized = normalizeInputs(inputs, metadata)
   const payload = buildHouseholdPayload(inputs, metadata)
   payload.max_earned_income = Math.round(
     options.maxEarnedIncome ?? normalized.chart_max_earned_income,
   )
   payload.step = options.step || metadata?.defaults?.series_step || 2500
-  if (options.minEarnedIncome) {
+  if (options.minEarnedIncome != null) {
     payload.min_earned_income = Math.max(0, Math.round(options.minEarnedIncome))
   }
-  return postJson('/api/series', payload, {
+  return payload
+}
+
+export async function calculateSeries(inputs, metadata, options = {}) {
+  return postJson('/api/series', buildSeriesPayload(inputs, metadata, options), {
     retryDelaysMs: options.retryDelaysMs,
   })
 }

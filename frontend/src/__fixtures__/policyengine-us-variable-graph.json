@@ -1,6 +1,6 @@
 {
   "source": "scripts/generate_variable_graph.py",
-  "policyengine_us_version": "2.2.1",
+  "policyengine_us_version": "2.229.3",
   "variables": {
     "age": {
       "entity": "person",
@@ -27,9 +27,6 @@
     "ak_permanent_fund_dividend": {
       "entity": "person",
       "adds": [],
-      "adds_parameters": [
-        "gov.states.ak.dor.permanent_fund_dividend"
-      ],
       "subtracts": []
     },
     "al_ccsp": {
@@ -206,11 +203,17 @@
       "adds": [],
       "subtracts": []
     },
+    "ca_middle_class_tax_refund": {
+      "entity": "tax_unit",
+      "adds": [],
+      "subtracts": []
+    },
     "ca_refundable_credits": {
       "entity": "tax_unit",
       "adds": [
         "ca_eitc",
         "ca_foster_youth_tax_credit",
+        "ca_middle_class_tax_refund",
         "ca_sf_wftc",
         "ca_yctc"
       ],
@@ -329,6 +332,16 @@
       "subtracts": []
     },
     "chip_premium": {
+      "entity": "tax_unit",
+      "adds": [],
+      "subtracts": []
+    },
+    "claim_of_right_credit": {
+      "entity": "tax_unit",
+      "adds": [],
+      "subtracts": []
+    },
+    "co_amt": {
       "entity": "tax_unit",
       "adds": [],
       "subtracts": []
@@ -589,6 +602,16 @@
       "adds": [],
       "subtracts": []
     },
+    "dependent_income_tax": {
+      "entity": "person",
+      "adds": [],
+      "subtracts": []
+    },
+    "disability_benefits": {
+      "entity": "person",
+      "adds": [],
+      "subtracts": []
+    },
     "dividend_income": {
       "entity": "person",
       "adds": [
@@ -611,9 +634,15 @@
       "adds": [],
       "subtracts": []
     },
+    "employer_payroll_tax_fixed_employer_cost_change": {
+      "entity": "person",
+      "adds": [],
+      "subtracts": []
+    },
     "employment_income": {
       "entity": "person",
       "adds": [
+        "employer_payroll_tax_fixed_employer_cost_change",
         "employment_income_before_lsr",
         "employment_income_behavioral_response"
       ],
@@ -625,6 +654,11 @@
       "subtracts": []
     },
     "employment_income_behavioral_response": {
+      "entity": "person",
+      "adds": [],
+      "subtracts": []
+    },
+    "estate_income": {
       "entity": "person",
       "adds": [],
       "subtracts": []
@@ -673,6 +707,13 @@
     },
     "ga_caps": {
       "entity": "spm_unit",
+      "adds": [
+        "ga_caps_child_payment"
+      ],
+      "subtracts": []
+    },
+    "ga_caps_child_payment": {
+      "entity": "person",
       "adds": [],
       "subtracts": []
     },
@@ -702,6 +743,11 @@
     },
     "ga_tanf": {
       "entity": "spm_unit",
+      "adds": [],
+      "subtracts": []
+    },
+    "gambling_winnings": {
+      "entity": "person",
       "adds": [],
       "subtracts": []
     },
@@ -757,6 +803,11 @@
       ],
       "subtracts": []
     },
+    "hi_claim_of_right_credit": {
+      "entity": "tax_unit",
+      "adds": [],
+      "subtracts": []
+    },
     "hi_eitc": {
       "entity": "tax_unit",
       "adds": [],
@@ -777,6 +828,7 @@
       "adds": [
         "hi_act_115_rebate",
         "hi_cdcc",
+        "hi_claim_of_right_credit",
         "hi_eitc",
         "hi_food_excise_credit",
         "hi_tax_credit_for_low_income_household_renters"
@@ -805,14 +857,20 @@
         "alimony_income",
         "capital_gains",
         "debt_relief",
+        "disability_benefits",
         "dividend_income",
         "employment_income",
+        "estate_income",
         "farm_operations_income",
         "farm_rent_income",
+        "gambling_winnings",
         "gi_cash_assistance",
         "illicit_income",
         "interest_income",
+        "military_retirement_income",
         "miscellaneous_income",
+        "non_sch_d_capital_gains",
+        "other_net_gain_person",
         "partnership_s_corp_income",
         "pension_income",
         "rental_income",
@@ -851,13 +909,13 @@
         "mo_refundable_credits",
         "ms_refundable_credits",
         "mt_refundable_credits",
+        "nc_refundable_credits",
         "nd_refundable_credits",
         "ne_refundable_credits",
         "nh_refundable_credits",
         "nj_refundable_credits",
         "nm_refundable_credits",
         "ny_refundable_credits",
-        "nyc_refundable_credits",
         "oh_refundable_credits",
         "ok_refundable_credits",
         "or_refundable_credits",
@@ -884,6 +942,7 @@
     "household_tax_before_refundable_credits": {
       "entity": "household",
       "adds": [
+        "dependent_income_tax",
         "employee_payroll_tax",
         "flat_tax",
         "household_state_tax_before_refundable_credits",
@@ -976,6 +1035,11 @@
       "adds": [],
       "subtracts": []
     },
+    "id_pbf": {
+      "entity": "tax_unit",
+      "adds": [],
+      "subtracts": []
+    },
     "id_refundable_credits": {
       "entity": "tax_unit",
       "adds": [
@@ -1038,6 +1102,11 @@
       "adds": [],
       "subtracts": []
     },
+    "il_property_tax_rebate": {
+      "entity": "tax_unit",
+      "adds": [],
+      "subtracts": []
+    },
     "il_refundable_credits": {
       "entity": "tax_unit",
       "adds": [
@@ -1045,7 +1114,8 @@
         "il_eitc",
         "il_income_tax_rebate",
         "il_pass_through_entity_tax_credit",
-        "il_pass_through_withholding"
+        "il_pass_through_withholding",
+        "il_property_tax_rebate"
       ],
       "subtracts": []
     },
@@ -1069,6 +1139,11 @@
       "adds": [],
       "subtracts": []
     },
+    "in_automatic_refund_rebate": {
+      "entity": "tax_unit",
+      "adds": [],
+      "subtracts": []
+    },
     "in_ccdf": {
       "entity": "spm_unit",
       "adds": [],
@@ -1081,6 +1156,11 @@
       ],
       "subtracts": []
     },
+    "in_county_tax": {
+      "entity": "tax_unit",
+      "adds": [],
+      "subtracts": []
+    },
     "in_eitc": {
       "entity": "tax_unit",
       "adds": [],
@@ -1091,10 +1171,17 @@
       "adds": [],
       "subtracts": []
     },
+    "in_lake_county_residential_income_tax_credit": {
+      "entity": "tax_unit",
+      "adds": [],
+      "subtracts": []
+    },
     "in_refundable_credits": {
       "entity": "tax_unit",
       "adds": [
+        "in_automatic_refund_rebate",
         "in_eitc",
+        "in_lake_county_residential_income_tax_credit",
         "in_unified_elderly_tax_credit"
       ],
       "subtracts": []
@@ -1123,6 +1210,7 @@
       "entity": "tax_unit",
       "adds": [
         "cdcc",
+        "claim_of_right_credit",
         "eitc",
         "recovery_rebate_credit",
         "refundable_american_opportunity_credit",
@@ -1145,11 +1233,6 @@
       "subtracts": []
     },
     "is_blind": {
-      "entity": "person",
-      "adds": [],
-      "subtracts": []
-    },
-    "is_ccdf_reason_for_care_eligible": {
       "entity": "person",
       "adds": [],
       "subtracts": []
@@ -1319,9 +1402,13 @@
       "entity": "tax_unit",
       "adds": [
         "de_wilmington_earned_income_tax",
+        "in_county_tax",
+        "md_local_income_tax_before_refundable_credits",
         "mo_kansas_city_earnings_tax",
         "mo_st_louis_earnings_tax",
         "ny_yonkers_income_tax",
+        "nyc_income_tax_before_refundable_credits",
+        "or_multnomah_pfa_tax",
         "pa_philadelphia_wage_tax"
       ],
       "subtracts": []
@@ -1506,11 +1593,6 @@
       "adds": [],
       "subtracts": []
     },
-    "md_montgomery_eitc": {
-      "entity": "tax_unit",
-      "adds": [],
-      "subtracts": []
-    },
     "md_refundable_cdcc": {
       "entity": "tax_unit",
       "adds": [],
@@ -1520,7 +1602,6 @@
       "entity": "tax_unit",
       "adds": [
         "md_ctc",
-        "md_montgomery_eitc",
         "md_refundable_cdcc",
         "md_refundable_eitc"
       ],
@@ -1684,6 +1765,29 @@
       ],
       "subtracts": []
     },
+    "mi_surtax": {
+      "entity": "tax_unit",
+      "adds": [],
+      "subtracts": []
+    },
+    "military_retirement_income": {
+      "entity": "person",
+      "adds": [
+        "military_retirement_pay",
+        "military_retirement_pay_survivors"
+      ],
+      "subtracts": []
+    },
+    "military_retirement_pay": {
+      "entity": "person",
+      "adds": [],
+      "subtracts": []
+    },
+    "military_retirement_pay_survivors": {
+      "entity": "person",
+      "adds": [],
+      "subtracts": []
+    },
     "miscellaneous_income": {
       "entity": "person",
       "adds": [],
@@ -1766,6 +1870,13 @@
     },
     "mo_kansas_city_earnings_tax": {
       "entity": "tax_unit",
+      "adds": [
+        "mo_kansas_city_earnings_tax_person"
+      ],
+      "subtracts": []
+    },
+    "mo_kansas_city_earnings_tax_person": {
+      "entity": "person",
       "adds": [],
       "subtracts": []
     },
@@ -1783,6 +1894,13 @@
     },
     "mo_st_louis_earnings_tax": {
       "entity": "tax_unit",
+      "adds": [
+        "mo_st_louis_earnings_tax_person"
+      ],
+      "subtracts": []
+    },
+    "mo_st_louis_earnings_tax_person": {
+      "entity": "person",
       "adds": [],
       "subtracts": []
     },
@@ -1803,7 +1921,7 @@
       ],
       "subtracts": []
     },
-    "ms_income_tax_before_credits_unit": {
+    "ms_income_tax_before_refundable_credits": {
       "entity": "tax_unit",
       "adds": [],
       "subtracts": []
@@ -1845,10 +1963,16 @@
       "adds": [],
       "subtracts": []
     },
+    "mt_income_tax_rebate": {
+      "entity": "person",
+      "adds": [],
+      "subtracts": []
+    },
     "mt_refundable_credits": {
       "entity": "person",
       "adds": [
         "mt_elderly_homeowner_or_renter_credit",
+        "mt_income_tax_rebate",
         "mt_refundable_credits_before_renter_credit"
       ],
       "subtracts": []
@@ -1872,9 +1996,21 @@
       ],
       "subtracts": []
     },
-    "nc_income_tax": {
+    "nc_claim_of_right_payment": {
       "entity": "tax_unit",
       "adds": [],
+      "subtracts": []
+    },
+    "nc_income_tax_before_refundable_credits": {
+      "entity": "tax_unit",
+      "adds": [],
+      "subtracts": []
+    },
+    "nc_refundable_credits": {
+      "entity": "tax_unit",
+      "adds": [
+        "nc_claim_of_right_payment"
+      ],
       "subtracts": []
     },
     "nc_scca": {
@@ -1989,15 +2125,29 @@
       ],
       "subtracts": []
     },
+    "nh_education_tax_credit": {
+      "entity": "tax_unit",
+      "adds": [],
+      "subtracts": []
+    },
     "nh_fanf": {
       "entity": "spm_unit",
       "adds": [],
       "subtracts": []
     },
-    "nh_income_tax_before_refundable_credits": {
+    "nh_income_tax_before_credits": {
       "entity": "tax_unit",
       "adds": [],
       "subtracts": []
+    },
+    "nh_income_tax_before_refundable_credits": {
+      "entity": "tax_unit",
+      "adds": [
+        "nh_income_tax_before_credits"
+      ],
+      "subtracts": [
+        "nh_education_tax_credit"
+      ]
     },
     "nh_refundable_credits": {
       "entity": "tax_unit",
@@ -2143,6 +2293,11 @@
       "adds": [],
       "subtracts": []
     },
+    "non_sch_d_capital_gains": {
+      "entity": "person",
+      "adds": [],
+      "subtracts": []
+    },
     "nv_ccdp": {
       "entity": "spm_unit",
       "adds": [],
@@ -2220,6 +2375,11 @@
       "adds": [],
       "subtracts": []
     },
+    "ny_pass_through_entity_tax_credit": {
+      "entity": "tax_unit",
+      "adds": [],
+      "subtracts": []
+    },
     "ny_real_property_tax_credit": {
       "entity": "tax_unit",
       "adds": [],
@@ -2234,6 +2394,7 @@
         "ny_ctc",
         "ny_eitc",
         "ny_inflation_refund_credit",
+        "ny_pass_through_entity_tax_credit",
         "ny_real_property_tax_credit",
         "ny_supplemental_eitc"
       ],
@@ -2254,31 +2415,7 @@
       "adds": [],
       "subtracts": []
     },
-    "nyc_cdcc": {
-      "entity": "tax_unit",
-      "adds": [],
-      "subtracts": []
-    },
-    "nyc_eitc": {
-      "entity": "tax_unit",
-      "adds": [],
-      "subtracts": []
-    },
     "nyc_income_tax_before_refundable_credits": {
-      "entity": "tax_unit",
-      "adds": [],
-      "subtracts": []
-    },
-    "nyc_refundable_credits": {
-      "entity": "tax_unit",
-      "adds": [
-        "nyc_cdcc",
-        "nyc_eitc",
-        "nyc_school_tax_credit"
-      ],
-      "subtracts": []
-    },
-    "nyc_school_tax_credit": {
       "entity": "tax_unit",
       "adds": [],
       "subtracts": []
@@ -2403,6 +2540,11 @@
       "adds": [],
       "subtracts": []
     },
+    "or_multnomah_pfa_tax": {
+      "entity": "tax_unit",
+      "adds": [],
+      "subtracts": []
+    },
     "or_refundable_credits": {
       "entity": "tax_unit",
       "adds": [
@@ -2430,6 +2572,11 @@
         "non_qualified_dividend_income",
         "qualified_dividend_income"
       ],
+      "subtracts": []
+    },
+    "other_net_gain_person": {
+      "entity": "person",
+      "adds": [],
       "subtracts": []
     },
     "pa_ccw": {
@@ -2477,6 +2624,13 @@
     },
     "pa_philadelphia_wage_tax": {
       "entity": "tax_unit",
+      "adds": [
+        "pa_philadelphia_wage_tax_person"
+      ],
+      "subtracts": []
+    },
+    "pa_philadelphia_wage_tax_person": {
+      "entity": "person",
       "adds": [],
       "subtracts": []
     },
@@ -2828,6 +2982,7 @@
         "ar_income_tax_before_refundable_credits",
         "az_income_tax_before_refundable_credits",
         "ca_income_tax_before_refundable_credits",
+        "co_amt",
         "co_income_tax_before_refundable_credits",
         "ct_income_tax_before_refundable_credits",
         "dc_income_tax_before_refundable_credits",
@@ -2836,6 +2991,7 @@
         "hi_income_tax_before_refundable_credits",
         "ia_income_tax_before_refundable_credits",
         "id_income_tax_before_refundable_credits",
+        "id_pbf",
         "il_income_tax_before_refundable_credits",
         "in_income_tax_before_refundable_credits",
         "ks_income_tax_before_refundable_credits",
@@ -2843,21 +2999,20 @@
         "la_income_tax_before_refundable_credits",
         "ma_income_tax_before_refundable_credits",
         "md_income_tax_before_refundable_credits",
-        "md_local_income_tax_before_refundable_credits",
         "me_income_tax_before_refundable_credits",
         "mi_income_tax_before_refundable_credits",
+        "mi_surtax",
         "mn_income_tax_before_refundable_credits",
         "mo_income_tax_before_refundable_credits",
-        "ms_income_tax_before_credits_unit",
+        "ms_income_tax_before_refundable_credits",
         "mt_income_tax_before_refundable_credits_unit",
-        "nc_income_tax",
+        "nc_income_tax_before_refundable_credits",
         "nd_income_tax_before_refundable_credits",
         "ne_income_tax_before_refundable_credits",
         "nh_income_tax_before_refundable_credits",
         "nj_income_tax_before_refundable_credits",
         "nm_income_tax_before_refundable_credits",
         "ny_income_tax_before_refundable_credits",
-        "nyc_income_tax_before_refundable_credits",
         "oh_income_tax_before_refundable_credits",
         "ok_income_tax_before_refundable_credits",
         "or_income_tax_before_refundable_credits",
@@ -2866,6 +3021,7 @@
         "sc_income_tax_before_refundable_credits",
         "ut_income_tax_before_refundable_credits",
         "va_income_tax_before_refundable_credits",
+        "vt_child_care_contributions",
         "vt_income_tax_before_refundable_credits",
         "wa_income_tax_before_refundable_credits",
         "wi_income_tax_before_refundable_credits",
@@ -3189,6 +3345,11 @@
       "adds": [],
       "subtracts": []
     },
+    "vt_child_care_contributions": {
+      "entity": "tax_unit",
+      "adds": [],
+      "subtracts": []
+    },
     "vt_child_care_subsidies": {
       "entity": "spm_unit",
       "adds": [
@@ -3301,16 +3462,6 @@
       ],
       "subtracts": []
     },
-    "wi_earned_income_credit": {
-      "entity": "tax_unit",
-      "adds": [],
-      "subtracts": []
-    },
-    "wi_homestead_credit": {
-      "entity": "tax_unit",
-      "adds": [],
-      "subtracts": []
-    },
     "wi_income_tax_before_refundable_credits": {
       "entity": "tax_unit",
       "adds": [],
@@ -3318,10 +3469,7 @@
     },
     "wi_refundable_credits": {
       "entity": "tax_unit",
-      "adds": [
-        "wi_earned_income_credit",
-        "wi_homestead_credit"
-      ],
+      "adds": [],
       "subtracts": []
     },
     "wi_shares": {

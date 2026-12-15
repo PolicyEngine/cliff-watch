@@ -9,8 +9,11 @@ image = (
     modal.Image.debian_slim(python_version="3.12")
     .pip_install(
         "fastapi[standard]",
-        # Same engine pin as pyproject.toml, which explains it.
-        "policyengine[us]==6.17.1",
+        # Same engine pins as pyproject.toml, which explains them.
+        "policyengine==6.28.3",
+        "policyengine-us==2.229.3",
+        "policyengine-core==3.49.10",
+        "spm-calculator==1.1.0",
     )
     .add_local_dir("api", "/root/api")
     .add_local_dir("cliff_watch", "/root/cliff_watch")

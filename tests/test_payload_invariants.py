@@ -44,7 +44,7 @@ from cliff_watch.variable_graph import (
     situation_inputs,
     situation_variables,
 )
-from cliff_watch.zip_county import RATING_AREA_OVERRIDES, _table, rating_area_override
+from cliff_watch.zip_county import _table
 
 REPO = Path(__file__).resolve().parents[1]
 SNAPSHOT = (
@@ -137,18 +137,11 @@ ALL_ZIPS, ZIPS_BY_STATE, COUNTIES_BY_STATE, COUNTY_NAMES_BY_STATE = _places()
 
 
 def _location(state):
-    """No place, a ZIP in the state or anywhere, a county by code or by name, or both.
-
-    Counties whose rating area the engine misses come up as often as any other.
-    """
-    counties = [
+    """No place, a ZIP in the state or anywhere, a county by code or by name, or both."""
+    county = st.one_of(
         st.sampled_from(COUNTIES_BY_STATE[state]),
         st.sampled_from(COUNTY_NAMES_BY_STATE[state]),
-    ]
-    overrides = sorted(c for c in RATING_AREA_OVERRIDES if c.endswith(f"_{state}"))
-    if overrides:
-        counties.append(st.sampled_from(overrides))
-    county = st.one_of(*counties)
+    )
     zip_code = st.one_of(
         st.sampled_from(ZIPS_BY_STATE[state]), st.sampled_from(ALL_ZIPS)
     )
@@ -261,20 +254,15 @@ def test_never_sets_a_total_with_one_of_its_components(system, raw):
 @PROPERTY_SETTINGS
 @given(raw=raw_payloads())
 def test_location_inputs_follow_the_county_rule(raw):
-    """The county is the entered one or else the ZIP's; the ZIP goes as entered; a
-    rating area goes only for a county the engine's join misses; and no household
-    takes up housing assistance, whatever the place."""
+    """The county is the entered one or else the ZIP's; the ZIP goes as entered;
+    and no household takes up housing assistance, whatever the place."""
     payload = household_input_from_dict(raw)
     county = resolved_county(payload)
-    rating_area = rating_area_override(county)
     for path, situation in _situations(payload):
         for record in situation["households"].values():
             assert record.get("county") == ({YEAR: county} if county else None), path
             assert record.get("zip_code") == (
                 {YEAR: payload.zip} if payload.zip else None
-            ), path
-            assert record.get("slcsp_rating_area") == (
-                None if rating_area is None else {YEAR: rating_area}
             ), path
         for record in situation["spm_units"].values():
             assert record["takes_up_housing_assistance_if_eligible"] == {YEAR: False}, (
@@ -449,18 +437,9 @@ def test_entered_income_reaches_the_engine_components(raw, ssdi):
 # doesn't lowercase programs_mode; and JS's fallback program list, used when
 # metadata is missing, leaves out ssdi.
 #
-# Python also resolves a county from the ZIP, sends the ZIP, and sends a rating
-# area for the counties in RATING_AREA_OVERRIDES. The JS builder, which no
-# production page calls, does none of these and carries no ZIP table, so the
-# comparison leaves out the ZIP and those counties and keeps any other county.
-
-
-def _shared_location(raw):
-    shared = {key: value for key, value in raw.items() if key != "zip"}
-    county = resolved_county(household_input_from_dict(shared))
-    if rating_area_override(county) is not None:
-        shared.pop("county")
-    return shared
+# Python also resolves a county from the ZIP and sends the ZIP. The JS builder, which
+# no production page calls, does neither and carries no ZIP table, so the comparison
+# leaves out the ZIP and keeps an entered county.
 
 
 NODE = shutil.which("node")
@@ -501,7 +480,7 @@ def _normalized_inputs(situation):
 @settings(max_examples=60, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(raw=raw_payloads())
 def test_js_builder_sends_the_same_inputs(raw):
-    raw = _shared_location(raw)
+    raw = {key: value for key, value in raw.items() if key != "zip"}
     payload = household_input_from_dict(raw)
     cases = [{"payload": raw, "series": False}, {"payload": raw, "series": True}]
     output = subprocess.run(

@@ -3,7 +3,10 @@ import { test } from 'vitest'
 
 import {
   COARSE_SAMPLING_NOTE,
+  cliffRefinementStep,
+  getRefinementWindows,
   refineCliffZones,
+  refinementWindowKey,
   refinementFailureNote,
   refinementNote,
 } from './seriesRefine.js'
@@ -17,7 +20,7 @@ const netResources = (income) => (
   10000 + 0.4 * income - 3000 * CLIFFS.filter((cliff) => income >= cliff).length
 )
 
-const metadata = { programs: [] }
+const metadata = { programs: [{ key: 'snap', label: 'SNAP' }] }
 const inputs = { state: 'GA' }
 
 function seriesPoints(min, max, step) {
@@ -29,6 +32,7 @@ function seriesPoints(min, max, step) {
     points.push({
       earned_income: income,
       net_resources: net,
+      snap: 6000 - 3000 * CLIFFS.filter(cliff => income >= cliff).length,
       is_cliff: drop > 0,
       cliff_drop_annual: drop,
     })
@@ -83,6 +87,32 @@ test('refineCliffZones refines every cliff zone and reports no failures', async 
   }
   assert.equal(refinementNote(refined), null)
   assert.equal(refinementNote(refined, { usedFallbackStep: true }), COARSE_SAMPLING_NOTE)
+})
+
+test('saved windows produce the same merged points and cliff drivers as live refinements', async () => {
+  const coarse = coarseSeries()
+  const refineStep = cliffRefinementStep(coarse.step_annual)
+  const windows = getRefinementWindows(coarse, refineStep)
+  const recorded = fakeCalculateSeries()
+  const expected = await refineWith(recorded.fn)
+  assert.equal(expected.data.find(point => point.is_cliff).cliff_drivers[0].key, 'snap')
+  assert.deepEqual(windows.map(window => window.request), recorded.calls)
+  const saved = Object.fromEntries(recorded.calls.map(request => [
+    refinementWindowKey(request),
+    seriesPoints(request.minEarnedIncome, request.maxEarnedIncome, request.step),
+  ]))
+  for (const unavailable of ['none', 'missing', 'invalid']) {
+    const sampleRefinements = { ...saved }
+    const secondKey = refinementWindowKey(windows[1].request)
+    if (unavailable === 'missing') delete sampleRefinements[secondKey]
+    if (unavailable === 'invalid') sampleRefinements[secondKey] = [{ earned_income: -1 }]
+    const live = fakeCalculateSeries()
+    const result = await refineCliffZones({
+      coarseSeries: coarse, inputs, metadata, refineStep, sampleRefinements, calculateSeriesFn: live.fn,
+    })
+    assert.deepEqual(result, expected)
+    assert.deepEqual(live.calls, unavailable === 'none' ? [] : [windows[1].request])
+  }
 })
 
 test('refineCliffZones reports a zone whose refinement request fails', async () => {
@@ -149,4 +179,49 @@ test('refinementFailureNote names the step a cliff edge can be off by', () => {
     refinementFailureNote(2500),
     "Couldn't refine the chart around its cliffs, so cliff edges there may be off by up to $2,500. Reload the page to try again.",
   )
+})
+
+test('refinement requests vary the primary earner and measure returned gaps', async () => {
+  const fixedWages = 10000
+  const coarse = coarseSeries()
+  for (const point of coarse.data) point.earned_income += fixedWages
+  const calls = []
+  const refined = await refineCliffZones({
+    coarseSeries: coarse,
+    inputs,
+    metadata,
+    refineStep: REFINE_STEP,
+    calculateSeriesFn: async (_inputs, _metadata, options) => {
+      calls.push(options)
+      const points = seriesPoints(options.minEarnedIncome, options.maxEarnedIncome, 1000)
+      for (const point of points) point.earned_income += fixedWages
+      return { data: points, step_annual: 1 }
+    },
+  })
+  assert.equal(calls[0].minEarnedIncome, 3750)
+  assert.equal(refined.refined_zone_count, 2)
+  assert.equal(refined.refined_step_annual, 1000)
+  assert.equal(refined.data[0].earned_income, fixedWages)
+})
+
+test('empty, incomplete, or unchanged coverage preserves the coarse zone and reports failure', async () => {
+  for (const data of [[], seriesPoints(7000, 7500, 100), coarseSeries().data]) {
+    const refined = await refineWith(async () => ({ data }))
+    assert.equal(refined.refinement_failed_zone_count, 2)
+    assert.deepEqual(refined.data, coarseSeries().data)
+    assert.equal(refined.refined_step_annual, undefined)
+  }
+})
+
+test('a mixed grid reports the largest measured refined gap and preserves coarse points', async () => {
+  const refined = await refineWith(async (_inputs, _metadata, options) => {
+    const points = seriesPoints(options.minEarnedIncome, options.maxEarnedIncome, 250)
+    // Drop two adjacent samples inside the second original cliff interval.
+    return { data: points.filter((p) => ![15750, 16000].includes(p.earned_income)) }
+  })
+  assert.equal(refined.refined_zone_count, 2)
+  assert.equal(refined.refined_step_annual, 750)
+  for (const coarse of coarseSeries().data) {
+    assert.ok(refined.data.some((point) => point.earned_income === coarse.earned_income))
+  }
 })

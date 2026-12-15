@@ -264,8 +264,10 @@ name = "cliff-watch"
 version = "0.2.0"
 source = { editable = "." }
 dependencies = [
-    { name = "policyengine", extra = ["us"] },
+    { name = "policyengine" },
+    { name = "policyengine-core" },
     { name = "policyengine-us" },
+    { name = "spm-calculator" },
 ]
 
 [package.optional-dependencies]
@@ -279,11 +281,13 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "hypothesis", marker = "extra == 'dev'", specifier = ">=6" },
-    { name = "policyengine", extras = ["us"], url = "https://files.pythonhosted.org/packages/1f/d5/e8b6181f512e5c3b14bbd0638a4c179515a9f479a68a6eaba640005b0fad/policyengine-6.17.1-py3-none-any.whl" },
-    { name = "policyengine-us", url = "https://files.pythonhosted.org/packages/5e/09/86ac3968d2a18e28fce3ba1186fc21728e9f299b96a806d6f204f1e0aaed/policyengine_us-2.2.1-py3-none-any.whl" },
+    { name = "policyengine", url = "https://files.pythonhosted.org/packages/c2/5a/3b3e5411dbdd260fd822d6c9fb574250752f8c79d9a1cc8a8b64a24c14af/policyengine-6.28.3-py3-none-any.whl" },
+    { name = "policyengine-core", specifier = "==3.49.10" },
+    { name = "policyengine-us", specifier = "==2.229.3" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=5" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.6" },
+    { name = "spm-calculator", specifier = "==1.1.0" },
 ]
 provides-extras = ["dev"]
 
@@ -1511,8 +1515,8 @@ wheels = [
 
 [[package]]
 name = "policyengine"
-version = "6.17.1"
-source = { url = "https://files.pythonhosted.org/packages/1f/d5/e8b6181f512e5c3b14bbd0638a4c179515a9f479a68a6eaba640005b0fad/policyengine-6.17.1-py3-none-any.whl" }
+version = "6.28.3"
+source = { url = "https://files.pythonhosted.org/packages/c2/5a/3b3e5411dbdd260fd822d6c9fb574250752f8c79d9a1cc8a8b64a24c14af/policyengine-6.28.3-py3-none-any.whl" }
 dependencies = [
     { name = "h5py" },
     { name = "jsonschema" },
@@ -1524,14 +1528,7 @@ dependencies = [
     { name = "requests" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/1f/d5/e8b6181f512e5c3b14bbd0638a4c179515a9f479a68a6eaba640005b0fad/policyengine-6.17.1-py3-none-any.whl", hash = "sha256:7fa63f9f6524d911ff7a490448a2b202341487dc09d5c945fc0e0c816893df1e" },
-]
-
-[package.optional-dependencies]
-us = [
-    { name = "policyengine-core" },
-    { name = "policyengine-us" },
-    { name = "spm-calculator" },
+    { url = "https://files.pythonhosted.org/packages/c2/5a/3b3e5411dbdd260fd822d6c9fb574250752f8c79d9a1cc8a8b64a24c14af/policyengine-6.28.3-py3-none-any.whl", hash = "sha256:ecf01e3fd4c129db2b12f8b2c42caa8a7c2fcc18f3dbff85c6e54b9a4a921e84" },
 ]
 
 [package.metadata]
@@ -1544,6 +1541,8 @@ requires-dist = [
     { name = "itables", marker = "extra == 'dev'" },
     { name = "jsonschema", specifier = ">=4.0.0" },
     { name = "jupyter-book", marker = "extra == 'dev'" },
+    { name = "litellm", marker = "extra == 'dev'", specifier = "==1.103.0" },
+    { name = "litellm", marker = "extra == 'narration'", specifier = "==1.103.0" },
     { name = "microdf-python", specifier = ">=1.3.0,<1.4" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.11.0" },
     { name = "networkx", marker = "extra == 'graph'", specifier = ">=3.0" },
@@ -1551,16 +1550,16 @@ requires-dist = [
     { name = "pandas", specifier = ">=2.0.0" },
     { name = "plotly", marker = "extra == 'dev'", specifier = ">=5.0.0" },
     { name = "plotly", marker = "extra == 'plotting'", specifier = ">=5.0.0" },
-    { name = "policyengine-core", marker = "extra == 'dev'", specifier = "==3.33.3" },
-    { name = "policyengine-core", marker = "extra == 'models'", specifier = "==3.33.3" },
-    { name = "policyengine-core", marker = "extra == 'uk'", specifier = "==3.33.3" },
-    { name = "policyengine-core", marker = "extra == 'us'", specifier = "==3.33.3" },
-    { name = "policyengine-uk", marker = "extra == 'dev'", specifier = "==2.174.1" },
-    { name = "policyengine-uk", marker = "extra == 'models'", specifier = "==2.174.1" },
-    { name = "policyengine-uk", marker = "extra == 'uk'", specifier = "==2.174.1" },
-    { name = "policyengine-us", marker = "extra == 'dev'", specifier = "==2.2.1" },
-    { name = "policyengine-us", marker = "extra == 'models'", specifier = "==2.2.1" },
-    { name = "policyengine-us", marker = "extra == 'us'", specifier = "==2.2.1" },
+    { name = "policyengine-core", marker = "extra == 'dev'", specifier = "==3.43.0" },
+    { name = "policyengine-core", marker = "extra == 'models'", specifier = "==3.43.0" },
+    { name = "policyengine-core", marker = "extra == 'uk'", specifier = "==3.43.0" },
+    { name = "policyengine-core", marker = "extra == 'us'", specifier = "==3.43.0" },
+    { name = "policyengine-uk", marker = "extra == 'dev'", specifier = "==3.0.1" },
+    { name = "policyengine-uk", marker = "extra == 'models'", specifier = "==3.0.1" },
+    { name = "policyengine-uk", marker = "extra == 'uk'", specifier = "==3.0.1" },
+    { name = "policyengine-us", marker = "extra == 'dev'", specifier = "==2.2.3" },
+    { name = "policyengine-us", marker = "extra == 'models'", specifier = "==2.2.3" },
+    { name = "policyengine-us", marker = "extra == 'us'", specifier = "==2.2.3" },
     { name = "psutil", specifier = ">=5.9.0" },
     { name = "pydantic", specifier = ">=2.10.0" },
     { name = "pytest", marker = "extra == 'dev'" },
@@ -1569,17 +1568,17 @@ requires-dist = [
     { name = "requests", specifier = ">=2.31.0" },
     { name = "rfc8785", marker = "extra == 'dev'", specifier = ">=0.1.4" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.9.0" },
-    { name = "spm-calculator", marker = "extra == 'dev'", specifier = "==1.0.0" },
-    { name = "spm-calculator", marker = "extra == 'models'", specifier = "==1.0.0" },
-    { name = "spm-calculator", marker = "extra == 'us'", specifier = "==1.0.0" },
+    { name = "spm-calculator", marker = "extra == 'dev'", specifier = "==1.1.0" },
+    { name = "spm-calculator", marker = "extra == 'models'", specifier = "==1.1.0" },
+    { name = "spm-calculator", marker = "extra == 'us'", specifier = "==1.1.0" },
     { name = "towncrier", marker = "extra == 'dev'", specifier = ">=24.8.0" },
     { name = "yaml-changelog", marker = "extra == 'dev'", specifier = ">=0.1.7" },
 ]
-provides-extras = ["plotting", "graph", "models", "uk", "us", "dev"]
+provides-extras = ["narration", "plotting", "graph", "models", "uk", "us", "dev"]
 
 [[package]]
 name = "policyengine-core"
-version = "3.33.3"
+version = "3.49.10"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "dpath" },
@@ -1600,15 +1599,15 @@ dependencies = [
     { name = "standard-imghdr" },
     { name = "wheel" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/17/af/e8449e8a488468e5ce28b6b9066a2372e05bc7971ad9a441eb4e6efbb740/policyengine_core-3.33.3.tar.gz", hash = "sha256:7da78ae9cc7b1d6833dc30651a0a4775edd2d5e205a73bbafcc0b15c988c880e", size = 693203, upload-time = "2026-10-12T20:53:17.299Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d6/66/b0eb6234a128498c25bb56aee010614f9a4c321963f997237030407f615c/policyengine_core-3.49.10.tar.gz", hash = "sha256:7661666a422ff22f9a6b50a2f99f7c3f152e30209411485a9863004d284e1f0b", size = 1362663, upload-time = "2026-12-15T06:41:00.872Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c8/d6/253cc99d853e36996f264138f4f8a2c662047da3eda8e37ddf39959397fc/policyengine_core-3.33.3-py3-none-any.whl", hash = "sha256:5847d9938412095fe9848c2ce535838a7dc8fac9238d8fd9e6c9d0a0648e0888", size = 301905, upload-time = "2026-10-12T20:53:15.706Z" },
+    { url = "https://files.pythonhosted.org/packages/4f/28/24eadf2b38e497715f512191983edb78ff0e8886f9f6e493c8f1f26a5ef1/policyengine_core-3.49.10-py3-none-any.whl", hash = "sha256:aa1bebe7739c088dbb1ef3278c989b9d3e761133e0d7072e68499ac4c72eeb28", size = 452750, upload-time = "2026-12-15T06:40:58.976Z" },
 ]
 
 [[package]]
 name = "policyengine-us"
-version = "2.2.1"
-source = { url = "https://files.pythonhosted.org/packages/5e/09/86ac3968d2a18e28fce3ba1186fc21728e9f299b96a806d6f204f1e0aaed/policyengine_us-2.2.1-py3-none-any.whl" }
+version = "2.229.3"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "microdf-python" },
     { name = "pandas" },
@@ -1617,27 +1616,10 @@ dependencies = [
     { name = "tables", marker = "sys_platform == 'never'" },
     { name = "tqdm" },
 ]
+sdist = { url = "https://files.pythonhosted.org/packages/e1/45/4b496396327d112fad6da5d77e06e924183ada12a12c51d20cf07d93648e/policyengine_us-2.229.3.tar.gz", hash = "sha256:0d0545c5cbe7290f7f1e2edea0e209d99e6f1b4b3c9190a7d22687b8f730ec7a", size = 23958233, upload-time = "2026-12-15T09:42:36.7Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/5e/09/86ac3968d2a18e28fce3ba1186fc21728e9f299b96a806d6f204f1e0aaed/policyengine_us-2.2.1-py3-none-any.whl", hash = "sha256:0993a6c73fcdfbe171a796aca9d302741bd8e00ab83388ad81c15a08740318c6" },
+    { url = "https://files.pythonhosted.org/packages/69/26/8e516413a3c7d3c5bce6f769320f0feafa197f897c01911499ad93e81fdb/policyengine_us-2.229.3-py3-none-any.whl", hash = "sha256:e075e9bbefc2b7fe7c7df104ae16d5f5e71dbfce56997af4a2e0bfec13513759", size = 18909774, upload-time = "2026-12-15T09:42:32.417Z" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "build", marker = "extra == 'dev'", specifier = ">=1.2.2.post1" },
-    { name = "coverage", marker = "extra == 'dev'", specifier = ">=7.9.2" },
-    { name = "furo", marker = "extra == 'dev'", specifier = ">=2024.8.6" },
-    { name = "jupyter-book", marker = "extra == 'dev'", specifier = ">=1.0.4.post1" },
-    { name = "microdf-python", specifier = ">=1.0.0" },
-    { name = "pandas", specifier = ">=3.0" },
-    { name = "policyengine-core", specifier = ">=3.30.1" },
-    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.9.0" },
-    { name = "setuptools", marker = "extra == 'dev'", specifier = ">=80.9.0" },
-    { name = "spm-calculator", specifier = ">=1.0.0,<=1.0.0.post1" },
-    { name = "tables", specifier = ">=3.9" },
-    { name = "towncrier", marker = "extra == 'dev'", specifier = ">=24.8.0" },
-    { name = "tqdm", specifier = ">=4.67.1" },
-]
-provides-extras = ["dev"]
 
 [[package]]
 name = "prompt-toolkit"
@@ -2185,7 +2167,7 @@ wheels = [
 
 [[package]]
 name = "spm-calculator"
-version = "1.0.0"
+version = "1.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "census" },
@@ -2196,9 +2178,9 @@ dependencies = [
     { name = "requests" },
     { name = "us" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c2/5e/3f28b212c401795990250bb3daec741f699a8c7dc2a23a3db7005df6feb6/spm_calculator-1.0.0.tar.gz", hash = "sha256:a99aac8c2c0bf81a9455105bbf872366f1ea9066a99cd793714881cd3db846dc", size = 7150825, upload-time = "2026-09-11T15:45:12.732Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/33/84/19057fa04e6c8cce85494458b2164d473ce82cbf54608a3b2951af2c36b1/spm_calculator-1.1.0.tar.gz", hash = "sha256:1be418c6a1baaba86f63c3287b38efecf7f94af563b864a73934ecbf60a01f38", size = 9625137, upload-time = "2026-11-02T18:48:45.002Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/19/a0/c484f69a0ebf88a9b9fd0ac28176f8df66550f46714f1b0c5ec0b360824e/spm_calculator-1.0.0-py3-none-any.whl", hash = "sha256:e354937a5e1a4045d4966ed594a528d8b02866fabaac9bb5672017004b627305", size = 7395384, upload-time = "2026-09-11T15:45:10.492Z" },
+    { url = "https://files.pythonhosted.org/packages/35/91/12a744eb7f3445db8899dc187bbd193c884f9fe4c373851c0ddb24cc0f5e/spm_calculator-1.1.0-py3-none-any.whl", hash = "sha256:c528ec0f06eeb1188b7d6cf456ff3a9b73a0fd8856b3938358251cc5f9be83e8", size = 9881340, upload-time = "2026-11-02T18:48:42.665Z" },
 ]
 
 [[package]]

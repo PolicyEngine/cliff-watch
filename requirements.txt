@@ -1,2 +1,5 @@
-# Keep in sync with pyproject.toml, which explains the pin.
-policyengine[us]==6.17.1
+# Keep in sync with pyproject.toml, which explains each pin.
+policyengine==6.28.3
+policyengine-us==2.229.3
+policyengine-core==3.49.10
+spm-calculator==1.1.0
