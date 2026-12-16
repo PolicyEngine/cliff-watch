@@ -440,11 +440,30 @@ function buildRefundableCreditSeriesFromResponse(taxUnit, peopleResponse, descri
   )
 }
 
-// As in the Python builder, a person without a kind counts by role, or else by age.
+// The JSON values Python reads as false: missing, null, false, 0, '', [] and {}.
+function isPythonFalsy(value) {
+  if (value === undefined || value === null || value === false || value === 0 || value === '') {
+    return true
+  }
+  if (Array.isArray(value)) return value.length === 0
+  return typeof value === 'object' && Object.keys(value).length === 0
+}
+
+const pythonBool = (value) => !isPythonFalsy(value)
+
+// Python's int() truncates a fractional age toward zero.
+const personAge = (person) => Math.trunc(Number(person?.age) || 0)
+
+// As in the Python builder, a person whose kind is missing or false counts by
+// role, or else by age, and the only kinds are adult and child.
 function personKind(person) {
-  if (person?.kind) return person.kind === 'child' ? 'child' : 'adult'
-  if (person?.role) return person.role === 'dependent' ? 'child' : 'adult'
-  return Number(person?.age) >= 18 ? 'adult' : 'child'
+  if (pythonBool(person?.kind)) {
+    if (person.kind === 'adult' || person.kind === 'child') return person.kind
+    throw new Error(`Unsupported household member kind: ${person.kind}`)
+  }
+  if (person?.role === 'dependent') return 'child'
+  if (pythonBool(person?.role)) return 'adult'
+  return personAge(person) >= MIN_ADULT_AGE ? 'adult' : 'child'
 }
 
 function deriveMaritalStatus(people = []) {
@@ -495,6 +514,18 @@ function resolvePeople(people = [], filingStatus = 'SINGLE') {
 
   people.forEach((member) => {
     const kind = personKind(member)
+    const details = {
+      kind,
+      age: personAge(member),
+      is_pregnant: pythonBool(member?.is_pregnant),
+      is_disabled: pythonBool(member?.is_disabled),
+      is_blind: pythonBool(member?.is_blind),
+      is_full_time_student: pythonBool(member?.is_full_time_student),
+      is_incapable_of_self_care: pythonBool(member?.is_incapable_of_self_care),
+      earned_income: nonnegative(member?.earned_income),
+      ssi_amount: nonnegative(member?.ssi_amount),
+      ssdi_amount: nonnegative(member?.ssdi_amount),
+    }
     if (kind === 'adult') {
       adultIndex += 1
       resolved.push({
@@ -504,35 +535,13 @@ function resolvePeople(people = [], filingStatus = 'SINGLE') {
           : adultIndex === 2 && isMarried
             ? 'spouse'
             : 'other_adult',
-        kind,
-        age: Math.max(0, Number(member?.age) || 0),
-        is_pregnant: Boolean(member?.is_pregnant),
-        is_disabled: Boolean(member?.is_disabled),
-        is_blind: Boolean(member?.is_blind),
-        is_full_time_student: Boolean(member?.is_full_time_student),
-        is_incapable_of_self_care: Boolean(member?.is_incapable_of_self_care),
-        earned_income: nonnegative(member?.earned_income),
-        ssi_amount: nonnegative(member?.ssi_amount),
-        ssdi_amount: nonnegative(member?.ssdi_amount),
+        ...details,
       })
       return
     }
 
     childIndex += 1
-    resolved.push({
-      id: `child_${childIndex}`,
-      role: 'dependent',
-      kind,
-      age: Math.max(0, Number(member?.age) || 0),
-      is_pregnant: Boolean(member?.is_pregnant),
-      is_disabled: Boolean(member?.is_disabled),
-      is_blind: Boolean(member?.is_blind),
-      is_full_time_student: Boolean(member?.is_full_time_student),
-      is_incapable_of_self_care: Boolean(member?.is_incapable_of_self_care),
-      earned_income: nonnegative(member?.earned_income),
-      ssi_amount: nonnegative(member?.ssi_amount),
-      ssdi_amount: nonnegative(member?.ssdi_amount),
-    })
+    resolved.push({ id: `child_${childIndex}`, role: 'dependent', ...details })
   })
 
   // The first adult leads, as in the Python builder: household earnings, the
@@ -590,6 +599,9 @@ function validatePayload(payload) {
   }
   if (!people.some((person) => person.kind === 'adult')) {
     throw new Error('At least one adult household member is required')
+  }
+  if (!people.some((person) => person.age >= MIN_ADULT_AGE)) {
+    throw new Error(`At least one household member must be ${MIN_ADULT_AGE} or older`)
   }
   if (
     MARRIED_FILING_STATUSES.has(filingStatus)

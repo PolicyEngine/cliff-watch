@@ -477,6 +477,11 @@ def test_entered_income_reaches_the_engine_components(raw, ssdi):
 # Python also resolves a county from the ZIP and sends the ZIP. The JS builder, which
 # no production page calls, does neither and carries no ZIP table, so the comparison
 # leaves out the ZIP and keeps an entered county.
+#
+# People: a kind, role or yes/no flag may hold any JSON value, read with Python's
+# truthiness. Ages and per-person amounts are JSON numbers here. JS reads other
+# shapes more loosely than Python's int() and float(): it takes an age written in
+# non-ASCII digits as 0, and clamps a negative amount that Python rejects.
 
 
 NODE = shutil.which("node")
@@ -489,13 +494,30 @@ const cases = JSON.parse(await new Promise((resolve) => {{
   process.stdin.on('end', () => resolve(data))
 }}))
 const metadata = {{ public_assistance_programs: {json.dumps([{"key": key} for key in PROGRAM_KEYS])} }}
-process.stdout.write(JSON.stringify(cases.map(({{ payload, series }}) => buildSituation(
-  payload,
-  series
-    ? {{ includeIncomeOverrides: false, withAxes: true, maxEarnedIncome: 60000, step: 30000, metadata }}
-    : {{ includeIncomeOverrides: true, metadata }},
-).situation)))
+process.stdout.write(JSON.stringify(cases.map(({{ payload, series }}) => {{
+  try {{
+    return {{ situation: buildSituation(
+      payload,
+      series
+        ? {{ includeIncomeOverrides: false, withAxes: true, maxEarnedIncome: 60000, step: 30000, metadata }}
+        : {{ includeIncomeOverrides: true, metadata }},
+    ).situation }}
+  }} catch (error) {{
+    return {{ error: String(error.message) }}
+  }}
+}})))
 """
+
+
+def _run_js(cases):
+    output = subprocess.run(
+        [NODE, "--input-type=module", "-e", JS_RUNNER],
+        input=json.dumps(cases),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    return json.loads(output)
 
 
 def _normalized_inputs(situation):
@@ -513,14 +535,67 @@ def _normalized_inputs(situation):
     }
 
 
-def _without_kind(person, given):
-    """The same person with their role, or only their age, in place of their kind."""
+ABSENT = object()
+# Python reads these as false, so a kind or role holding one counts as absent.
+PYTHON_FALSY = [None, False, 0, "", [], {}]
+# Any role but "dependent" makes an adult, whatever shape it takes.
+ADULT_ROLES = ["head", "spouse", "other_adult", ["dependent"], {"role": "dependent"}, 1, True]
+FLAG_FIELDS = (
+    "is_pregnant",
+    "is_disabled",
+    "is_blind",
+    "is_full_time_student",
+    "is_incapable_of_self_care",
+)
+flag_values = st.one_of(
+    st.booleans(), st.sampled_from([None, 0, 1, "", "no", [], [0], {}, {"a": 0}])
+)
+
+
+def _retyped(person, data):
+    """The same person, typed by kind, by role or by age alone, in varied JSON shapes."""
+    given = data.draw(st.sampled_from(["kind", "role", "age"]))
+    child = person["kind"] == "child"
+    typed = {key: value for key, value in person.items() if key != "kind"}
+    blank = st.sampled_from([ABSENT, *PYTHON_FALSY])
     if given == "kind":
-        return person
-    rest = {key: value for key, value in person.items() if key != "kind"}
-    if given == "role":
-        rest["role"] = "dependent" if person["kind"] == "child" else "head"
-    return rest
+        typed["kind"] = person["kind"]
+        # An explicit kind outranks any role.
+        role = data.draw(st.sampled_from([ABSENT, "dependent", *ADULT_ROLES, *PYTHON_FALSY]))
+    else:
+        kind = data.draw(blank)
+        if kind is not ABSENT:
+            typed["kind"] = kind
+        if given == "role":
+            role = "dependent" if child else data.draw(st.sampled_from(ADULT_ROLES))
+        else:
+            role = data.draw(blank)
+    if role is not ABSENT:
+        typed["role"] = role
+    if child and given != "age":
+        # A kind or role can make anyone a child, 23-year-olds included.
+        typed["age"] = data.draw(st.integers(0, 30))
+    # Python's int() truncates a fractional age.
+    typed["age"] += data.draw(st.sampled_from([0, 0, 0.25, 0.75]))
+    for field in FLAG_FIELDS:
+        typed[field] = data.draw(flag_values)
+    return typed
+
+
+def _assert_same_inputs(raw):
+    payload = household_input_from_dict(raw)
+    cases = [{"payload": raw, "series": False}, {"payload": raw, "series": True}]
+    js_household, js_series = _run_js(cases)
+    python_household = build_household_situation(payload)
+    python_series = build_household_variation_situation(
+        payload, max_earned_income=60000, count=3
+    )
+    assert _normalized_inputs(js_household["situation"]) == _normalized_inputs(
+        python_household
+    )
+    assert _normalized_inputs(js_series["situation"]) == _normalized_inputs(
+        python_series
+    )
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
@@ -528,23 +603,50 @@ def _without_kind(person, given):
 @given(raw=raw_payloads(), data=st.data())
 def test_js_builder_sends_the_same_inputs(raw, data):
     raw = {key: value for key, value in raw.items() if key != "zip"}
-    given_as = st.sampled_from(["kind", "role", "age"])
-    raw["people"] = [
-        _without_kind(person, data.draw(given_as)) for person in raw["people"]
-    ]
-    payload = household_input_from_dict(raw)
-    cases = [{"payload": raw, "series": False}, {"payload": raw, "series": True}]
-    output = subprocess.run(
-        [NODE, "--input-type=module", "-e", JS_RUNNER],
-        input=json.dumps(cases),
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
-    js_household, js_series = json.loads(output)
-    python_household = build_household_situation(payload)
-    python_series = build_household_variation_situation(
-        payload, max_earned_income=60000, count=3
+    raw["people"] = [_retyped(person, data) for person in raw["people"]]
+    _assert_same_inputs(raw)
+
+
+PEOPLE_BOTH_BUILDERS_READ = {
+    # An empty role counts as no role, so the 6-year-old stays a child.
+    "an empty role": [{"age": 6, "role": [], "earned_income": 400}, {"age": 33}],
+    "a 23-year-old dependent": [
+        {"age": 45, "role": "head"},
+        {"age": 23, "role": "dependent", "earned_income": 9000},
+    ],
+    "a kind that outranks its role": [
+        {"age": 30, "kind": "adult", "role": "dependent"},
+        {"age": 4, "kind": "child", "role": "head"},
+    ],
+}
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+@pytest.mark.parametrize(
+    "people", PEOPLE_BOTH_BUILDERS_READ.values(), ids=PEOPLE_BOTH_BUILDERS_READ
+)
+def test_js_builder_reads_these_people_as_python_does(people):
+    _assert_same_inputs(
+        {"state": "CA", "year": YEAR, "earned_income": 30000, "people": people}
     )
-    assert _normalized_inputs(js_household) == _normalized_inputs(python_household)
-    assert _normalized_inputs(js_series) == _normalized_inputs(python_series)
+
+
+PEOPLE_BOTH_BUILDERS_REJECT = {
+    "an unsupported kind": [{"kind": "adult", "age": 40}, {"kind": "teen", "age": 15}],
+    "a capitalized kind": [{"kind": "Adult", "age": 40}],
+    "a negative age": [{"kind": "adult", "age": 40}, {"kind": "child", "age": -1}],
+    "an age over 120": [{"kind": "adult", "age": 121}],
+    "nobody 18 or older": [{"kind": "adult", "age": 17}],
+}
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+@pytest.mark.parametrize(
+    "people", PEOPLE_BOTH_BUILDERS_REJECT.values(), ids=PEOPLE_BOTH_BUILDERS_REJECT
+)
+def test_both_builders_reject_these_people(people):
+    raw = {"state": "CA", "year": YEAR, "earned_income": 30000, "people": people}
+    with pytest.raises(ValueError):
+        build_household_situation(household_input_from_dict(raw))
+    [js] = _run_js([{"payload": raw, "series": False}])
+    assert "error" in js, js

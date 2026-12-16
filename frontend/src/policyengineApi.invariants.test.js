@@ -235,19 +235,69 @@ describe('buildSituation payload invariants', () => {
   })
 
   test('a person without a kind counts by role, or else by age', () => {
-    const withoutKind = {
-      role: ({ kind, ...person }) => ({ ...person, role: kind === 'child' ? 'dependent' : 'head' }),
-      age: ({ kind: _kind, ...person }) => person,
+    // As in Python, a kind or role holding null, false, 0, '', [] or {} counts
+    // as absent, and any role but "dependent" makes an adult.
+    const blank = fc.constantFrom(undefined, null, false, 0, '', [], {})
+    const adultRole = fc.constantFrom('head', 'spouse', ['dependent'], { role: 'dependent' }, 1, true)
+    const anyRole = fc.oneof(blank, adultRole, fc.constant('dependent'))
+    const retypeArb = fc.record({
+      given: fc.constantFrom('kind', 'role', 'age'),
+      kind: blank,
+      role: anyRole,
+      blankRole: blank,
+      adultRole,
+    })
+    const retype = ({ kind, ...person }, choice) => {
+      const typed = { ...person }
+      const set = (key, value) => { if (value !== undefined) typed[key] = value }
+      if (choice.given === 'kind') {
+        typed.kind = kind
+        set('role', choice.role)
+      } else {
+        set('kind', choice.kind)
+        set('role', choice.given === 'role'
+          ? (kind === 'child' ? 'dependent' : choice.adultRole)
+          : choice.blankRole)
+      }
+      return typed
     }
     fc.assert(fc.property(
-      payloadArb, optionsArb, fc.constantFrom('role', 'age'), fc.boolean(),
-      (payload, options, given, statusGiven) => {
+      payloadArb, optionsArb, fc.array(retypeArb, { minLength: 8, maxLength: 8 }), fc.boolean(),
+      (payload, options, choices, statusGiven) => {
         const { marital_status: status, ...rest } = payload
         const typed = statusGiven ? { ...rest, marital_status: status } : rest
-        const untyped = { ...typed, people: typed.people.map(withoutKind[given]) }
+        const untyped = {
+          ...typed,
+          people: typed.people.map((person, index) => retype(person, choices[index])),
+        }
         expect(buildSituation(untyped, options)).toEqual(buildSituation(typed, options))
       },
     ), { numRuns: 300 })
+  })
+
+  test('a kind or role can make an adult-aged person a dependent', () => {
+    fc.assert(fc.property(
+      payloadArb, optionsArb, fc.integer({ min: 18, max: 30 }), fc.constantFrom('kind', 'role'),
+      (payload, options, age, given) => {
+        const dependent = given === 'kind' ? { kind: 'child', age } : { role: 'dependent', age }
+        const { situation } = buildSituation(
+          { ...payload, people: [...payload.people, dependent] },
+          options,
+        )
+        const children = Object.keys(situation.people).filter((id) => id.startsWith('child_'))
+        expect(situation.people[children.at(-1)].age).toEqual({ [Object.keys(situation.people.adult_1.age)[0]]: age })
+      },
+    ), { numRuns: 100 })
+  })
+
+  test('a person with an unsupported kind is rejected', () => {
+    fc.assert(fc.property(
+      payloadArb, optionsArb, fc.constantFrom('teen', 'Adult', 'CHILD', 'adult ', 1, true, ['adult'], { kind: 'adult' }),
+      (payload, options, kind) => {
+        const people = [...payload.people, { kind, age: 30 }]
+        expect(() => buildSituation({ ...payload, people }, options)).toThrow(/Unsupported household member kind/)
+      },
+    ), { numRuns: 100 })
   })
 
   test('each entered head income amount lands once, on its mapped component', () => {
