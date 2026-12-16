@@ -440,8 +440,15 @@ function buildRefundableCreditSeriesFromResponse(taxUnit, peopleResponse, descri
   )
 }
 
+// As in the Python builder, a person without a kind counts by role, or else by age.
+function personKind(person) {
+  if (person?.kind) return person.kind === 'child' ? 'child' : 'adult'
+  if (person?.role) return person.role === 'dependent' ? 'child' : 'adult'
+  return Number(person?.age) >= 18 ? 'adult' : 'child'
+}
+
 function deriveMaritalStatus(people = []) {
-  const adults = people.filter((person) => person?.kind !== 'child').length
+  const adults = people.filter((person) => personKind(person) === 'adult').length
   return adults >= 2 ? 'MARRIED' : DEFAULT_MARITAL_STATUS
 }
 
@@ -459,7 +466,7 @@ function effectiveMaritalStatus(payload = {}) {
 }
 
 function deriveFilingStatus(people = [], maritalStatus = DEFAULT_MARITAL_STATUS) {
-  const children = people.filter((person) => person?.kind === 'child').length
+  const children = people.filter((person) => personKind(person) === 'child').length
 
   if (maritalStatus === 'MARRIED') {
     return 'JOINT'
@@ -487,7 +494,7 @@ function resolvePeople(people = [], filingStatus = 'SINGLE') {
   const isMarried = MARRIED_FILING_STATUSES.has(filingStatus)
 
   people.forEach((member) => {
-    const kind = member?.kind === 'child' ? 'child' : 'adult'
+    const kind = personKind(member)
     if (kind === 'adult') {
       adultIndex += 1
       resolved.push({

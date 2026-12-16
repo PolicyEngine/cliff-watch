@@ -513,11 +513,25 @@ def _normalized_inputs(situation):
     }
 
 
+def _without_kind(person, given):
+    """The same person with their role, or only their age, in place of their kind."""
+    if given == "kind":
+        return person
+    rest = {key: value for key, value in person.items() if key != "kind"}
+    if given == "role":
+        rest["role"] = "dependent" if person["kind"] == "child" else "head"
+    return rest
+
+
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
 @settings(max_examples=60, deadline=None, suppress_health_check=[HealthCheck.too_slow])
-@given(raw=raw_payloads())
-def test_js_builder_sends_the_same_inputs(raw):
+@given(raw=raw_payloads(), data=st.data())
+def test_js_builder_sends_the_same_inputs(raw, data):
     raw = {key: value for key, value in raw.items() if key != "zip"}
+    given_as = st.sampled_from(["kind", "role", "age"])
+    raw["people"] = [
+        _without_kind(person, data.draw(given_as)) for person in raw["people"]
+    ]
     payload = household_input_from_dict(raw)
     cases = [{"payload": raw, "series": False}, {"payload": raw, "series": True}]
     output = subprocess.run(

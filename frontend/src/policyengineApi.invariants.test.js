@@ -234,6 +234,22 @@ describe('buildSituation payload invariants', () => {
     }), { numRuns: 300 })
   })
 
+  test('a person without a kind counts by role, or else by age', () => {
+    const withoutKind = {
+      role: ({ kind, ...person }) => ({ ...person, role: kind === 'child' ? 'dependent' : 'head' }),
+      age: ({ kind: _kind, ...person }) => person,
+    }
+    fc.assert(fc.property(
+      payloadArb, optionsArb, fc.constantFrom('role', 'age'), fc.boolean(),
+      (payload, options, given, statusGiven) => {
+        const { marital_status: status, ...rest } = payload
+        const typed = statusGiven ? { ...rest, marital_status: status } : rest
+        const untyped = { ...typed, people: typed.people.map(withoutKind[given]) }
+        expect(buildSituation(untyped, options)).toEqual(buildSituation(typed, options))
+      },
+    ), { numRuns: 300 })
+  })
+
   test('each entered head income amount lands once, on its mapped component', () => {
     fc.assert(fc.property(payloadArb, optionsArb, (payload, options) => {
       const { situation } = buildSituation(payload, options)
