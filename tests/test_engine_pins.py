@@ -23,10 +23,12 @@ def _pin(line: str) -> tuple[str, str]:
     """A requirement's package and the one version it allows.
 
     policyengine's `us` extra pins its own policyengine-us and policyengine-core, so
-    an extra anywhere would fight the versions below it.
+    an extra anywhere would fight the versions below it. A marker could leave the
+    package out of an install without changing its version.
     """
     requirement = Requirement(line)
     assert not requirement.extras, line
+    assert requirement.marker is None, line
     name = canonicalize_name(requirement.name)
     if requirement.url:
         wheel, version, *_ = parse_wheel_filename(requirement.url.rsplit("/", 1)[1])

@@ -528,7 +528,12 @@ function resolvePeople(people = [], filingStatus = 'SINGLE') {
     })
   })
 
-  return resolved
+  // The first adult leads, as in the Python builder: household earnings, the
+  // earnings axis and the other household amounts go to whoever comes first.
+  return [
+    ...resolved.filter((person) => person.kind === 'adult'),
+    ...resolved.filter((person) => person.kind === 'child'),
+  ]
 }
 
 function describeHousehold(people) {

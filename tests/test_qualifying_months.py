@@ -86,31 +86,38 @@ def test_a_family_with_snap_from_october_gets_three_twelfths(
         assert (point["snap"] > 0) == (share > 0), point["earned_income"]
 
 
-def test_the_school_meals_line_holds_free_and_reduced_price_meals():
-    """A wage between the free and reduced-price income limits, with no SNAP."""
+@pytest.mark.parametrize("wage, has_free_meals", [(43_000, True), (46_000, False)])
+def test_the_school_meals_line_holds_free_and_reduced_price_meals(wage, has_free_meals):
+    """At $43,000, SNAP from October brings three months of free meals after nine of
+    reduced-price ones. At $46,000 the family gets no SNAP and only reduced-price
+    meals. The two split the engine's one net subsidy."""
     payload = household_input_from_dict(
         {
             "year": 2026,
             "state": "FL",
-            "earned_income": 46_000,
+            "earned_income": wage,
             "people": [_adult(35), _child(7), _child(10)],
         }
     )
     simulation = Simulation(situation=build_household_situation(payload))
-    free, reduced = (
+    free, reduced, net_subsidy = (
         float(simulation.calculate(variable, 2026, map_to="household")[0])
-        for variable in ("free_school_meals", "reduced_price_school_meals")
+        for variable in (
+            "free_school_meals",
+            "reduced_price_school_meals",
+            "school_meal_net_subsidy",
+        )
     )
-    assert free == 0
+    assert (free > 0) == has_free_meals
     assert reduced > 0
     point = calculate_income_series(
-        payload, min_earned_income=46_000, max_earned_income=46_500, step=500
+        payload, min_earned_income=wage, max_earned_income=wage + 500, step=500
     )["data"][0]
     for value in (
         point["free_school_meals"],
         calculate_household(payload)["programs"]["free_school_meals"],
     ):
-        assert value == pytest.approx(reduced, abs=0.01)
+        assert value == pytest.approx(net_subsidy, abs=0.01)
 
 
 def test_school_meals_end_once_a_family_passes_every_income_test():

@@ -1,8 +1,8 @@
 """CliffWatch's work-hours assumption.
 
-policyengine-us reads missing hours as zero, and zero hours fail its work tests at
-every earnings level. The form doesn't ask about hours, so the situation builders
-send them.
+policyengine-us reads missing hours as zero, and an adult with zero hours passes its
+work tests only another way, such as by earning enough. The form doesn't ask about
+hours, so the situation builders send them.
 
 Invariants, for every household the validator accepts:
 

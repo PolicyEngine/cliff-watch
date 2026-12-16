@@ -168,7 +168,7 @@ def raw_payloads(draw, income_fields=tuple(HEAD_INCOME_INPUTS)):
         "year": YEAR,
         "earned_income": draw(st.integers(0, 300_000)),
         "filing_status": filing_status,
-        "people": adults + children,
+        "people": draw(st.permutations(adults + children)),
         "programs_mode": draw(st.sampled_from(["all", "none", "custom"])),
         "selected_programs": draw(st.lists(st.sampled_from(PROGRAM_KEYS), unique=True)),
         "has_employer_health_insurance": draw(st.booleans()),
@@ -268,6 +268,31 @@ def test_location_inputs_follow_the_county_rule(raw):
             assert record["takes_up_housing_assistance_if_eligible"] == {YEAR: False}, (
                 path
             )
+
+
+@PROPERTY_SETTINGS
+@given(raw=raw_payloads())
+def test_listing_children_before_adults_changes_nothing(raw):
+    """The first adult is the head wherever the request lists them, and everyone
+    else keeps their own earnings."""
+    adults = [person for person in raw["people"] if person["kind"] == "adult"]
+    children = [person for person in raw["people"] if person["kind"] == "child"]
+    adults_first = household_input_from_dict({**raw, "people": adults + children})
+    payload = household_input_from_dict(raw)
+    for (path, situation), (_, expected) in zip(
+        _situations(payload), _situations(adults_first)
+    ):
+        assert situation == expected, path
+        # The earnings axis moves whoever comes first, so order matters too.
+        (head_id, head), *others = situation["people"].items()
+        assert list(situation["people"]) == list(expected["people"]), path
+        assert head_id == "adult_1", path
+        assert head["employment_income"] == {
+            YEAR: float(raw["earned_income"]) if path == "household" else None
+        }
+        for (person_id, record), person in zip(others, adults[1:] + children):
+            sent = record.get("employment_income", {YEAR: 0})
+            assert sent == {YEAR: person["earned_income"]}, (path, person_id)
 
 
 def test_head_income_fields_map_to_distinct_person_components(system):
@@ -385,7 +410,11 @@ def test_entered_income_reaches_the_engine_components(raw, ssdi):
     from policyengine_us import Simulation
 
     raw = {**raw, "programs_mode": "all"}
-    raw["people"] = [{**raw["people"][0], "ssdi_amount": ssdi}, *raw["people"][1:]]
+    head_index = [person["kind"] for person in raw["people"]].index("adult")
+    raw["people"] = [
+        {**person, "ssdi_amount": ssdi} if index == head_index else person
+        for index, person in enumerate(raw["people"])
+    ]
     payload = household_input_from_dict(raw)
     simulation = Simulation(situation=build_household_situation(payload))
 

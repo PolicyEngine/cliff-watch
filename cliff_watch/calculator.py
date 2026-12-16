@@ -352,7 +352,10 @@ def _resolved_people(payload: HouseholdInput) -> list[dict[str, Any]]:
             }
         )
 
-    return people
+    # The first adult leads the household wherever the request lists them, because
+    # household earnings, the earnings axis, rent, premiums and unearned income go
+    # to whoever comes first.
+    return sorted(people, key=lambda person: person["kind"] != "adult")
 
 
 def _format_count(count: int, singular: str, plural: str) -> str:

@@ -138,6 +138,7 @@ const payloadArb = fc
     married: fc.boolean(),
     adults: fc.array(personArb('adult'), { minLength: 1, maxLength: 4 }),
     children: fc.array(personArb('child'), { maxLength: 4 }),
+    childrenFirst: fc.boolean(),
     earned_income: fc.integer({ min: 0, max: 300_000 }),
     programs_mode: fc.constantFrom('all', 'none', 'custom'),
     selected_programs: fc.subarray(PROGRAM_KEYS),
@@ -147,11 +148,11 @@ const payloadArb = fc
     incomes: fc.tuple(...INCOME_FIELDS.map(() => amountArb)),
   })
   .filter(({ married, adults }) => !married || adults.length >= 2)
-  .map(({ married, adults, children, costs, incomes, ...rest }) => ({
+  .map(({ married, adults, children, childrenFirst, costs, incomes, ...rest }) => ({
     ...rest,
     year: 2026,
     marital_status: married ? 'MARRIED' : 'UNMARRIED',
-    people: [...adults, ...children],
+    people: childrenFirst ? [...children, ...adults] : [...adults, ...children],
     ...Object.fromEntries(COST_FIELDS.map((field, index) => [field, costs[index]])),
     ...Object.fromEntries(INCOME_FIELDS.map((field, index) => [field, incomes[index]])),
   }))
@@ -238,6 +239,7 @@ describe('buildSituation payload invariants', () => {
       const { situation } = buildSituation(payload, options)
       const people = Object.entries(situation.people)
       const [headId, head] = people[0]
+      expect(headId).toBe('adult_1')
       let entered = 0
       let sent = 0
       for (const [field, variable] of Object.entries(HEAD_INCOME_INPUTS)) {

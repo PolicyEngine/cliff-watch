@@ -396,6 +396,28 @@ def test_snap_and_wic_are_calendar_year_sums():
         )
 
 
+@pytest.mark.parametrize("selected", [True, False])
+def test_wic_selection_reaches_the_engine(selected):
+    """The program filter zeroes an unselected program's amount after the engine
+    runs, so a wrong take-up input wouldn't show in the calculator's result."""
+    from policyengine_us import Simulation
+
+    payload = household_input_from_dict(
+        {
+            "state": "TX",
+            "year": YEAR,
+            "earned_income": 12_000,
+            "programs_mode": "all" if selected else "none",
+            "people": [{"kind": "adult", "age": 33}, {"kind": "child", "age": 1}],
+        }
+    )
+    for situation in _situations(payload):
+        for person in household_kwargs(situation, year=YEAR)["people"]:
+            assert person["takes_up_wic_if_eligible"] is selected
+        wic = Simulation(situation=situation).calculate("wic", YEAR, map_to="household")
+        assert (wic[0] > 0) == selected
+
+
 # ---------------------------------------------------------------------------
 # Every state
 
