@@ -9,6 +9,17 @@ DEFAULT_SERIES_MIN_EARNINGS_WINDOW = 40_000
 DEFAULT_SERIES_TARGET_POINTS = 201
 DEFAULT_SERIES_STEP_INCREMENT = 250
 DEFAULT_FILING_STATUS = "HEAD_OF_HOUSEHOLD"
+# policyengine-us's SPM measures need someone it classifies as an adult. The
+# frontend holds adults to the same age.
+MIN_ADULT_AGE = 18
+# policyengine-us reads missing hours as zero. An adult with zero hours can pass
+# SNAP's and Medicaid's work tests only another way, such as by earning enough. The
+# form doesn't ask about hours, and both situation builders already mark the household
+# as meeting the CCDF activity test, so every adult counts as working full time. SNAP
+# and child care read the first variable here, and Medicaid's community engagement
+# test (from 2027) reads the second.
+ASSUMED_ADULT_WEEKLY_HOURS = 40
+WORK_HOURS_INPUTS = ("weekly_hours_worked_before_lsr", "hours_worked_last_week")
 MAX_ADULTS = 6
 MAX_DEPENDENTS = 6
 FILING_STATUS_OPTIONS = [
@@ -84,9 +95,9 @@ STATE_INFO = [
 
 STATE_NAME_BY_CODE = {item["code"]: item["name"] for item in STATE_INFO}
 
-# States with a modeled CCDF child care subsidy in policyengine-us. For all
-# other states the aggregate returns 0 no matter what, so we skip computing
-# and reporting it to avoid showing a misleading empty line.
+# The states where CliffWatch shows a CCDF child care subsidy. policyengine-us models
+# one in every state and DC; nobody has checked the other 41 in CliffWatch, so it
+# leaves the subsidy out there.
 CCDF_MODELED_STATES = frozenset(
     {"CA", "CO", "DE", "MA", "ME", "NE", "NH", "PA", "RI", "VT"}
 )
@@ -283,9 +294,9 @@ PROGRAM_DEFINITIONS = [
     },
     {
         "key": "free_school_meals",
-        "label": "Free school meals",
+        "label": "Free or reduced price school meals",
         "short_label": "Meals",
-        "description": "Modeled value of free school breakfast and lunch.",
+        "description": "Modeled value of free and reduced-price school breakfast and lunch.",
     },
     {
         "key": "head_start",
@@ -331,9 +342,9 @@ PROGRAM_DEFINITIONS = [
     },
     {
         "key": "state_refundable_credits",
-        "label": "State refundable tax credits",
+        "label": "State and local refundable tax credits",
         "short_label": "State credits",
-        "description": "Modeled refundable state income tax credits combined.",
+        "description": "Modeled refundable state and local income tax credits combined.",
     },
     {
         "key": "medicaid",
@@ -475,7 +486,7 @@ PUBLIC_ASSISTANCE_PROGRAM_OPTIONS = [
     },
     {
         "key": "state_refundable_credits",
-        "label": "State refundable tax credits",
+        "label": "State and local refundable tax credits",
     },
     {
         "key": "ssi",
@@ -514,9 +525,9 @@ def build_state_program_overrides() -> dict[str, dict[str, dict[str, str]]]:
                 "description": f"Children's public health coverage through {state_name}'s CHIP program.",
             },
             "state_refundable_credits": {
-                "label": f"{state_name} refundable state tax credits",
+                "label": f"{state_name} state and local refundable tax credits",
                 "short_label": "State credits",
-                "description": f"Refundable state income tax credits modeled for {state_name}.",
+                "description": f"Refundable state and local income tax credits modeled for {state_name}.",
             },
         }
         if state_code in CCDF_MODELED_STATES:

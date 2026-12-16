@@ -48,7 +48,12 @@ def engine_versions() -> dict[str, str]:
     """Installed engine packages, so a deployment can be checked from outside."""
     return {
         package: version(package)
-        for package in ("policyengine-us", "policyengine-core", "spm-calculator")
+        for package in (
+            "policyengine",
+            "policyengine-us",
+            "policyengine-core",
+            "spm-calculator",
+        )
     }
 
 
@@ -91,6 +96,7 @@ def series_revision() -> str | None:
     for source in (
         "cliff_watch/series_request.py",
         "cliff_watch/calculator.py",
+        "cliff_watch/engine.py",
         "cliff_watch/config.py",
         "cliff_watch/zip_county.py",
         "cliff_watch/data/zip_county.json.gz",
@@ -103,11 +109,7 @@ def metadata_response() -> dict[str, Any]:
     return {
         "year": DEFAULT_YEAR,
         "engine": engine_versions(),
-        # An explicit source checkout can contain unpublished formulas while
-        # the installed package still reports the version used for the bundle.
-        "series_revision": (
-            None if os.environ.get("POLICYENGINE_US_REPO") else series_revision()
-        ),
+        "series_revision": series_revision(),
         "states": STATE_INFO,
         "household_types": HOUSEHOLD_TYPES,
         "programs": PROGRAM_DEFINITIONS,

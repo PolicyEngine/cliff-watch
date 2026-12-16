@@ -355,3 +355,26 @@ def test_bounded_axis_covers_its_exact_interval_within_the_point_budget(
     assert (start, end) == (lower, lower + width)
     assert 2 <= count <= DEFAULT_SERIES_TARGET_POINTS
     assert width <= step * (count - 1) or count == DEFAULT_SERIES_TARGET_POINTS
+
+
+CHILD = {"kind": "child", "age": 6, "earned_income": 400}
+ADULT = {"kind": "adult", "age": 33}
+
+
+@pytest.mark.parametrize(
+    "people", [[ADULT, CHILD], [CHILD, ADULT]], ids=["adult first", "child first"]
+)
+def test_household_earnings_go_to_the_adult_in_either_order(people):
+    """With the child listed first, the $30,000 went to the child, whose earnings
+    policyengine-us leaves out of SNAP's income test, and SNAP came to $6,600."""
+    raw = {"state": "TX", "earned_income": 30_000, "people": people}
+    household = calculate_household(household_input_from_dict({"year": YEAR, **raw}))
+    [point, _] = _series(
+        raw, min_earned_income=30_000, max_earned_income=31_000, step=1_000
+    )
+    assert household["totals"]["market_income"] == pytest.approx(30_400)
+    assert point["earned_income"] == pytest.approx(30_400)
+    assert household["programs"]["snap"] == pytest.approx(297.0, abs=0.01)
+    assert point["snap"] == pytest.approx(297.0, abs=0.01)
+    assert household["totals"]["net_resources"] == pytest.approx(42_271.80, abs=0.02)
+    assert point["net_resources"] == pytest.approx(42_271.80, abs=0.02)

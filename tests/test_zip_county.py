@@ -27,16 +27,12 @@ from cliff_watch.calculator import (
     resolved_county,
 )
 from cliff_watch.zip_county import (
-    COUNTIES_WITHOUT_BENCHMARK,
-    COUNTIES_WITHOUT_RATING_AREA_ROW,
     DATA_PATH,
-    RATING_AREA_OVERRIDES,
     _table,
     counties_for_zip,
     county_for_zip,
     describe_location,
     normalize_zip,
-    rating_area_override,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -153,19 +149,7 @@ def _zips_by_state() -> dict[str, list[str]]:
     return by_state
 
 
-def _override_county_zips(zips_by_state: dict[str, list[str]]) -> dict[str, str]:
-    """Per override county, the first ZIP that resolves to it."""
-    override: dict[str, str] = {}
-    for state, zips in sorted(zips_by_state.items()):
-        for zip_code in zips:
-            county = county_for_zip(zip_code, state)
-            if county in RATING_AREA_OVERRIDES:
-                override.setdefault(county, zip_code)
-    return override
-
-
 _ZIPS_BY_STATE = _zips_by_state()
-_OVERRIDE_COUNTY_ZIPS = _override_county_zips(_ZIPS_BY_STATE)
 _ZIP_LIKE_TEXT = st.one_of(
     st.none(),
     st.text(max_size=12),
@@ -330,77 +314,8 @@ def test_puerto_rico_zip_is_outside_the_table() -> None:
         "county": None,
         "county_name": None,
         "source": "none",
-        "has_benchmark_premium": True,
         "counties": [],
     }
-
-
-@pytest.mark.parametrize(
-    ("zip_code", "state", "county"),
-    [
-        ("29135", "SC", "CALHOUN_COUNTY_SC"),
-        ("29824", "SC", "EDGEFIELD_COUNTY_SC"),
-        ("32456", "FL", "GULF_COUNTY_FL"),
-    ],
-)
-def test_location_flags_a_county_with_no_benchmark_premium(
-    zip_code, state, county
-) -> None:
-    location = describe_location(zip_code, state)
-    assert location["county"] == county
-    assert location["has_benchmark_premium"] is False
-
-
-def test_the_benchmark_flag_follows_the_county_a_link_names() -> None:
-    edgefield = describe_location("29201", "SC", "EDGEFIELD_COUNTY_SC")
-    richland = describe_location("29824", "SC", "RICHLAND_COUNTY_SC")
-    assert edgefield["has_benchmark_premium"] is False
-    assert richland["has_benchmark_premium"] is True
-
-
-def test_no_state_default_county_lacks_a_benchmark_premium() -> None:
-    """A location with no county reads true, because the engine then uses the default."""
-    assert COUNTIES_WITHOUT_BENCHMARK <= set(_table().codes)
-    for state in {_state_of(code) for code in COUNTIES_WITHOUT_BENCHMARK}:
-        counties = [code for code in _table().codes if _state_of(code) == state]
-        assert min(counties) not in COUNTIES_WITHOUT_BENCHMARK
-
-
-# The rating areas the engine's name join misses. `tests/test_zip_county_engine.py`
-# checks each entry against the engine's own file.
-
-
-def test_rating_area_overrides_name_table_counties_and_their_own_state() -> None:
-    codes = set(_table().codes)
-    assert set(RATING_AREA_OVERRIDES) <= codes
-    assert COUNTIES_WITHOUT_RATING_AREA_ROW <= codes
-    assert not set(RATING_AREA_OVERRIDES) & COUNTIES_WITHOUT_RATING_AREA_ROW
-    for code, (row, area) in RATING_AREA_OVERRIDES.items():
-        # The file's spelling differs from the code but names the same state.
-        assert row != code
-        assert _state_of(row) == _state_of(code), code
-        assert isinstance(area, int) and area >= 1, code
-        assert rating_area_override(code) == area
-
-
-@pytest.mark.parametrize(
-    "county", [None, "", "MIDDLESEX_COUNTY_MA", "OGLALA_LAKOTA_COUNTY_SD", "X_MA"]
-)
-def test_other_counties_get_no_rating_area_override(county) -> None:
-    assert rating_area_override(county) is None
-
-
-@pytest.mark.parametrize("county", sorted(RATING_AREA_OVERRIDES))
-def test_an_override_county_sends_its_rating_area_by_name_or_by_zip(county) -> None:
-    state = _state_of(county)
-    zip_code = _OVERRIDE_COUNTY_ZIPS[county]
-    area = RATING_AREA_OVERRIDES[county][1]
-    named = build_household_situation(_payload(state=state, county=county))
-    from_zip = build_household_situation(_payload(state=state, zip=zip_code))
-
-    assert named["households"]["household"]["slcsp_rating_area"] == {2026: area}
-    assert from_zip["households"]["household"]["county"] == {2026: county}
-    assert from_zip["households"]["household"]["slcsp_rating_area"] == {2026: area}
 
 
 # The rule, through the calculator's input type.
@@ -469,7 +384,6 @@ def test_no_zip_and_no_county_stay_as_they_were() -> None:
         "county": None,
         "county_name": None,
         "source": "none",
-        "has_benchmark_premium": True,
         "counties": [],
     }
 
@@ -505,9 +419,6 @@ def test_lookup_never_raises_and_stays_in_the_state(value, state) -> None:
     location = describe_location(value, state)
     assert location["county"] == county
     assert location["source"] == ("zip" if county else "none")
-    assert location["has_benchmark_premium"] == (
-        county not in COUNTIES_WITHOUT_BENCHMARK
-    )
     assert all(_state_of(option["code"]) == state for option in location["counties"])
     # The page reads this block as JSON.
     assert json.loads(json.dumps(location)) == location
@@ -557,20 +468,6 @@ def test_the_per_state_loops_cover_every_zip_and_state() -> None:
     assert set(listed) == pairs
     assert set(_ZIPS_BY_STATE) == {state for _, state in pairs} == STATES
     assert len(pairs) > len(table.zips)  # some ZIPs cross a state line
-
-
-@PROPERTY
-@given(_ZIP_LIKE_TEXT, _COUNTY_CODES)
-def test_only_an_override_county_gets_a_rating_area_input(value, county) -> None:
-    household = build_household_situation(
-        _payload(state=_state_of(county), zip=value, county=county)
-    )["households"]["household"]
-    if county in RATING_AREA_OVERRIDES:
-        assert household["slcsp_rating_area"] == {
-            2026: RATING_AREA_OVERRIDES[county][1]
-        }
-    else:
-        assert "slcsp_rating_area" not in household
 
 
 @PROPERTY

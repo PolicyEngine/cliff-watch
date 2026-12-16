@@ -71,7 +71,7 @@ const costComponent = (key, label, stroke, fill) => ({
 
 export const SUPPORT_COMPONENTS = [
   supportComponent('federal_refundable_credits', 'Federal refundable tax credits', '#7C3AED', '#DDD6FE', { credit: true }),
-  supportComponent('state_refundable_credits', 'State refundable tax credits', '#6D28D9', '#C4B5FD', { credit: true }),
+  supportComponent('state_refundable_credits', 'State and local refundable tax credits', '#6D28D9', '#C4B5FD', { credit: true }),
   supportComponent('tanf', 'TANF', '#9A5A3C', '#D7AE8E'),
   supportComponent('snap', 'SNAP', '#4A9B68', '#9BD3A8'),
   supportComponent('wic', 'WIC', '#D17AA4', '#F1C4D8'),
@@ -89,7 +89,7 @@ export const SUPPORT_COMPONENTS = [
 
 export const TAX_COMPONENTS = [
   taxComponent('federal_taxes', 'federal_taxes_before_refundable_credits', 'Federal taxes', '#DC2626', '#FECACA'),
-  taxComponent('state_taxes', 'state_taxes_before_refundable_credits', 'State taxes', '#B91C1C', '#FCA5A5'),
+  taxComponent('state_taxes', 'state_taxes_before_refundable_credits', 'State and local taxes', '#B91C1C', '#FCA5A5'),
 ]
 
 const HOUSEHOLD_COST_COLORS = [

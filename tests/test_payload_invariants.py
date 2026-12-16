@@ -44,7 +44,7 @@ from cliff_watch.variable_graph import (
     situation_inputs,
     situation_variables,
 )
-from cliff_watch.zip_county import RATING_AREA_OVERRIDES, _table, rating_area_override
+from cliff_watch.zip_county import _table
 
 REPO = Path(__file__).resolve().parents[1]
 SNAPSHOT = (
@@ -137,18 +137,11 @@ ALL_ZIPS, ZIPS_BY_STATE, COUNTIES_BY_STATE, COUNTY_NAMES_BY_STATE = _places()
 
 
 def _location(state):
-    """No place, a ZIP in the state or anywhere, a county by code or by name, or both.
-
-    Counties whose rating area the engine misses come up as often as any other.
-    """
-    counties = [
+    """No place, a ZIP in the state or anywhere, a county by code or by name, or both."""
+    county = st.one_of(
         st.sampled_from(COUNTIES_BY_STATE[state]),
         st.sampled_from(COUNTY_NAMES_BY_STATE[state]),
-    ]
-    overrides = sorted(c for c in RATING_AREA_OVERRIDES if c.endswith(f"_{state}"))
-    if overrides:
-        counties.append(st.sampled_from(overrides))
-    county = st.one_of(*counties)
+    )
     zip_code = st.one_of(
         st.sampled_from(ZIPS_BY_STATE[state]), st.sampled_from(ALL_ZIPS)
     )
@@ -175,7 +168,7 @@ def raw_payloads(draw, income_fields=tuple(HEAD_INCOME_INPUTS)):
         "year": YEAR,
         "earned_income": draw(st.integers(0, 300_000)),
         "filing_status": filing_status,
-        "people": adults + children,
+        "people": draw(st.permutations(adults + children)),
         "programs_mode": draw(st.sampled_from(["all", "none", "custom"])),
         "selected_programs": draw(st.lists(st.sampled_from(PROGRAM_KEYS), unique=True)),
         "has_employer_health_insurance": draw(st.booleans()),
@@ -261,25 +254,45 @@ def test_never_sets_a_total_with_one_of_its_components(system, raw):
 @PROPERTY_SETTINGS
 @given(raw=raw_payloads())
 def test_location_inputs_follow_the_county_rule(raw):
-    """The county is the entered one or else the ZIP's; the ZIP goes as entered; a
-    rating area goes only for a county the engine's join misses; and no household
-    takes up housing assistance, whatever the place."""
+    """The county is the entered one or else the ZIP's; the ZIP goes as entered;
+    and no household takes up housing assistance, whatever the place."""
     payload = household_input_from_dict(raw)
     county = resolved_county(payload)
-    rating_area = rating_area_override(county)
     for path, situation in _situations(payload):
         for record in situation["households"].values():
             assert record.get("county") == ({YEAR: county} if county else None), path
             assert record.get("zip_code") == (
                 {YEAR: payload.zip} if payload.zip else None
             ), path
-            assert record.get("slcsp_rating_area") == (
-                None if rating_area is None else {YEAR: rating_area}
-            ), path
         for record in situation["spm_units"].values():
             assert record["takes_up_housing_assistance_if_eligible"] == {YEAR: False}, (
                 path
             )
+
+
+@PROPERTY_SETTINGS
+@given(raw=raw_payloads())
+def test_listing_children_before_adults_changes_nothing(raw):
+    """The first adult is the head wherever the request lists them, and everyone
+    else keeps their own earnings."""
+    adults = [person for person in raw["people"] if person["kind"] == "adult"]
+    children = [person for person in raw["people"] if person["kind"] == "child"]
+    adults_first = household_input_from_dict({**raw, "people": adults + children})
+    payload = household_input_from_dict(raw)
+    for (path, situation), (_, expected) in zip(
+        _situations(payload), _situations(adults_first)
+    ):
+        assert situation == expected, path
+        # The earnings axis moves whoever comes first, so order matters too.
+        (head_id, head), *others = situation["people"].items()
+        assert list(situation["people"]) == list(expected["people"]), path
+        assert head_id == "adult_1", path
+        assert head["employment_income"] == {
+            YEAR: float(raw["earned_income"]) if path == "household" else None
+        }
+        for (person_id, record), person in zip(others, adults[1:] + children):
+            sent = record.get("employment_income", {YEAR: 0})
+            assert sent == {YEAR: person["earned_income"]}, (path, person_id)
 
 
 def test_head_income_fields_map_to_distinct_person_components(system):
@@ -338,6 +351,14 @@ def test_variable_graph_snapshot_covers_python_builder(raw):
             )
 
 
+def test_the_snapshot_script_still_runs():
+    """The two tests above send people to the script when the snapshot goes stale."""
+    from scripts.generate_variable_graph import python_emitted_variables
+
+    snapshot = json.loads(SNAPSHOT.read_text())["variables"]
+    assert {name for _, name in python_emitted_variables()} <= snapshot.keys()
+
+
 # ---------------------------------------------------------------------------
 # Run built situations through the installed engine.
 
@@ -389,7 +410,11 @@ def test_entered_income_reaches_the_engine_components(raw, ssdi):
     from policyengine_us import Simulation
 
     raw = {**raw, "programs_mode": "all"}
-    raw["people"] = [{**raw["people"][0], "ssdi_amount": ssdi}, *raw["people"][1:]]
+    head_index = [person["kind"] for person in raw["people"]].index("adult")
+    raw["people"] = [
+        {**person, "ssdi_amount": ssdi} if index == head_index else person
+        for index, person in enumerate(raw["people"])
+    ]
     payload = household_input_from_dict(raw)
     simulation = Simulation(situation=build_household_situation(payload))
 
@@ -449,18 +474,14 @@ def test_entered_income_reaches_the_engine_components(raw, ssdi):
 # doesn't lowercase programs_mode; and JS's fallback program list, used when
 # metadata is missing, leaves out ssdi.
 #
-# Python also resolves a county from the ZIP, sends the ZIP, and sends a rating
-# area for the counties in RATING_AREA_OVERRIDES. The JS builder, which no
-# production page calls, does none of these and carries no ZIP table, so the
-# comparison leaves out the ZIP and those counties and keeps any other county.
-
-
-def _shared_location(raw):
-    shared = {key: value for key, value in raw.items() if key != "zip"}
-    county = resolved_county(household_input_from_dict(shared))
-    if rating_area_override(county) is not None:
-        shared.pop("county")
-    return shared
+# Python also resolves a county from the ZIP and sends the ZIP. The JS builder, which
+# no production page calls, does neither and carries no ZIP table, so the comparison
+# leaves out the ZIP and keeps an entered county.
+#
+# People: a kind, role or yes/no flag may hold any JSON value, read with Python's
+# truthiness. Ages and per-person amounts are JSON numbers here. JS reads other
+# shapes more loosely than Python's int() and float(): it takes an age written in
+# non-ASCII digits as 0, and clamps a negative amount that Python rejects.
 
 
 NODE = shutil.which("node")
@@ -473,13 +494,30 @@ const cases = JSON.parse(await new Promise((resolve) => {{
   process.stdin.on('end', () => resolve(data))
 }}))
 const metadata = {{ public_assistance_programs: {json.dumps([{"key": key} for key in PROGRAM_KEYS])} }}
-process.stdout.write(JSON.stringify(cases.map(({{ payload, series }}) => buildSituation(
-  payload,
-  series
-    ? {{ includeIncomeOverrides: false, withAxes: true, maxEarnedIncome: 60000, step: 30000, metadata }}
-    : {{ includeIncomeOverrides: true, metadata }},
-).situation)))
+process.stdout.write(JSON.stringify(cases.map(({{ payload, series }}) => {{
+  try {{
+    return {{ situation: buildSituation(
+      payload,
+      series
+        ? {{ includeIncomeOverrides: false, withAxes: true, maxEarnedIncome: 60000, step: 30000, metadata }}
+        : {{ includeIncomeOverrides: true, metadata }},
+    ).situation }}
+  }} catch (error) {{
+    return {{ error: String(error.message) }}
+  }}
+}})))
 """
+
+
+def _run_js(cases):
+    output = subprocess.run(
+        [NODE, "--input-type=module", "-e", JS_RUNNER],
+        input=json.dumps(cases),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    return json.loads(output)
 
 
 def _normalized_inputs(situation):
@@ -497,24 +535,118 @@ def _normalized_inputs(situation):
     }
 
 
-@pytest.mark.skipif(NODE is None, reason="node is not installed")
-@settings(max_examples=60, deadline=None, suppress_health_check=[HealthCheck.too_slow])
-@given(raw=raw_payloads())
-def test_js_builder_sends_the_same_inputs(raw):
-    raw = _shared_location(raw)
+ABSENT = object()
+# Python reads these as false, so a kind or role holding one counts as absent.
+PYTHON_FALSY = [None, False, 0, "", [], {}]
+# Any role but "dependent" makes an adult, whatever shape it takes.
+ADULT_ROLES = ["head", "spouse", "other_adult", ["dependent"], {"role": "dependent"}, 1, True]
+FLAG_FIELDS = (
+    "is_pregnant",
+    "is_disabled",
+    "is_blind",
+    "is_full_time_student",
+    "is_incapable_of_self_care",
+)
+flag_values = st.one_of(
+    st.booleans(), st.sampled_from([None, 0, 1, "", "no", [], [0], {}, {"a": 0}])
+)
+
+
+def _retyped(person, data):
+    """The same person, typed by kind, by role or by age alone, in varied JSON shapes."""
+    given = data.draw(st.sampled_from(["kind", "role", "age"]))
+    child = person["kind"] == "child"
+    typed = {key: value for key, value in person.items() if key != "kind"}
+    blank = st.sampled_from([ABSENT, *PYTHON_FALSY])
+    if given == "kind":
+        typed["kind"] = person["kind"]
+        # An explicit kind outranks any role.
+        role = data.draw(st.sampled_from([ABSENT, "dependent", *ADULT_ROLES, *PYTHON_FALSY]))
+    else:
+        kind = data.draw(blank)
+        if kind is not ABSENT:
+            typed["kind"] = kind
+        if given == "role":
+            role = "dependent" if child else data.draw(st.sampled_from(ADULT_ROLES))
+        else:
+            role = data.draw(blank)
+    if role is not ABSENT:
+        typed["role"] = role
+    if child and given != "age":
+        # A kind or role can make anyone a child, 23-year-olds included.
+        typed["age"] = data.draw(st.integers(0, 30))
+    # Python's int() truncates a fractional age.
+    typed["age"] += data.draw(st.sampled_from([0, 0, 0.25, 0.75]))
+    for field in FLAG_FIELDS:
+        typed[field] = data.draw(flag_values)
+    return typed
+
+
+def _assert_same_inputs(raw):
     payload = household_input_from_dict(raw)
     cases = [{"payload": raw, "series": False}, {"payload": raw, "series": True}]
-    output = subprocess.run(
-        [NODE, "--input-type=module", "-e", JS_RUNNER],
-        input=json.dumps(cases),
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
-    js_household, js_series = json.loads(output)
+    js_household, js_series = _run_js(cases)
     python_household = build_household_situation(payload)
     python_series = build_household_variation_situation(
         payload, max_earned_income=60000, count=3
     )
-    assert _normalized_inputs(js_household) == _normalized_inputs(python_household)
-    assert _normalized_inputs(js_series) == _normalized_inputs(python_series)
+    assert _normalized_inputs(js_household["situation"]) == _normalized_inputs(
+        python_household
+    )
+    assert _normalized_inputs(js_series["situation"]) == _normalized_inputs(
+        python_series
+    )
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+@settings(max_examples=60, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+@given(raw=raw_payloads(), data=st.data())
+def test_js_builder_sends_the_same_inputs(raw, data):
+    raw = {key: value for key, value in raw.items() if key != "zip"}
+    raw["people"] = [_retyped(person, data) for person in raw["people"]]
+    _assert_same_inputs(raw)
+
+
+PEOPLE_BOTH_BUILDERS_READ = {
+    # An empty role counts as no role, so the 6-year-old stays a child.
+    "an empty role": [{"age": 6, "role": [], "earned_income": 400}, {"age": 33}],
+    "a 23-year-old dependent": [
+        {"age": 45, "role": "head"},
+        {"age": 23, "role": "dependent", "earned_income": 9000},
+    ],
+    "a kind that outranks its role": [
+        {"age": 30, "kind": "adult", "role": "dependent"},
+        {"age": 4, "kind": "child", "role": "head"},
+    ],
+}
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+@pytest.mark.parametrize(
+    "people", PEOPLE_BOTH_BUILDERS_READ.values(), ids=PEOPLE_BOTH_BUILDERS_READ
+)
+def test_js_builder_reads_these_people_as_python_does(people):
+    _assert_same_inputs(
+        {"state": "CA", "year": YEAR, "earned_income": 30000, "people": people}
+    )
+
+
+PEOPLE_BOTH_BUILDERS_REJECT = {
+    "an unsupported kind": [{"kind": "adult", "age": 40}, {"kind": "teen", "age": 15}],
+    "a capitalized kind": [{"kind": "Adult", "age": 40}],
+    "a negative age": [{"kind": "adult", "age": 40}, {"kind": "child", "age": -1}],
+    "an age over 120": [{"kind": "adult", "age": 121}],
+    "nobody 18 or older": [{"kind": "adult", "age": 17}],
+}
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+@pytest.mark.parametrize(
+    "people", PEOPLE_BOTH_BUILDERS_REJECT.values(), ids=PEOPLE_BOTH_BUILDERS_REJECT
+)
+def test_both_builders_reject_these_people(people):
+    raw = {"state": "CA", "year": YEAR, "earned_income": 30000, "people": people}
+    with pytest.raises(ValueError):
+        build_household_situation(household_input_from_dict(raw))
+    [js] = _run_js([{"payload": raw, "series": False}])
+    assert "error" in js, js

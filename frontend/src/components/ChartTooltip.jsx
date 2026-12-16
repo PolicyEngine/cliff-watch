@@ -74,7 +74,7 @@ function IncomeTotalBody({ point, components, cliff }) {
           <span>{fmtUsd(summary.federalCredits)}/yr</span>
         </div>
         <div className="chart-tooltip-row">
-          <span>State refundable tax credits</span>
+          <span>State and local refundable tax credits</span>
           <span>{fmtUsd(summary.stateCredits)}/yr</span>
         </div>
         {summary.costs > 0 ? (
@@ -88,7 +88,7 @@ function IncomeTotalBody({ point, components, cliff }) {
           <span>{fmtUsd(summary.federalTaxes)}/yr</span>
         </div>
         <div className="chart-tooltip-row">
-          <span>State taxes</span>
+          <span>State and local taxes</span>
           <span>{fmtUsd(summary.stateTaxes)}/yr</span>
         </div>
         <CliffOrChangeRow point={point} cliff={cliff} />

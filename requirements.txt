@@ -1,4 +1,5 @@
 # Keep in sync with pyproject.toml, which explains each pin.
-policyengine-us @ https://github.com/PolicyEngine/policyengine-us/archive/fc64cef64ab55c3c48309c7fb304c35e5f3c9184.tar.gz
-policyengine-core>=3.32.0,<3.32.2
-spm-calculator==0.3.1
+policyengine==6.28.3
+policyengine-us==2.229.4
+policyengine-core==3.49.10
+spm-calculator==1.1.0
