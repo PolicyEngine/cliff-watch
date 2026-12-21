@@ -18,6 +18,8 @@ import {
 } from '../../utils/nzProfiles'
 
 const CALIBRATION_DASHBOARD_URL = 'https://microcosm.institute/calibration/dashboard/microcosm?country=nz'
+const NZ_UPDATES_SIGNUP_URL = 'https://policyengine.us5.list-manage.com/subscribe?u=e5ad35332666289a0f48013c5&id=71ed1f89d8'
+const NZ_FEEDBACK_MAILTO = 'mailto:hello@policyengine.org?subject=PolicyEngine%20New%20Zealand'
 const AGE_FIVE_NOTE = 'A child aged 5 on 31 March 2027 gets no Childcare Subsidy or FamilyBoost here, although with our 1 October birth date they would have been under 5 until 30 September 2026.'
 
 function copyTextFallback(text) {
@@ -181,6 +183,32 @@ function NzApp({ initialProfileId }) {
       </header>
 
       <div className="app">
+        <section className="nz-teaser-banner" aria-label="More to come in New Zealand">
+          <div className="nz-teaser-copy">
+            <h2>More to come in New Zealand</h2>
+            <p>
+              PolicyEngine is building open-source New Zealand tax-benefit tools — including custom household
+              modeling and economy-wide reform microsimulation.
+            </p>
+          </div>
+          <div className="nz-teaser-actions">
+            <a
+              href={NZ_UPDATES_SIGNUP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="nz-teaser-btn nz-teaser-btn--primary"
+            >
+              Sign up for updates
+            </a>
+            <a
+              href={NZ_FEEDBACK_MAILTO}
+              className="nz-teaser-btn nz-teaser-btn--secondary"
+            >
+              Share feedback
+            </a>
+          </div>
+        </section>
+
         <section className="nz-preview-notice" aria-label="Preview scope and methodology">
           <p>
             <strong>TY2026–27 static preview:</strong>{' '}

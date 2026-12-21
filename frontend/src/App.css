@@ -2510,6 +2510,86 @@ a.country-switcher-link:hover {
   color: var(--color-navy);
 }
 
+.nz-teaser-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  margin-bottom: 1rem;
+  padding: 1.1rem 1.35rem;
+  border: 1.5px solid #99f6e4;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #f0fdfa 0%, #e6fffa 100%);
+}
+
+.nz-teaser-copy {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.nz-teaser-copy h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--color-navy);
+  line-height: 1.3;
+}
+
+.nz-teaser-copy p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-text);
+  line-height: 1.5;
+}
+
+.nz-teaser-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.nz-teaser-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.52rem 0.95rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: var(--transition);
+}
+
+.nz-teaser-btn:focus-visible {
+  outline: 2px solid var(--color-navy);
+  outline-offset: 2px;
+}
+
+.nz-teaser-btn--primary {
+  background: var(--color-navy);
+  color: #ffffff;
+  border: 1.5px solid var(--color-navy);
+}
+
+.nz-teaser-btn--primary:hover {
+  background: var(--color-teal-dark);
+  border-color: var(--color-teal-dark);
+}
+
+.nz-teaser-btn--secondary {
+  background: #ffffff;
+  color: var(--color-navy);
+  border: 1.5px solid var(--color-border);
+}
+
+.nz-teaser-btn--secondary:hover {
+  border-color: var(--color-navy);
+  background: #f8fafc;
+}
+
 .nz-profile-panel {
   margin-bottom: 1.5rem;
 }
@@ -2655,6 +2735,18 @@ a.country-switcher-link:hover {
 
   .nz-profile-grid {
     grid-template-columns: 1fr;
+  }
+
+  .nz-teaser-banner {
+    padding: 0.95rem 1rem;
+  }
+
+  .nz-teaser-actions {
+    width: 100%;
+  }
+
+  .nz-teaser-btn {
+    flex: 1 1 auto;
   }
 
   .nz-profile-card-top {
