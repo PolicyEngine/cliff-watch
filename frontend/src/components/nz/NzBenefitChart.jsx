@@ -409,7 +409,7 @@ function NzBenefitChart({
               domain={[axes.xTicks[0], axes.xTicks[axes.xTicks.length - 1]]}
               ticks={axes.xTicks}
               tickFormatter={fmtNzd}
-              label={{ value: 'Annual household wages and salaries (NZ$)', position: 'bottom', offset: -5, fill: '#6b7280', fontSize: 11 }}
+              label={{ value: 'Household wages (NZ$)', position: 'bottom', offset: -5, fill: '#6b7280', fontSize: 11 }}
               tick={{ fill: '#6b7280', fontSize: 11 }}
               axisLine={{ stroke: '#e5e2dd' }}
               tickLine={{ stroke: '#e5e2dd' }}

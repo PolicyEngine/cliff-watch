@@ -1,15 +1,17 @@
-const basePath = (process.env.NEXT_PUBLIC_BASE_PATH || '').replace(/\/$/, '')
+function buildCountries(basePath) {
+  const prefix = (basePath ?? (process.env.NEXT_PUBLIC_BASE_PATH || '')).replace(/\/$/, '')
+  return [
+    { id: 'us', label: 'United States', href: `${prefix}/` },
+    { id: 'uk', label: 'United Kingdom', href: 'https://www.policyengine.org/uk/uk-cliff-watch' },
+    { id: 'nz', label: 'New Zealand', href: `${prefix}/nz/` },
+  ]
+}
 
-const COUNTRIES = [
-  { id: 'us', label: 'United States', href: `${basePath}/` },
-  { id: 'uk', label: 'United Kingdom', href: 'https://www.policyengine.org/uk/uk-cliff-watch' },
-  { id: 'nz', label: 'New Zealand', href: `${basePath}/nz/` },
-]
-
-function CountrySwitcher({ activeCountry = 'us' }) {
+function CountrySwitcher({ activeCountry = 'us', basePath }) {
+  const countries = buildCountries(basePath)
   return (
     <nav className="country-switcher" aria-label="Country">
-      {COUNTRIES.map((country) => {
+      {countries.map((country) => {
         const isActive = country.id === activeCountry
         const className = `country-switcher-link${isActive ? ' active' : ''}`
 

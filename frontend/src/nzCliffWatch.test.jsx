@@ -39,15 +39,18 @@ afterEach(async () => {
 })
 
 describe('CountrySwitcher', () => {
-  test('renders non-navigating active span preserving query params and full-page links for inactive countries', async () => {
-    window.history.replaceState(null, '', '/?s=GA&zip=30303')
-    await act(async () => root.render(<CountrySwitcher activeCountry="us" />))
+  test.each([
+    ['preview (empty basePath)', ''],
+    ['canonical (/cliffwatch basePath)', '/cliffwatch'],
+  ])('renders non-navigating active span preserving query params and full-page links under %s', async (_label, bp) => {
+    window.history.replaceState(null, '', `${bp}/?s=GA&zip=30303`)
+    await act(async () => root.render(<CountrySwitcher activeCountry="us" basePath={bp} />))
 
     const items = [...host.querySelectorAll('nav[aria-label="Country"] > *')]
     expect(items.map((el) => [el.tagName, el.textContent, el.getAttribute('href'), el.getAttribute('aria-current')])).toEqual([
       ['SPAN', 'United States', null, 'page'],
       ['A', 'United Kingdom', 'https://www.policyengine.org/uk/uk-cliff-watch', null],
-      ['A', 'New Zealand', '/nz/', null],
+      ['A', 'New Zealand', `${bp}/nz/`, null],
     ])
 
     await act(async () => {
@@ -55,12 +58,12 @@ describe('CountrySwitcher', () => {
     })
     expect(window.location.search).toBe('?s=GA&zip=30303')
 
-    window.history.replaceState(null, '', '/nz/?profile=partners')
-    await act(async () => root.render(<CountrySwitcher activeCountry="nz" />))
+    window.history.replaceState(null, '', `${bp}/nz/?profile=partners`)
+    await act(async () => root.render(<CountrySwitcher activeCountry="nz" basePath={bp} />))
 
     const nzItems = [...host.querySelectorAll('nav[aria-label="Country"] > *')]
     expect(nzItems.map((el) => [el.tagName, el.textContent, el.getAttribute('href'), el.getAttribute('aria-current')])).toEqual([
-      ['A', 'United States', '/', null],
+      ['A', 'United States', `${bp}/`, null],
       ['A', 'United Kingdom', 'https://www.policyengine.org/uk/uk-cliff-watch', null],
       ['SPAN', 'New Zealand', null, 'page'],
     ])
@@ -69,6 +72,13 @@ describe('CountrySwitcher', () => {
       nzItems[2].click()
     })
     expect(window.location.search).toBe('?profile=partners')
+  })
+
+  test('defaults to NEXT_PUBLIC_BASE_PATH when basePath prop is omitted', async () => {
+    const expectedPrefix = (process.env.NEXT_PUBLIC_BASE_PATH || '').replace(/\/$/, '')
+    await act(async () => root.render(<CountrySwitcher activeCountry="us" />))
+    const nzLink = host.querySelector('nav[aria-label="Country"] a[href$="/nz/"]')
+    expect(nzLink?.getAttribute('href')).toBe(`${expectedPrefix}/nz/`)
   })
 })
 
