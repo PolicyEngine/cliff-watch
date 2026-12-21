@@ -5,7 +5,7 @@ import config from '../../vercel.json'
 const { convertRedirects } = createRequire(import.meta.url)('next/dist/compiled/@vercel/routing-utils')
 const routes = convertRedirects(config.redirects || [], 308)
 const directHost = 'cliff-watch.vercel.app'
-const publicUrl = 'https://www.policyengine.org/us/cliffwatch'
+const publicUrl = 'https://www.policyengine.org/cliffwatch'
 
 function redirect(path, forwardedHost = directHost) {
   for (const route of routes) {
@@ -21,7 +21,7 @@ function redirect(path, forwardedHost = directHost) {
   return null
 }
 
-test.each(['/', '/cliffwatch-og.png', '/example/', '/apix'])('redirects a direct visit to %s', path => {
+test.each(['/', '/nz/', '/cliffwatch-og.png', '/example/', '/apix'])('redirects a direct visit to %s', path => {
   expect(redirect(path)).toEqual([308, publicUrl + (path === '/' ? '' : path)])
 })
 

@@ -4,7 +4,7 @@ import { materializeSampleCurves } from "./scripts/materializeSampleCurves.mjs";
 
 const defaultBasePath = process.env.VERCEL_ENV === "preview"
   ? ""
-  : "/us/cliffwatch";
+  : "/cliffwatch";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH !== undefined
   ? process.env.NEXT_PUBLIC_BASE_PATH

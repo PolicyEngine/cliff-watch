@@ -8,8 +8,8 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"] });
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
-const CANONICAL_URL = "https://policyengine.org/us/cliffwatch";
-const OG_IMAGE = "https://policyengine.org/us/cliffwatch/cliffwatch-og.png";
+const CANONICAL_URL = "https://policyengine.org/cliffwatch";
+const OG_IMAGE = "https://policyengine.org/cliffwatch/cliffwatch-og.png";
 
 const TITLE = "CliffWatch — PolicyEngine benefit cliff explorer";
 const DESCRIPTION =
@@ -154,7 +154,7 @@ export default function RootLayout({ children }) {
         <PolicyEngineShell country="us">
           {children}
         </PolicyEngineShell>
-        {/* Google Analytics: policyengine.org's GA4 property; this app is served at policyengine.org/us/cliffwatch through a rewrite, where the main site's GA does not reach. */}
+        {/* Google Analytics: policyengine.org's GA4 property; this app is served at policyengine.org/cliffwatch through a rewrite, where the main site's GA does not reach. */}
         {process.env.NODE_ENV === "production" && (
           <>
             <Script

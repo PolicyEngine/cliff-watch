@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createBlankDraft } from 'policyengine-household-wizard'
 import InputPanel from './components/InputPanel'
+import CountrySwitcher from './components/CountrySwitcher'
 import { getCliffWatchSample } from './wizard/sampleHousehold'
 import { projectSample } from './wizard/projectSample'
 // Lazy-load the chart-heavy ResultsPanel (and its recharts dependencies) so
@@ -377,7 +378,10 @@ function App() {
     <div className="app-shell">
       <header className="app-hero">
         <div className="app-hero-inner">
-          <h1>CliffWatch</h1>
+          <div className="app-hero-top">
+            <h1>CliffWatch</h1>
+            <CountrySwitcher activeCountry="us" />
+          </div>
           <p>See where benefits, refundable tax credits, and taxes create resource cliffs as wages and salaries rise.</p>
         </div>
       </header>

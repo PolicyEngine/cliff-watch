@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://policyengine.org/us/cliffwatch/sitemap.xml
+Sitemap: https://www.policyengine.org/cliffwatch/sitemap.xml
