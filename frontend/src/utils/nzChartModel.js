@@ -65,13 +65,6 @@ export function buildNzComponents(metadata) {
   ]
 }
 
-export const COMPARISON = {
-  key: 'withoutBenefit',
-  label: "If they weren't getting the benefit",
-  stroke: '#319795',
-  strokeWidth: 1.5,
-}
-
 export const EARNINGS_AREA = {
   key: 'earnings',
   label: 'Wages and salaries',
@@ -144,7 +137,6 @@ export function buildNzChartPoints(rawPoints, components) {
       ...point,
       earnings: num(point.earned_income),
       net: num(point.net_resources),
-      withoutBenefit: point.without_benefit?.net_resources,
       net_change_display: num(point.net_change_annual),
     }
     components.forEach((component) => {

@@ -16,7 +16,6 @@ import { niceTicks } from '../../utils/niceTicks'
 import { formatNzd } from '../../utils/nzCurrency'
 import { buildCliffReport, filterMaterialCliffDrivers } from '../../utils/cliffReport'
 import {
-  COMPARISON,
   COMPOSITION_OPTIONS,
   EARNINGS_AREA,
   MEASURE_OPTIONS,
@@ -61,7 +60,6 @@ const fmtPercentTick = (value) => `${Math.round(value * 100)}%`
 
 function NzBenefitChart({
   data,
-  compare = false,
   metadata,
 }) {
   const [measure, setMeasure] = useState('income')
@@ -170,9 +168,6 @@ function NzBenefitChart({
     const xMin = Math.min(...earnings)
     const xMax = Math.max(...earnings)
     const netValues = isVisible(NET_LINE.key) ? points.map((point) => point.net) : []
-    if (compare && isVisible(COMPARISON.key)) {
-      netValues.push(...points.map((point) => point.withoutBenefit || 0))
-    }
     const netMin = Math.min(0, ...netValues)
     const netMax = Math.max(0, ...netValues)
 
@@ -207,7 +202,7 @@ function NzBenefitChart({
       mtr: mtrAxisFor(points, mtrKeys),
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [compare, hasRealData, hiddenKeys, isByProgram, points, showResidual, visibleLevelComponents, visibleMtrComponents])
+  }, [hasRealData, hiddenKeys, isByProgram, points, showResidual, visibleLevelComponents, visibleMtrComponents])
 
   const yAxisProps = useMemo(() => {
     if (isMtr) {
@@ -239,8 +234,7 @@ function NzBenefitChart({
 
   const legendItems = useMemo(() => {
     if (!isMtr) {
-      const lines = compare ? [NET_LINE, COMPARISON] : [NET_LINE]
-      return isByProgram ? [...lines, EARNINGS_AREA, ...levelComponents] : lines
+      return isByProgram ? [NET_LINE, EARNINGS_AREA, ...levelComponents] : [NET_LINE]
     }
     if (!isByProgram) {
       return [MTR_LINE]
@@ -250,7 +244,7 @@ function NzBenefitChart({
       ...mtrComponents,
       ...(showResidual ? [MTR_OTHER_AREA] : []),
     ]
-  }, [compare, isByProgram, isMtr, levelComponents, mtrComponents, showResidual])
+  }, [isByProgram, isMtr, levelComponents, mtrComponents, showResidual])
 
   const showCliffChip = highlightedCliffs.length > 0 && !(isMtr && isByProgram)
   const showDeadZones = showCliffHighlights && !isByProgram
@@ -434,7 +428,6 @@ function NzBenefitChart({
             <Tooltip
               content={(
                 <NzChartTooltip
-                  compare={compare && isVisible(COMPARISON.key)}
                   measure={measure}
                   composition={composition}
                   components={components}
@@ -536,19 +529,6 @@ function NzBenefitChart({
                 fillOpacity={0.85}
                 strokeOpacity={0}
                 isAnimationActive={false}
-              />
-            ) : null}
-
-            {!isMtr && compare && isVisible(COMPARISON.key) ? (
-              <Line
-                type="linear"
-                dataKey={COMPARISON.key}
-                stroke={COMPARISON.stroke}
-                strokeWidth={COMPARISON.strokeWidth}
-                strokeDasharray="5 3"
-                dot={false}
-                isAnimationActive={false}
-                activeDot={{ r: 4, fill: COMPARISON.stroke, stroke: '#ffffff', strokeWidth: 2 }}
               />
             ) : null}
 

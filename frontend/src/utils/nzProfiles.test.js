@@ -99,12 +99,6 @@ describe('precomputed NZ profiles', () => {
           0,
         )
         expect(Math.abs(reconstructed - point.net)).toBeLessThan(0.02)
-
-        if (profile.household.benefit !== 'none') {
-          expect(Number.isFinite(point.withoutBenefit)).toBe(true)
-          const rawRow = series.data.find((row) => row.earned_income === point.earnings)
-          expect(point.withoutBenefit).toBe(rawRow.without_benefit.net_resources)
-        }
       }
 
       const report = buildCliffReport(points)
@@ -139,73 +133,16 @@ describe('precomputed NZ profiles', () => {
     },
   )
 
-  test('pins exact after-cost no-benefit comparison values before and after benefit exhaustion', () => {
+  test('pins exact net income values on plotted chart points for example and partners', () => {
     const components = buildNzComponents(NZ_METADATA)
-    const exampleSeries = hydrateNzProfileSeries('example').data
-    const exampleChart = buildNzChartPoints(exampleSeries, components)
-    expect(exampleSeries.find((p) => p.earned_income === 0)).toMatchObject({
-      on_benefit: true,
-      net_resources: 14264.02,
-      without_benefit: { net_resources: -13555.02 },
-    })
-    expect(exampleChart.find((p) => p.earnings === 0)).toMatchObject({
-      net: 14264.02,
-      withoutBenefit: -13555.02,
-    })
+    const exampleChart = buildNzChartPoints(hydrateNzProfileSeries('example').data, components)
+    expect(exampleChart.find((p) => p.earnings === 0)?.net).toBe(14264.02)
+    expect(exampleChart.find((p) => p.earnings === 50000)?.net).toBe(37376.5)
+    expect(exampleChart.find((p) => p.earnings === 120000)?.net).toBe(50754.74)
 
-    expect(exampleSeries.find((p) => p.earned_income === 50000)).toMatchObject({
-      on_benefit: false,
-      net_resources: 37376.5,
-      without_benefit: { net_resources: 37376.5 },
-    })
-    expect(exampleChart.find((p) => p.earnings === 50000)).toMatchObject({
-      net: 37376.5,
-      withoutBenefit: 37376.5,
-    })
-
-    expect(exampleSeries.find((p) => p.earned_income === 120000)).toMatchObject({
-      on_benefit: false,
-      net_resources: 50754.74,
-      without_benefit: { net_resources: 50754.74 },
-    })
-    expect(exampleChart.find((p) => p.earnings === 120000)).toMatchObject({
-      net: 50754.74,
-      withoutBenefit: 50754.74,
-    })
-
-    const partnersSeries = hydrateNzProfileSeries('partners').data
-    const partnersChart = buildNzChartPoints(partnersSeries, components)
-    expect(partnersSeries.find((p) => p.earned_income === 20000)).toMatchObject({
-      on_benefit: true,
-      net_resources: 34585.25,
-      without_benefit: { net_resources: 17284.98 },
-    })
-    expect(partnersChart.find((p) => p.earnings === 20000)).toMatchObject({
-      net: 34585.25,
-      withoutBenefit: 17284.98,
-    })
-    expect(partnersSeries.find((p) => p.earned_income === 58250)).toMatchObject({
-      on_benefit: false,
-      net_resources: 46588.92,
-      without_benefit: { net_resources: 46588.92 },
-    })
-    expect(partnersChart.find((p) => p.earnings === 58250)).toMatchObject({
-      net: 46588.92,
-      withoutBenefit: 46588.92,
-    })
-
-    for (const profile of NZ_PROFILES) {
-      if (profile.household.benefit === 'none') continue
-      const points = hydrateNzProfileSeries(profile).data
-      const chartPoints = buildNzChartPoints(points, components)
-      const postExhaustion = points.filter((p) => !p.on_benefit)
-      expect(postExhaustion.length).toBeGreaterThan(0)
-      for (const point of postExhaustion) {
-        expect(point.without_benefit.net_resources).toBe(point.net_resources)
-        const plotted = chartPoints.find((c) => c.earnings === point.earned_income)
-        expect(plotted.withoutBenefit).toBe(point.net_resources)
-      }
-    }
+    const partnersChart = buildNzChartPoints(hydrateNzProfileSeries('partners').data, components)
+    expect(partnersChart.find((p) => p.earnings === 20000)?.net).toBe(34585.25)
+    expect(partnersChart.find((p) => p.earnings === 58250)?.net).toBe(46588.92)
   })
 
   test('URL profile parsing falls back to example for missing or unknown IDs', () => {

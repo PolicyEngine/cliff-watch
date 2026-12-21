@@ -113,6 +113,11 @@ describe('New Zealand CliffWatch preview (/nz)', () => {
     const nzActive = host.querySelector('nav[aria-label="Country"] span[aria-current="page"]')
     expect(nzActive?.textContent).toBe('New Zealand')
 
+    // Matches US/UK CliffWatch: no NZ-only "without benefit" comparison line or separate breakdown disclosure
+    expect(host.textContent).not.toContain("If they weren't getting the benefit")
+    expect(host.textContent).not.toContain('dashed comparison line')
+    expect(host.querySelector('.nz-breakdown-disclosure')).toBeNull()
+
     // Factual TY2026-27 notice + exclusions + calibration dashboard link, no Mailchimp signup
     expect(host.textContent).toContain('7 December 2026')
     expect(host.textContent).toContain('Student Loan repayments')
@@ -125,7 +130,7 @@ describe('New Zealand CliffWatch preview (/nz)', () => {
     expect(host.querySelector('form[action*="list-manage.com"]')).toBeNull()
   })
 
-  test('supports ?profile= URL state, instant switching with zero fetch calls, and interactive ProgramBreakdown', async () => {
+  test('supports ?profile= URL state and instant switching with zero fetch calls', async () => {
     window.history.replaceState(null, '', '/nz/?profile=partners')
     await act(async () => root.render(<NzApp />))
 
@@ -158,15 +163,9 @@ describe('New Zealand CliffWatch preview (/nz)', () => {
     expect(host.textContent).toContain('No cliffs detected at this resolution.')
     expect(host.textContent).toContain('Calculated in NZ$500/year increments.')
 
-    // Inspect interactive ProgramBreakdown disclosure
-    const breakdownDetails = host.querySelector('.nz-breakdown-disclosure')
-    expect(breakdownDetails).not.toBeNull()
-    const wageSelect = host.querySelector('#nz-breakdown-wage-select')
-    expect(wageSelect).not.toBeNull()
-    expect(host.textContent).toContain('Total benefits + refundable tax credits')
-    expect(host.textContent).toContain('If not receiving Jobseeker Support')
-
-    // Still zero fetch calls across all switches
+    // Still zero fetch calls across all switches and no NZ-only breakdown/comparison UI
+    expect(host.querySelector('.nz-breakdown-disclosure')).toBeNull()
+    expect(host.textContent).not.toContain("If they weren't getting the benefit")
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
