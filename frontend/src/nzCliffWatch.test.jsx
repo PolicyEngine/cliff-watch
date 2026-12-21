@@ -119,7 +119,18 @@ describe('New Zealand CliffWatch preview (/nz)', () => {
     expect(host.textContent).toContain('moves off the main benefit once doing so yields higher net income')
     expect(host.querySelector('.nz-breakdown-disclosure')).toBeNull()
 
-    // Factual TY2026-27 notice + exclusions + calibration dashboard link, no Mailchimp signup
+    // "More to come in New Zealand" teaser banner with signup & feedback links (no inline Mailchimp form)
+    expect(host.textContent).toContain('More to come in New Zealand')
+    const signupLink = host.querySelector('.nz-teaser-btn--primary')
+    expect(signupLink?.getAttribute('href')).toBe('https://policyengine.us5.list-manage.com/subscribe?u=e5ad35332666289a0f48013c5&id=71ed1f89d8')
+    expect(signupLink?.textContent).toBe('Sign up for updates')
+    expect(signupLink?.getAttribute('target')).toBe('_blank')
+    expect([...(signupLink?.relList || [])]).toEqual(expect.arrayContaining(['noopener', 'noreferrer']))
+    const feedbackLink = host.querySelector('.nz-teaser-btn--secondary')
+    expect(feedbackLink?.getAttribute('href')).toBe('mailto:hello@policyengine.org?subject=PolicyEngine%20New%20Zealand')
+    expect(feedbackLink?.textContent).toBe('Share feedback')
+
+    // Factual TY2026-27 notice + exclusions + calibration dashboard link, no inline Mailchimp form
     expect(host.textContent).toContain('7 December 2026')
     expect(host.textContent).toContain('Student Loan repayments')
     expect(host.textContent).toContain('KiwiSaver contributions')
