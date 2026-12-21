@@ -169,19 +169,19 @@ const PROFILE_SPECS = [
     id: 'sole',
     title: 'Sole parent, no paid childcare',
     subtitle: 'Sole parent, 2 children (ages 2 & 7), Auckland rent, Sole Parent Support',
-    tag: 'Smooth phase-out',
+    tag: 'No reportable cliffs',
   },
   {
     id: 'single',
     title: 'Single adult, no children',
     subtitle: 'Single adult (age 30), Area 2 rent, Jobseeker Support',
-    tag: 'Smooth phase-out',
+    tag: 'No reportable cliffs',
   },
   {
     id: 'couple',
     title: 'Couple, 2 children, no childcare',
     subtitle: 'Couple, 2 children (ages 2 & 7), Auckland rent, no main benefit or childcare fees',
-    tag: 'Smooth phase-out',
+    tag: 'No reportable cliffs',
   },
 ]
 
@@ -214,6 +214,26 @@ function computeCosts(household) {
   return { rent, childcare }
 }
 
+export function selectActivePoint(point, compare, context = '') {
+  const prefix = context ? `${context}: ` : ''
+  const primaryNet = point?.net_resources
+  if (typeof primaryNet !== 'number' || !Number.isFinite(primaryNet)) {
+    throw new Error(`${prefix}Invalid primary net_resources (${String(primaryNet)})`)
+  }
+  if (!compare || point?.without_benefit == null) {
+    return { active: point, useWithoutBenefit: false }
+  }
+  const withoutNet = point.without_benefit.net_resources
+  if (typeof withoutNet !== 'number' || !Number.isFinite(withoutNet)) {
+    throw new Error(`${prefix}Invalid without_benefit.net_resources (${String(withoutNet)})`)
+  }
+  const useWithoutBenefit = withoutNet > primaryNet
+  return {
+    active: useWithoutBenefit ? point.without_benefit : point,
+    useWithoutBenefit,
+  }
+}
+
 function exportProfiles(inputPath = defaultInput) {
   const rawCases = JSON.parse(gunzipSync(readFileSync(inputPath)))
   const profiles = PROFILE_SPECS.map((spec) => {
@@ -240,12 +260,11 @@ function exportProfiles(inputPath = defaultInput) {
       // Assume households come off a main benefit (SPS / JS) as soon as coming off
       // unlocks working-family credits (IWTC / MFTC) or other entitlements that
       // yield higher net income (matching NZ Treasury's IncomeExplorer).
-      const useWithoutBenefit = Boolean(
-        compare
-        && point.without_benefit
-        && Number(point.without_benefit.net_resources) > Number(point.net_resources),
+      const { active, useWithoutBenefit } = selectActivePoint(
+        point,
+        compare,
+        `${spec.id}@${householdWages}`,
       )
-      const active = useWithoutBenefit ? point.without_benefit : point
       const netAfterCosts = round(active.net_resources - totalCosts)
       const onBenefit = useWithoutBenefit ? 0 : (point.on_benefit ? 1 : 0)
       return [
@@ -329,4 +348,7 @@ function exportProfiles(inputPath = defaultInput) {
   }
 }
 
-exportProfiles(process.argv[2] || defaultInput)
+const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+if (isDirectRun) {
+  exportProfiles(process.argv[2] || defaultInput)
+}

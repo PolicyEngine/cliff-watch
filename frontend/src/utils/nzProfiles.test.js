@@ -2,6 +2,7 @@ import { statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
+import { selectActivePoint } from '../../scripts/exportNzProfiles.mjs'
 import { buildCliffReport } from './cliffReport.js'
 import { buildNzChartPoints, buildNzComponents, valueKey } from './nzChartModel.js'
 import {
@@ -154,6 +155,22 @@ describe('precomputed NZ profiles', () => {
     expect(partnersChart.find((p) => p.earnings === 43000)).toMatchObject({ net: 38043.63, on_benefit: true, jobseeker_support: 10566.4 })
     expect(partnersChart.find((p) => p.earnings === 43500)).toMatchObject({ net: 38401.55, on_benefit: false, jobseeker_support: 0, in_work_tax_credit: 7670 })
     expect(partnersChart.find((p) => p.earnings === 58250)?.net).toBe(46588.92)
+  })
+
+  test('selectActivePoint rejects malformed non-finite net_resources instead of coercing to zero', () => {
+    const validAlt = { net_resources: 77638.05 }
+    expect(() => selectActivePoint({ net_resources: null, without_benefit: validAlt }, true, 'test')).toThrow(/Invalid primary net_resources/)
+    expect(() => selectActivePoint({ net_resources: Number.NaN, without_benefit: validAlt }, true, 'test')).toThrow(/Invalid primary net_resources/)
+    expect(() => selectActivePoint({ net_resources: 73272.15, without_benefit: { net_resources: null } }, true, 'test')).toThrow(/Invalid without_benefit\.net_resources/)
+    expect(() => selectActivePoint({ net_resources: 73272.15, without_benefit: { net_resources: Number.NaN } }, true, 'test')).toThrow(/Invalid without_benefit\.net_resources/)
+    expect(selectActivePoint({ net_resources: 73272.15, without_benefit: validAlt }, true)).toEqual({
+      active: validAlt,
+      useWithoutBenefit: true,
+    })
+    expect(selectActivePoint({ net_resources: 73272.15, without_benefit: validAlt }, false)).toEqual({
+      active: { net_resources: 73272.15, without_benefit: validAlt },
+      useWithoutBenefit: false,
+    })
   })
 
   test('URL profile parsing falls back to example for missing or unknown IDs', () => {
