@@ -6,13 +6,18 @@ the components that rules read. Values are for the pinned policyengine-us.
 
 from __future__ import annotations
 
+import json
+from http.client import HTTPConnection
+from http.server import HTTPServer
 from itertools import pairwise
+from threading import Thread
 
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from api._shared import compute_series_request
+from api.series import handler as SeriesHandler
 from cliff_watch.calculator import (
     _series_axis,
     build_household_situation,
@@ -21,6 +26,7 @@ from cliff_watch.calculator import (
     household_input_from_dict,
 )
 from cliff_watch.config import DEFAULT_SERIES_TARGET_POINTS, STATE_TANF_VARIABLES
+from cliff_watch.dev_server import DevApiHandler
 
 YEAR = 2026
 
@@ -330,6 +336,8 @@ def test_bounded_wage_axis_uses_the_requested_window(
     gaps = [round(b - a, 2) for a, b in pairwise(wages)]
     assert [p["step_annual"] for p in series["data"][1:]] == gaps
     assert series["step_annual"] == max(gaps)
+    assert not series["step_adjusted"]
+    assert not series["truncated"]
 
 
 def test_default_curve_keeps_the_full_window_and_rounded_upper_bound():
@@ -338,6 +346,62 @@ def test_default_curve_keeps_the_full_window_and_rounded_upper_bound():
     )
     assert _series_axis(payload, None, 375, 500) == (0, 40_000, 81)
     assert _series_axis(payload, None, 100_001, 500) == (0, 100_500, 202)
+
+
+@pytest.mark.parametrize("handler", [SeriesHandler, DevApiHandler])
+@pytest.mark.parametrize("upper", [999, 1000])
+def test_series_post_rejects_reversed_and_empty_bounds(handler, upper):
+    body = json.dumps(
+        {"state": "GA", "min_earned_income": 1000, "max_earned_income": upper}
+    )
+    with HTTPServer(("127.0.0.1", 0), handler) as server:
+        server.timeout = 5
+        worker = Thread(target=server.handle_request)
+        worker.start()
+        connection = HTTPConnection(*server.server_address, timeout=5)
+        try:
+            connection.request(
+                "POST", "/api/series", body, {"Content-Type": "application/json"}
+            )
+            response = connection.getresponse()
+            payload = json.loads(response.read())
+        finally:
+            connection.close()
+            worker.join()
+
+    assert response.status == 400
+    assert payload == {"error": "The upper earnings bound must exceed the lower bound"}
+
+
+@pytest.mark.parametrize(
+    "upper, point_count, endpoint, actual_step, adjusted",
+    [
+        (100_000, 201, 100_000, 500, False),
+        (100_001, 202, 100_500, 500, False),
+        (100_500, 135, 100_500, 750, True),
+    ],
+)
+def test_full_range_response_reports_point_count_and_step_adjustment(
+    upper, point_count, endpoint, actual_step, adjusted
+):
+    series = compute_series_request(
+        {
+            "state": "GA",
+            "people": [{"kind": "adult", "age": 30}],
+            "max_earned_income": upper,
+            "step": 500,
+        }
+    )
+
+    assert series["point_count"] == len(series["data"]) == point_count
+    assert series["data"][0]["earned_income"] == 0
+    assert series["data"][-1]["earned_income"] == endpoint
+    assert series["requested_max_earned_income"] == upper
+    assert series["max_earned_income"] == endpoint
+    assert series["requested_step_annual"] == 500
+    assert series["step_annual"] == actual_step
+    assert series["step_adjusted"] is adjusted
+    assert not series["truncated"]
 
 
 @given(

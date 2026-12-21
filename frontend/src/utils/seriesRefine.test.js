@@ -16,23 +16,27 @@ const REFINE_STEP = 500
 // Net resources rise $0.40 per dollar earned, except for two $3,000 cliffs
 // at $7,000 and $16,000 that land between coarse points.
 const CLIFFS = [7000, 16000]
-const netResources = (income) => (
-  10000 + 0.4 * income - 3000 * CLIFFS.filter((cliff) => income >= cliff).length
-)
-
 const metadata = { programs: [{ key: 'snap', label: 'SNAP' }] }
 const inputs = { state: 'GA' }
 
-function seriesPoints(min, max, step) {
+function seriesPoints(min, max, step, { cliffs = CLIFFS, fixedWages = 0 } = {}) {
+  const lower = Math.max(0, min)
+  if (max <= lower) throw new RangeError('Upper earnings bound must exceed the lower bound')
+  // Match the Python exact interval grid: at most 201 points, including both ends.
+  const intervals = Math.min(200, Math.ceil((max - lower) / Math.max(1, step)))
   const points = []
-  for (let income = min; income <= max; income += step) {
+  for (let index = 0; index <= intervals; index += 1) {
+    const income = lower + index * (max - lower) / intervals
     const previous = points[points.length - 1]
-    const net = netResources(income)
+    const losses = 3000 * cliffs.filter((cliff) => income >= cliff).length
+    const net = 10000 + 0.4 * income - losses
+    // The model sums float32 person wages before the API rounds the household total.
+    const wages = Math.fround(income) + Math.fround(fixedWages)
     const drop = previous ? Math.max(0, previous.net_resources - net) : 0
     points.push({
-      earned_income: income,
+      earned_income: Math.round(wages * 100) / 100,
       net_resources: net,
-      snap: 6000 - 3000 * CLIFFS.filter(cliff => income >= cliff).length,
+      snap: 6000 - losses,
       is_cliff: drop > 0,
       cliff_drop_annual: drop,
     })
@@ -54,7 +58,7 @@ const refineWith = (calculateSeriesFn) => refineCliffZones({
   calculateSeriesFn,
 })
 
-const fakeCalculateSeries = ({ failAround = [] } = {}) => {
+const fakeCalculateSeries = ({ failAround = [], ...household } = {}) => {
   const calls = []
   const fn = async (_inputs, _metadata, options) => {
     calls.push(options)
@@ -64,7 +68,7 @@ const fakeCalculateSeries = ({ failAround = [] } = {}) => {
       throw new Error('Calculation failed: simulated server error')
     }
     return {
-      data: seriesPoints(options.minEarnedIncome, options.maxEarnedIncome, options.step),
+      data: seriesPoints(options.minEarnedIncome, options.maxEarnedIncome, options.step, household),
     }
   }
   return { fn, calls }
@@ -202,6 +206,50 @@ test('refinement requests vary the primary earner and measure returned gaps', as
   assert.equal(refined.refined_zone_count, 2)
   assert.equal(refined.refined_step_annual, 1000)
   assert.equal(refined.data[0].earned_income, fixedWages)
+})
+
+test('a cliff in the first earnings interval requests an exact window starting at zero', async () => {
+  const household = { cliffs: [250] }
+  const { fn, calls } = fakeCalculateSeries(household)
+  const refined = await refineCliffZones({
+    coarseSeries: { data: seriesPoints(0, 10000, COARSE_STEP, household), step_annual: COARSE_STEP },
+    inputs,
+    metadata,
+    refineStep: REFINE_STEP,
+    calculateSeriesFn: fn,
+  })
+
+  assert.deepEqual(calls, [{ minEarnedIncome: 0, maxEarnedIncome: 3750, step: REFINE_STEP }])
+  assert.equal(refined.refined_zone_count, 1)
+  assert.equal(refined.refinement_failed_zone_count, 0)
+  assert.equal(refined.refined_step_annual, 468.75)
+  assert.equal(refined.data[0].has_previous_point, false)
+  assert.equal(refined.data[0].is_cliff, false)
+  assert.equal(refined.data[1].earned_income, 468.75)
+  assert.equal(refined.data[1].is_cliff, true)
+})
+
+test('refinement measures gaps on the rounded grid with sub-cent secondary wages', async () => {
+  const refineStep = 450
+  const household = { cliffs: [9000], fixedWages: 0.015 }
+  const { fn, calls } = fakeCalculateSeries(household)
+  const refined = await refineCliffZones({
+    coarseSeries: { data: seriesPoints(0, 10000, COARSE_STEP, household), step_annual: COARSE_STEP },
+    inputs,
+    metadata,
+    refineStep,
+    calculateSeriesFn: fn,
+  })
+
+  assert.deepEqual(calls, [{ minEarnedIncome: 6250, maxEarnedIncome: 10000, step: refineStep }])
+  assert.equal(refined.refined_zone_count, 1)
+  assert.equal(refined.refinement_failed_zone_count, 0)
+  assert.equal(refined.refined_step_annual, 416.67)
+  assert.equal(refined.data[0].earned_income, 0.01)
+  assert.equal(refined.data.at(-1).earned_income, 10000.01)
+  const before = refined.data.find((point) => point.earned_income === 8750.01)
+  assert.equal(before.step_annual, 416.66)
+  assert.equal(refined.data.find((point) => point.is_cliff).earned_income, 9166.68)
 })
 
 test('empty, incomplete, or unchanged coverage preserves the coarse zone and reports failure', async () => {
