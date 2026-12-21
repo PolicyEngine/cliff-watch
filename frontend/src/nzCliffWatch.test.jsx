@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { act, cloneElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
@@ -7,7 +10,11 @@ import NzApp from './components/nz/NzApp'
 
 vi.mock('recharts', async (load) => ({
   ...(await load()),
-  ResponsiveContainer: ({ children }) => cloneElement(children, { width: 850, height: 450 }),
+  ResponsiveContainer: ({ children, minHeight }) => (
+    <div data-testid="responsive-container" data-min-height={minHeight}>
+      {cloneElement(children, { width: 850, height: 450 })}
+    </div>
+  ),
 }))
 
 let host
@@ -32,38 +39,69 @@ afterEach(async () => {
 })
 
 describe('CountrySwitcher', () => {
-  test('renders US, UK, and NZ links with the right active state', async () => {
+  test('renders non-navigating active span preserving query params and full-page links for inactive countries', async () => {
+    window.history.replaceState(null, '', '/?s=GA&zip=30303')
     await act(async () => root.render(<CountrySwitcher activeCountry="us" />))
-    const links = [...host.querySelectorAll('nav[aria-label="Country"] a')]
-    expect(links.map((el) => [el.textContent, el.getAttribute('href'), el.getAttribute('aria-current')])).toEqual([
-      ['United States', '/', 'page'],
-      ['United Kingdom', 'https://www.policyengine.org/uk/uk-cliff-watch', null],
-      ['New Zealand', expect.stringMatching(/^\/nz\/?$/), null],
+
+    const items = [...host.querySelectorAll('nav[aria-label="Country"] > *')]
+    expect(items.map((el) => [el.tagName, el.textContent, el.getAttribute('href'), el.getAttribute('aria-current')])).toEqual([
+      ['SPAN', 'United States', null, 'page'],
+      ['A', 'United Kingdom', 'https://www.policyengine.org/uk/uk-cliff-watch', null],
+      ['A', 'New Zealand', '/nz/', null],
     ])
 
+    await act(async () => {
+      items[0].click()
+    })
+    expect(window.location.search).toBe('?s=GA&zip=30303')
+
+    window.history.replaceState(null, '', '/nz/?profile=partners')
     await act(async () => root.render(<CountrySwitcher activeCountry="nz" />))
-    const nzLinks = [...host.querySelectorAll('nav[aria-label="Country"] a')]
-    expect(nzLinks[0].getAttribute('aria-current')).toBeNull()
-    expect(nzLinks[2].getAttribute('aria-current')).toBe('page')
+
+    const nzItems = [...host.querySelectorAll('nav[aria-label="Country"] > *')]
+    expect(nzItems.map((el) => [el.tagName, el.textContent, el.getAttribute('href'), el.getAttribute('aria-current')])).toEqual([
+      ['A', 'United States', '/', null],
+      ['A', 'United Kingdom', 'https://www.policyengine.org/uk/uk-cliff-watch', null],
+      ['SPAN', 'New Zealand', null, 'page'],
+    ])
+
+    await act(async () => {
+      nzItems[2].click()
+    })
+    expect(window.location.search).toBe('?profile=partners')
   })
 })
 
 describe('New Zealand CliffWatch preview (/nz)', () => {
-  test('renders default example profile with zero API calls, NZ$ formatting, disclosures, and calibration link', async () => {
+  test('renders default example profile with zero API calls, accurate threshold & refinement copy, non-zero mobile chart canvas, and clean landmarks', async () => {
     await act(async () => root.render(<NzApp />))
 
     expect(fetchSpy).not.toHaveBeenCalled()
+    expect(host.querySelectorAll('h1')).toHaveLength(1)
     expect(host.querySelector('h1')?.textContent).toBe('New Zealand CliffWatch')
+    expect(host.querySelector('main')).toBeNull()
     expect(host.querySelector('.results-panel h3')?.textContent).toBe('Sole parent, 1 preschooler')
 
-    // Headline Childcare Subsidy cliffs for example profile in NZ$
+    // Mobile-safe chart wrapper and canvas explicit positive minHeight
+    const chartWrapper = host.querySelector('.nz-chart-wrapper')
+    const chartCanvas = host.querySelector('.nz-chart-canvas')
+    const responsiveContainer = host.querySelector('[data-testid="responsive-container"]')
+    expect(chartWrapper).not.toBeNull()
+    expect(chartCanvas).not.toBeNull()
+    expect(chartCanvas.style.minHeight).toBe('360px')
+    expect(responsiveContainer?.getAttribute('data-min-height')).toBe('360')
+
+    // Headline Childcare Subsidy cliffs + accurate threshold and refinement resolution copy
     expect(host.textContent).toContain('NZ$58,750 to NZ$58,850/yr')
     expect(host.textContent).toContain('NZ$1,284/yr')
     expect(host.textContent).toContain('Childcare Subsidy')
+    expect(host.textContent).toContain('net income must fall as wages rise')
+    expect(host.textContent).toContain('Sampled in NZ$500/yr steps, refined to ≤NZ$100/yr around cliff zones.')
+    expect(host.textContent).not.toContain('Calculated in NZ$500/year increments.')
 
-    // Country switcher present with NZ active
-    const nzNavLink = host.querySelector('nav[aria-label="Country"] a[aria-current="page"]')
-    expect(nzNavLink?.textContent).toBe('New Zealand')
+    // Country switcher present with NZ active as non-navigating span
+    const nzActive = host.querySelector('nav[aria-label="Country"] span[aria-current="page"]')
+    expect(nzActive?.textContent).toBe('New Zealand')
 
     // Factual TY2026-27 notice + exclusions + calibration dashboard link, no Mailchimp signup
     expect(host.textContent).toContain('7 December 2026')
@@ -99,7 +137,7 @@ describe('New Zealand CliffWatch preview (/nz)', () => {
     expect(host.textContent).toContain('NZ$67,650 to NZ$67,750/yr')
     expect(host.textContent).toContain('NZ$829/yr')
 
-    // Switch to smooth profile (single) and confirm no-cliffs message
+    // Switch to smooth profile (single) and confirm no-cliffs message & coarse increment label
     const singleCard = [...host.querySelectorAll('.nz-profile-card')].find((btn) =>
       btn.textContent.includes('Single adult, no children'),
     )
@@ -108,6 +146,7 @@ describe('New Zealand CliffWatch preview (/nz)', () => {
     })
     expect(window.location.search).toBe('?profile=single')
     expect(host.textContent).toContain('No cliffs detected at this resolution.')
+    expect(host.textContent).toContain('Calculated in NZ$500/year increments.')
 
     // Inspect interactive ProgramBreakdown disclosure
     const breakdownDetails = host.querySelector('.nz-breakdown-disclosure')
@@ -119,5 +158,19 @@ describe('New Zealand CliffWatch preview (/nz)', () => {
 
     // Still zero fetch calls across all switches
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  test('CSS keeps NZ mobile padding scoped to .nz-app and ensures .nz-chart-wrapper expands with positive canvas height', () => {
+    const cssPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'App.css')
+    const css = readFileSync(cssPath, 'utf8')
+    const nzSection = css.slice(css.indexOf('/* Country switcher & New Zealand CliffWatch preview */'))
+
+    expect(nzSection).toContain('.nz-chart-wrapper {\n  height: auto;\n}')
+    expect(nzSection).toContain('.nz-chart-wrapper .nz-chart-canvas')
+    expect(nzSection).toContain('min-height: 360px;')
+    expect(nzSection).toContain('.nz-app .app-hero-inner')
+    expect(nzSection).toContain('.nz-app .app')
+    expect(nzSection).not.toMatch(/^\s*\.app-hero-inner\s*\{/m)
+    expect(nzSection).not.toMatch(/^\s*\.app\s*\{/m)
   })
 })

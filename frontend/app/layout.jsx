@@ -13,7 +13,7 @@ const OG_IMAGE = "https://policyengine.org/cliffwatch/cliffwatch-og.png";
 
 const TITLE = "CliffWatch — PolicyEngine benefit cliff explorer";
 const DESCRIPTION =
-  "CliffWatch maps benefit cliffs and marginal tax rates by household: see how SNAP, TANF, EITC, CTC, Medicaid, CHIP, ACA, housing, and child care benefits change as wages rise across all 50 US states.";
+  "CliffWatch maps benefit cliffs and marginal tax rates by household: see how benefits, refundable tax credits, and taxes change as wages rise.";
 
 export const metadata = {
   metadataBase: new URL("https://policyengine.org"),
@@ -23,27 +23,6 @@ export const metadata = {
   },
   description: DESCRIPTION,
   applicationName: "CliffWatch",
-  keywords: [
-    "benefit cliff",
-    "marginal tax rate",
-    "MTR",
-    "SNAP",
-    "EITC",
-    "CTC",
-    "Medicaid",
-    "CHIP",
-    "ACA",
-    "TANF",
-    "WIC",
-    "Section 8",
-    "housing voucher",
-    "child care subsidy",
-    "tax credits",
-    "PolicyEngine",
-    "US benefits",
-    "income support",
-    "welfare cliff",
-  ],
   authors: [{ name: "PolicyEngine", url: "https://policyengine.org" }],
   creator: "PolicyEngine",
   publisher: "PolicyEngine",
@@ -101,55 +80,9 @@ export const viewport = {
   themeColor: "#2C7A7B",
 };
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "WebApplication",
-  name: "CliffWatch",
-  alternateName: "PolicyEngine CliffWatch",
-  url: CANONICAL_URL,
-  description: DESCRIPTION,
-  applicationCategory: "FinanceApplication",
-  operatingSystem: "All",
-  browserRequirements: "Requires JavaScript and modern web browser",
-  isAccessibleForFree: true,
-  inLanguage: "en-US",
-  offers: {
-    "@type": "Offer",
-    price: "0",
-    priceCurrency: "USD",
-  },
-  publisher: {
-    "@type": "Organization",
-    name: "PolicyEngine",
-    url: "https://policyengine.org",
-    logo: {
-      "@type": "ImageObject",
-      url: "https://policyengine.org/policyengine-logo.png",
-    },
-  },
-  audience: {
-    "@type": "Audience",
-    audienceType:
-      "Policy researchers, social workers, journalists, and households",
-  },
-  featureList: [
-    "Plot net household income against wages for any US household",
-    "Identify benefit cliffs and dead zones",
-    "Visualize marginal tax rates across the income distribution",
-    "Break down individual program contributions (SNAP, EITC, Medicaid, CHIP, ACA, TANF, WIC, housing, child care)",
-    "All 50 US states and Washington, DC",
-  ],
-};
-
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
-      <head>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        />
-      </head>
       <body className={inter.className}>
         <PolicyEngineShell country="us">
           {children}

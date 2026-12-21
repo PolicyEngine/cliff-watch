@@ -137,6 +137,52 @@ describe('precomputed NZ profiles', () => {
     },
   )
 
+  test('pins exact after-cost no-benefit comparison values before and after benefit exhaustion', () => {
+    const example = hydrateNzProfileSeries('example').data
+    const exampleZero = example.find((p) => p.earned_income === 0)
+    expect(exampleZero).toMatchObject({
+      on_benefit: true,
+      net_resources: 14264.02,
+      without_benefit: { net_resources: -13555.02 },
+    })
+
+    const exampleOff = example.find((p) => p.earned_income === 50000)
+    expect(exampleOff).toMatchObject({
+      on_benefit: false,
+      net_resources: 37376.5,
+      without_benefit: { net_resources: 37376.5 },
+    })
+
+    const exampleMax = example.find((p) => p.earned_income === 120000)
+    expect(exampleMax).toMatchObject({
+      on_benefit: false,
+      net_resources: 50754.74,
+      without_benefit: { net_resources: 50754.74 },
+    })
+
+    const partners = hydrateNzProfileSeries('partners').data
+    expect(partners.find((p) => p.earned_income === 20000)).toMatchObject({
+      on_benefit: true,
+      net_resources: 34585.25,
+      without_benefit: { net_resources: 17284.98 },
+    })
+    expect(partners.find((p) => p.earned_income === 58250)).toMatchObject({
+      on_benefit: false,
+      net_resources: 46588.92,
+      without_benefit: { net_resources: 46588.92 },
+    })
+
+    for (const profile of NZ_PROFILES) {
+      if (profile.household.benefit === 'none') continue
+      const points = hydrateNzProfileSeries(profile).data
+      const postExhaustion = points.filter((p) => !p.on_benefit)
+      expect(postExhaustion.length).toBeGreaterThan(0)
+      for (const point of postExhaustion) {
+        expect(point.without_benefit.net_resources).toBe(point.net_resources)
+      }
+    }
+  })
+
   test('URL profile parsing falls back to example for missing or unknown IDs', () => {
     expect(readNzProfileIdFromSearch('')).toBe('example')
     expect(readNzProfileIdFromSearch('?profile=partners')).toBe('partners')

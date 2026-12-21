@@ -134,7 +134,11 @@ function App() {
         setMetadata(meta)
       })
       .catch((err) => { if (active) setError(err.message || 'Failed to load app metadata.') })
-    return () => { active = false }
+    return () => {
+      active = false
+      pendingAutoScrollRef.current = false
+      requestVersionRef.current += 1
+    }
   }, [])
 
   useEffect(() => {

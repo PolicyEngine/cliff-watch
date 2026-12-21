@@ -17,7 +17,7 @@ function CliffSummaryCard({ label, value, detail }) {
   )
 }
 
-function NzCliffInsights({ data, stepAnnual }) {
+function NzCliffInsights({ data, stepAnnual, refinedStepAnnual, refinedZoneCount }) {
   const report = useMemo(() => buildCliffReport(data), [data])
 
   const highlightedZones = useMemo(() => (
@@ -26,7 +26,16 @@ function NzCliffInsights({ data, stepAnnual }) {
       .slice(0, MAX_ZONE_CARDS)
   ), [report.zones])
 
-  const thresholdCopy = `${formatNzd(report.thresholds?.minDropAnnual || 0)}/yr net loss or any single benefit loss or household cost increase of ${formatNzd(report.thresholds?.minDriverLossAnnual || 0)}/yr`
+  const minDrop = formatNzd(report.thresholds?.minDropAnnual || 0)
+  const minDriver = formatNzd(report.thresholds?.minDriverLossAnnual || 0)
+  const thresholdCopy = `net income must fall as wages rise, with either a net drop of at least ${minDrop}/yr or a single benefit loss driving that drop of at least ${minDriver}/yr`
+  const hasRefinement = Boolean(refinedZoneCount && refinedStepAnnual)
+  const exampleBandWidth = formatNzd(hasRefinement ? Math.ceil(refinedStepAnnual) : (stepAnnual || 500))
+  const resolutionCopy = stepAnnual
+    ? (hasRefinement
+      ? `Sampled in ${formatNzd(stepAnnual)}/yr steps, refined to ≤${formatNzd(Math.ceil(refinedStepAnnual))}/yr around cliff zones.`
+      : `Calculated in ${formatNzd(stepAnnual)}/year increments.`)
+    : null
 
   if (report.cliffs.length === 0) {
     return (
@@ -35,15 +44,15 @@ function NzCliffInsights({ data, stepAnnual }) {
           <div>
             <h4>Cliff report</h4>
             <p className="chart-subtitle">
-              The report only calls out meaningful losses: {thresholdCopy}.
+              A cliff is reported only when {thresholdCopy}.
             </p>
             <p className="chart-subtitle">
-              Cliff bands show the sampled wage and salary range where a loss appears. For example, a {formatNzd(stepAnnual || 500)}/yr band means the household still gets the higher amount at the lower value and gets less, or none, by the upper value.
+              Cliff bands show the sampled wage and salary range where a loss appears. For example, a {exampleBandWidth}/yr band means the household still gets the higher amount at the lower value and gets less, or none, by the upper value.
             </p>
           </div>
-          {stepAnnual ? (
+          {resolutionCopy ? (
             <p className="chart-subtitle cliff-resolution-note">
-              Calculated in {formatNzd(stepAnnual)}/year increments.
+              {resolutionCopy}
             </p>
           ) : null}
         </div>
@@ -72,15 +81,15 @@ function NzCliffInsights({ data, stepAnnual }) {
         <div>
           <h4>Cliff report</h4>
           <p className="chart-subtitle">
-            The report only calls out meaningful losses: {thresholdCopy}.
+            A cliff is reported only when {thresholdCopy}.
           </p>
           <p className="chart-subtitle">
-            Cliff bands show the sampled wage and salary range where a loss appears. For example, a {formatNzd(stepAnnual || 500)}/yr band means the household still gets the higher amount at the lower value and gets less, or none, by the upper value.
+            Cliff bands show the sampled wage and salary range where a loss appears. For example, a {exampleBandWidth}/yr band means the household still gets the higher amount at the lower value and gets less, or none, by the upper value.
           </p>
         </div>
-        {stepAnnual ? (
+        {resolutionCopy ? (
           <p className="chart-subtitle cliff-resolution-note">
-            Calculated in {formatNzd(stepAnnual)}/year increments.
+            {resolutionCopy}
           </p>
         ) : null}
       </div>

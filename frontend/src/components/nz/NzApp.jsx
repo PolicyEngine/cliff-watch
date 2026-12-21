@@ -171,7 +171,7 @@ function NzApp({ initialProfileId }) {
   const compare = profile.household.benefit !== 'none'
 
   return (
-    <div className="app-shell">
+    <div className="app-shell nz-app">
       <header className="app-hero">
         <div className="app-hero-inner">
           <div className="app-hero-top">
@@ -187,7 +187,7 @@ function NzApp({ initialProfileId }) {
         </div>
       </header>
 
-      <main className="app">
+      <div className="app">
         <section className="nz-preview-notice" aria-label="Preview scope and methodology">
           <p>
             <strong>TY2026–27 static preview:</strong>{' '}
@@ -244,6 +244,8 @@ function NzApp({ initialProfileId }) {
               <NzCliffInsights
                 data={seriesData.data}
                 stepAnnual={seriesData.step_annual}
+                refinedStepAnnual={seriesData.refined_step_annual}
+                refinedZoneCount={seriesData.refined_zone_count}
               />
 
               <NzProgramBreakdown
@@ -254,7 +256,7 @@ function NzApp({ initialProfileId }) {
             </div>
           </div>
         </section>
-      </main>
+      </div>
     </div>
   )
 }

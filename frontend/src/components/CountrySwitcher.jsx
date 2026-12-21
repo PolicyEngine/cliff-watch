@@ -1,9 +1,9 @@
-import Link from 'next/link'
+const basePath = (process.env.NEXT_PUBLIC_BASE_PATH || '').replace(/\/$/, '')
 
 const COUNTRIES = [
-  { id: 'us', label: 'United States', href: '/', external: false },
-  { id: 'uk', label: 'United Kingdom', href: 'https://www.policyengine.org/uk/uk-cliff-watch', external: true },
-  { id: 'nz', label: 'New Zealand', href: '/nz/', external: false },
+  { id: 'us', label: 'United States', href: `${basePath}/` },
+  { id: 'uk', label: 'United Kingdom', href: 'https://www.policyengine.org/uk/uk-cliff-watch' },
+  { id: 'nz', label: 'New Zealand', href: `${basePath}/nz/` },
 ]
 
 function CountrySwitcher({ activeCountry = 'us' }) {
@@ -13,28 +13,26 @@ function CountrySwitcher({ activeCountry = 'us' }) {
         const isActive = country.id === activeCountry
         const className = `country-switcher-link${isActive ? ' active' : ''}`
 
-        if (country.external) {
+        if (isActive) {
           return (
-            <a
+            <span
               key={country.id}
-              href={country.href}
               className={className}
-              aria-current={isActive ? 'page' : undefined}
+              aria-current="page"
             >
               {country.label}
-            </a>
+            </span>
           )
         }
 
         return (
-          <Link
+          <a
             key={country.id}
             href={country.href}
             className={className}
-            aria-current={isActive ? 'page' : undefined}
           >
             {country.label}
-          </Link>
+          </a>
         )
       })}
     </nav>

@@ -294,6 +294,7 @@ function NzBenefitChart({
   const wrapperClassName = [
     'chart-wrapper',
     'chart-wrapper--full',
+    'nz-chart-wrapper',
     isByProgram ? 'chart-wrapper--program-detail' : '',
   ].filter(Boolean).join(' ')
 
@@ -393,8 +394,8 @@ function NzBenefitChart({
         ) : null}
       </div>
 
-      <div className="chart-canvas">
-        <ResponsiveContainer width="100%" height="100%">
+      <div className="chart-canvas nz-chart-canvas" style={{ minHeight: 360 }}>
+        <ResponsiveContainer width="100%" height="100%" minHeight={360}>
           <ComposedChart
             key={view}
             data={points}
