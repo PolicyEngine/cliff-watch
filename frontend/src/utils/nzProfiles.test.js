@@ -25,12 +25,12 @@ const expectedByProfile = {
   },
   two: {
     points: 252,
-    hidden: 23,
+    hidden: 55,
     zones: [[67650, 67750, 829.09]],
   },
   three: {
     points: 252,
-    hidden: 15,
+    hidden: 38,
     zones: [[75750, 75850, 1156.93]],
   },
   partners: {
@@ -62,7 +62,7 @@ const expectedByProfile = {
       [116050, 116150, 725.34],
     ],
   },
-  sole: { points: 241, hidden: 18, zones: [] },
+  sole: { points: 241, hidden: 52, zones: [] },
   single: { points: 241, hidden: 0, zones: [] },
   couple: { points: 241, hidden: 37, zones: [] },
 }
@@ -133,15 +133,26 @@ describe('precomputed NZ profiles', () => {
     },
   )
 
-  test('pins exact net income values on plotted chart points for example and partners', () => {
+  test('pins exact net income values on plotted chart points and max(with, without) benefit switching', () => {
     const components = buildNzComponents(NZ_METADATA)
     const exampleChart = buildNzChartPoints(hydrateNzProfileSeries('example').data, components)
     expect(exampleChart.find((p) => p.earnings === 0)?.net).toBe(14264.02)
+    // At NZ$36,000 (19.8h/wk), Sole Parent Support is still optimal; at NZ$36,500 (20.1h/wk),
+    // coming off SPS unlocks IWTC + MFTC and increases net income, so the main curve switches off benefit.
+    const ex36k = exampleChart.find((p) => p.earnings === 36000)
+    const ex36500 = exampleChart.find((p) => p.earnings === 36500)
+    const ex49500 = exampleChart.find((p) => p.earnings === 49500)
+    expect(ex36k).toMatchObject({ net: 27923.4, on_benefit: true, sole_parent_support: 9615.04, in_work_tax_credit: 0 })
+    expect(ex36500).toMatchObject({ net: 32398.05, on_benefit: false, sole_parent_support: 0, in_work_tax_credit: 7670, minimum_family_tax_credit: 5399.5 })
+    expect(ex49500).toMatchObject({ net: 37156.65, on_benefit: false, sole_parent_support: 0, in_work_tax_credit: 7670 })
     expect(exampleChart.find((p) => p.earnings === 50000)?.net).toBe(37376.5)
     expect(exampleChart.find((p) => p.earnings === 120000)?.net).toBe(50754.74)
+    expect(exampleChart.every((p) => p.without_benefit === undefined)).toBe(true)
 
     const partnersChart = buildNzChartPoints(hydrateNzProfileSeries('partners').data, components)
     expect(partnersChart.find((p) => p.earnings === 20000)?.net).toBe(34585.25)
+    expect(partnersChart.find((p) => p.earnings === 43000)).toMatchObject({ net: 38043.63, on_benefit: true, jobseeker_support: 10566.4 })
+    expect(partnersChart.find((p) => p.earnings === 43500)).toMatchObject({ net: 38401.55, on_benefit: false, jobseeker_support: 0, in_work_tax_credit: 7670 })
     expect(partnersChart.find((p) => p.earnings === 58250)?.net).toBe(46588.92)
   })
 

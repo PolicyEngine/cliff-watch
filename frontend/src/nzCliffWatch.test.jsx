@@ -116,6 +116,7 @@ describe('New Zealand CliffWatch preview (/nz)', () => {
     // Matches US/UK CliffWatch: no NZ-only "without benefit" comparison line or separate breakdown disclosure
     expect(host.textContent).not.toContain("If they weren't getting the benefit")
     expect(host.textContent).not.toContain('dashed comparison line')
+    expect(host.textContent).toContain('moves off the main benefit once doing so yields higher net income')
     expect(host.querySelector('.nz-breakdown-disclosure')).toBeNull()
 
     // Factual TY2026-27 notice + exclusions + calibration dashboard link, no Mailchimp signup

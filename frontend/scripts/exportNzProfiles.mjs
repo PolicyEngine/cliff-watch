@@ -188,7 +188,6 @@ const PROFILE_SPECS = [
 const COLUMNS = [
   'earned_income',
   'net_resources',
-  'without_benefit_net_resources',
   'on_benefit',
   'income_tax',
   'acc_earners_levy',
@@ -238,27 +237,33 @@ function exportProfiles(inputPath = defaultInput) {
     const sorted = [...mergedByWage.values()].sort((a, b) => a.householdWages - b.householdWages)
 
     const rows = sorted.map(({ point, householdWages }) => {
-      const netAfterCosts = round(point.net_resources - totalCosts)
-      const withoutBenefitNet = compare && point.without_benefit
-        ? round(point.without_benefit.net_resources - totalCosts)
-        : null
+      // Assume households come off a main benefit (SPS / JS) as soon as coming off
+      // unlocks working-family credits (IWTC / MFTC) or other entitlements that
+      // yield higher net income (matching NZ Treasury's IncomeExplorer).
+      const useWithoutBenefit = Boolean(
+        compare
+        && point.without_benefit
+        && Number(point.without_benefit.net_resources) > Number(point.net_resources),
+      )
+      const active = useWithoutBenefit ? point.without_benefit : point
+      const netAfterCosts = round(active.net_resources - totalCosts)
+      const onBenefit = useWithoutBenefit ? 0 : (point.on_benefit ? 1 : 0)
       return [
         householdWages,
         netAfterCosts,
-        withoutBenefitNet,
-        point.on_benefit ? 1 : 0,
-        round(point.income_tax),
-        round(point.acc_earners_levy),
-        round(point.jobseeker_support),
-        round(point.sole_parent_support),
-        round(point.winter_energy_payment),
-        round(point.accommodation_supplement),
-        round(point.family_tax_credit),
-        round(point.in_work_tax_credit),
-        round(point.minimum_family_tax_credit),
-        round(point.best_start),
-        round(point.childcare_subsidy),
-        round(point.familyboost_tax_credit),
+        onBenefit,
+        round(active.income_tax),
+        round(active.acc_earners_levy),
+        round(active.jobseeker_support),
+        round(active.sole_parent_support),
+        round(active.winter_energy_payment),
+        round(active.accommodation_supplement),
+        round(active.family_tax_credit),
+        round(active.in_work_tax_credit),
+        round(active.minimum_family_tax_credit),
+        round(active.best_start),
+        round(active.childcare_subsidy),
+        round(active.familyboost_tax_credit),
       ]
     })
 
