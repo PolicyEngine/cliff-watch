@@ -1,0 +1,1 @@
+Move CliffWatch to its canonical `/cliffwatch` path, add a country switcher linking United States, United Kingdom, and New Zealand, and add a static TY2026–27 New Zealand CliffWatch preview at `/cliffwatch/nz` with 9 precomputed representative households.

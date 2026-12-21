@@ -7,13 +7,13 @@
     {
       "source": "/",
       "has": [{ "type": "header", "key": "x-forwarded-host", "value": "cliff-watch\\.vercel\\.app" }],
-      "destination": "https://www.policyengine.org/us/cliffwatch",
+      "destination": "https://www.policyengine.org/cliffwatch",
       "permanent": true
     },
     {
       "source": "/((?!api/).*)",
       "has": [{ "type": "header", "key": "x-forwarded-host", "value": "cliff-watch\\.vercel\\.app" }],
-      "destination": "https://www.policyengine.org/us/cliffwatch/$1",
+      "destination": "https://www.policyengine.org/cliffwatch/$1",
       "permanent": true
     }
   ],

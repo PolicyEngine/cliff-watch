@@ -1,0 +1,14 @@
+{
+  "jobseeker_support": ["#9A5A3C", "#D7AE8E"],
+  "sole_parent_support": ["#4A9B68", "#9BD3A8"],
+  "winter_energy_payment": ["#D17AA4", "#F1C4D8"],
+  "accommodation_supplement": ["#047857", "#A7F3D0"],
+  "childcare_subsidy": ["#8B5CF6", "#DDD6FE"],
+  "family_tax_credit": ["#0E7490", "#A5F3FC", true],
+  "in_work_tax_credit": ["#155E75", "#BAE6FD", true],
+  "minimum_family_tax_credit": ["#B45309", "#FDE68A", true],
+  "best_start": ["#6366F1", "#C7D2FE", true],
+  "familyboost_tax_credit": ["#3B82F6", "#BFDBFE", true],
+  "income_tax": ["#DC2626", "#FECACA"],
+  "acc_earners_levy": ["#B91C1C", "#FCA5A5"]
+}

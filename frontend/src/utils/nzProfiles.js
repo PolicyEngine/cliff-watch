@@ -1,0 +1,148 @@
+import nzData from '../data/nzProfiles.json'
+
+const round = (value) => Math.round((Number(value) || 0) * 100) / 100
+
+export const NZ_METADATA = nzData.metadata
+export const NZ_COLUMNS = nzData.columns
+export const NZ_PROFILES = nzData.profiles
+export const DEFAULT_NZ_PROFILE_ID = 'example'
+
+const SUPPORT_PROGRAMS = NZ_METADATA.programs.filter((program) => !program.deduction)
+const DEDUCTION_PROGRAMS = NZ_METADATA.programs.filter((program) => program.deduction)
+const PROFILE_BY_ID = new Map(NZ_PROFILES.map((profile) => [profile.id, profile]))
+
+const hydratedCache = new Map()
+
+function buildNzCliffDrivers(prev, point, programs) {
+  const drivers = []
+  programs.forEach((program) => {
+    const change = round((Number(point?.[program.key]) || 0) - (Number(prev?.[program.key]) || 0))
+    if (change < 0) {
+      drivers.push({
+        key: program.key,
+        label: program.label,
+        kind: 'benefit_loss',
+        resource_effect_annual: change,
+        resource_effect_monthly: round(change / 12),
+      })
+    }
+  })
+  const taxChange = round((Number(point?.taxes) || 0) - (Number(prev?.taxes) || 0))
+  if (taxChange > 0) {
+    drivers.push({
+      key: 'taxes',
+      label: 'Higher taxes',
+      kind: 'tax_increase',
+      resource_effect_annual: round(-taxChange),
+      resource_effect_monthly: round(-taxChange / 12),
+    })
+  }
+  return drivers.sort((a, b) => a.resource_effect_annual - b.resource_effect_annual)
+}
+
+function recomputeNzDeltas(sortedData, programs) {
+  return sortedData.map((point, index) => {
+    if (index === 0) {
+      return {
+        ...point,
+        net_change_annual: 0,
+        cliff_drop_annual: 0,
+        is_cliff: false,
+        cliff_drivers: [],
+        has_previous_point: false,
+      }
+    }
+
+    const prev = sortedData[index - 1]
+    const netChange = round(point.net_resources - prev.net_resources)
+    const stepAnnual = round(point.earned_income - prev.earned_income)
+    const isCliff = netChange < 0
+    const cliffDrop = isCliff ? -netChange : 0
+
+    return {
+      ...point,
+      net_change_annual: netChange,
+      step_annual: stepAnnual,
+      cliff_drop_annual: cliffDrop,
+      is_cliff: isCliff,
+      cliff_drivers: isCliff ? buildNzCliffDrivers(prev, point, programs) : [],
+      has_previous_point: true,
+    }
+  })
+}
+
+export function getNzProfile(profileId) {
+  if (typeof profileId === 'string' && PROFILE_BY_ID.has(profileId)) {
+    return PROFILE_BY_ID.get(profileId)
+  }
+  return PROFILE_BY_ID.get(DEFAULT_NZ_PROFILE_ID) || NZ_PROFILES[0]
+}
+
+export function hydrateNzProfileSeries(profileOrId) {
+  const profile = typeof profileOrId === 'string' ? getNzProfile(profileOrId) : profileOrId
+  if (!profile) return null
+  if (hydratedCache.has(profile.id)) {
+    return hydratedCache.get(profile.id)
+  }
+
+  const points = profile.rows.map((row) => {
+    const record = {}
+    NZ_COLUMNS.forEach((column, idx) => {
+      record[column] = row[idx]
+    })
+    const { without_benefit_net_resources: withoutBenefitNet, on_benefit: onBenefitFlag, ...rest } = record
+    const coreSupport = round(SUPPORT_PROGRAMS.reduce((sum, { key }) => sum + (rest[key] || 0), 0))
+    const taxes = round(DEDUCTION_PROGRAMS.reduce((sum, { key }) => sum + (rest[key] || 0), 0))
+
+    return {
+      ...rest,
+      on_benefit: Boolean(onBenefitFlag),
+      household_costs: profile.household_costs,
+      core_support: coreSupport,
+      taxes,
+      ...(withoutBenefitNet !== null && withoutBenefitNet !== undefined
+        ? { without_benefit: { net_resources: withoutBenefitNet } }
+        : {}),
+    }
+  })
+
+  const data = recomputeNzDeltas(points, SUPPORT_PROGRAMS)
+  const hydrated = {
+    step_annual: profile.step_annual,
+    refined_step_annual: profile.refined_step_annual,
+    refined_zone_count: profile.refined_zone_count,
+    max_earned_income: profile.max_earned_income,
+    point_count: data.length,
+    data,
+  }
+  hydratedCache.set(profile.id, hydrated)
+  return hydrated
+}
+
+export function readNzProfileIdFromSearch(search = '') {
+  const params = new URLSearchParams(search || '')
+  const raw = params.get('profile')
+  if (raw && PROFILE_BY_ID.has(raw)) {
+    return raw
+  }
+  return DEFAULT_NZ_PROFILE_ID
+}
+
+export function buildNzShareUrl(profileId) {
+  const resolvedId = PROFILE_BY_ID.has(profileId) ? profileId : DEFAULT_NZ_PROFILE_ID
+  if (typeof window === 'undefined') {
+    return `https://policyengine.org/cliffwatch/nz/?profile=${encodeURIComponent(resolvedId)}`
+  }
+  const url = new URL(window.location.href)
+  url.searchParams.set('profile', resolvedId)
+  return url.toString()
+}
+
+export function syncNzUrlToProfile(profileId) {
+  if (typeof window === 'undefined' || !window.history?.replaceState) return
+  const resolvedId = PROFILE_BY_ID.has(profileId) ? profileId : DEFAULT_NZ_PROFILE_ID
+  const url = new URL(window.location.href)
+  if (url.searchParams.get('profile') === resolvedId) return
+  url.searchParams.set('profile', resolvedId)
+  window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
+}
