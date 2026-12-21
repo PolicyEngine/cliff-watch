@@ -90,7 +90,7 @@ export function hydrateNzProfileSeries(profileOrId) {
     NZ_COLUMNS.forEach((column, idx) => {
       record[column] = row[idx]
     })
-    const { without_benefit_net_resources: withoutBenefitNet, on_benefit: onBenefitFlag, ...rest } = record
+    const { on_benefit: onBenefitFlag, ...rest } = record
     const coreSupport = round(SUPPORT_PROGRAMS.reduce((sum, { key }) => sum + (rest[key] || 0), 0))
     const taxes = round(DEDUCTION_PROGRAMS.reduce((sum, { key }) => sum + (rest[key] || 0), 0))
 
@@ -100,9 +100,6 @@ export function hydrateNzProfileSeries(profileOrId) {
       household_costs: profile.household_costs,
       core_support: coreSupport,
       taxes,
-      ...(withoutBenefitNet !== null && withoutBenefitNet !== undefined
-        ? { without_benefit: { net_resources: withoutBenefitNet } }
-        : {}),
     }
   })
 

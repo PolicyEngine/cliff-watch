@@ -2,6 +2,7 @@ import { statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
+import { selectActivePoint } from '../../scripts/exportNzProfiles.mjs'
 import { buildCliffReport } from './cliffReport.js'
 import { buildNzChartPoints, buildNzComponents, valueKey } from './nzChartModel.js'
 import {
@@ -25,12 +26,12 @@ const expectedByProfile = {
   },
   two: {
     points: 252,
-    hidden: 23,
+    hidden: 55,
     zones: [[67650, 67750, 829.09]],
   },
   three: {
     points: 252,
-    hidden: 15,
+    hidden: 38,
     zones: [[75750, 75850, 1156.93]],
   },
   partners: {
@@ -62,7 +63,7 @@ const expectedByProfile = {
       [116050, 116150, 725.34],
     ],
   },
-  sole: { points: 241, hidden: 18, zones: [] },
+  sole: { points: 241, hidden: 52, zones: [] },
   single: { points: 241, hidden: 0, zones: [] },
   couple: { points: 241, hidden: 37, zones: [] },
 }
@@ -99,12 +100,6 @@ describe('precomputed NZ profiles', () => {
           0,
         )
         expect(Math.abs(reconstructed - point.net)).toBeLessThan(0.02)
-
-        if (profile.household.benefit !== 'none') {
-          expect(Number.isFinite(point.withoutBenefit)).toBe(true)
-          const rawRow = series.data.find((row) => row.earned_income === point.earnings)
-          expect(point.withoutBenefit).toBe(rawRow.without_benefit.net_resources)
-        }
       }
 
       const report = buildCliffReport(points)
@@ -139,73 +134,43 @@ describe('precomputed NZ profiles', () => {
     },
   )
 
-  test('pins exact after-cost no-benefit comparison values before and after benefit exhaustion', () => {
+  test('pins exact net income values on plotted chart points and max(with, without) benefit switching', () => {
     const components = buildNzComponents(NZ_METADATA)
-    const exampleSeries = hydrateNzProfileSeries('example').data
-    const exampleChart = buildNzChartPoints(exampleSeries, components)
-    expect(exampleSeries.find((p) => p.earned_income === 0)).toMatchObject({
-      on_benefit: true,
-      net_resources: 14264.02,
-      without_benefit: { net_resources: -13555.02 },
-    })
-    expect(exampleChart.find((p) => p.earnings === 0)).toMatchObject({
-      net: 14264.02,
-      withoutBenefit: -13555.02,
-    })
+    const exampleChart = buildNzChartPoints(hydrateNzProfileSeries('example').data, components)
+    expect(exampleChart.find((p) => p.earnings === 0)?.net).toBe(14264.02)
+    // At NZ$36,000 (19.8h/wk), Sole Parent Support is still optimal; at NZ$36,500 (20.1h/wk),
+    // coming off SPS unlocks IWTC + MFTC and increases net income, so the main curve switches off benefit.
+    const ex36k = exampleChart.find((p) => p.earnings === 36000)
+    const ex36500 = exampleChart.find((p) => p.earnings === 36500)
+    const ex49500 = exampleChart.find((p) => p.earnings === 49500)
+    expect(ex36k).toMatchObject({ net: 27923.4, on_benefit: true, sole_parent_support: 9615.04, in_work_tax_credit: 0 })
+    expect(ex36500).toMatchObject({ net: 32398.05, on_benefit: false, sole_parent_support: 0, in_work_tax_credit: 7670, minimum_family_tax_credit: 5399.5 })
+    expect(ex49500).toMatchObject({ net: 37156.65, on_benefit: false, sole_parent_support: 0, in_work_tax_credit: 7670 })
+    expect(exampleChart.find((p) => p.earnings === 50000)?.net).toBe(37376.5)
+    expect(exampleChart.find((p) => p.earnings === 120000)?.net).toBe(50754.74)
+    expect(exampleChart.every((p) => p.without_benefit === undefined)).toBe(true)
 
-    expect(exampleSeries.find((p) => p.earned_income === 50000)).toMatchObject({
-      on_benefit: false,
-      net_resources: 37376.5,
-      without_benefit: { net_resources: 37376.5 },
-    })
-    expect(exampleChart.find((p) => p.earnings === 50000)).toMatchObject({
-      net: 37376.5,
-      withoutBenefit: 37376.5,
-    })
+    const partnersChart = buildNzChartPoints(hydrateNzProfileSeries('partners').data, components)
+    expect(partnersChart.find((p) => p.earnings === 20000)?.net).toBe(34585.25)
+    expect(partnersChart.find((p) => p.earnings === 43000)).toMatchObject({ net: 38043.63, on_benefit: true, jobseeker_support: 10566.4 })
+    expect(partnersChart.find((p) => p.earnings === 43500)).toMatchObject({ net: 38401.55, on_benefit: false, jobseeker_support: 0, in_work_tax_credit: 7670 })
+    expect(partnersChart.find((p) => p.earnings === 58250)?.net).toBe(46588.92)
+  })
 
-    expect(exampleSeries.find((p) => p.earned_income === 120000)).toMatchObject({
-      on_benefit: false,
-      net_resources: 50754.74,
-      without_benefit: { net_resources: 50754.74 },
+  test('selectActivePoint rejects malformed non-finite net_resources instead of coercing to zero', () => {
+    const validAlt = { net_resources: 77638.05 }
+    expect(() => selectActivePoint({ net_resources: null, without_benefit: validAlt }, true, 'test')).toThrow(/Invalid primary net_resources/)
+    expect(() => selectActivePoint({ net_resources: Number.NaN, without_benefit: validAlt }, true, 'test')).toThrow(/Invalid primary net_resources/)
+    expect(() => selectActivePoint({ net_resources: 73272.15, without_benefit: { net_resources: null } }, true, 'test')).toThrow(/Invalid without_benefit\.net_resources/)
+    expect(() => selectActivePoint({ net_resources: 73272.15, without_benefit: { net_resources: Number.NaN } }, true, 'test')).toThrow(/Invalid without_benefit\.net_resources/)
+    expect(selectActivePoint({ net_resources: 73272.15, without_benefit: validAlt }, true)).toEqual({
+      active: validAlt,
+      useWithoutBenefit: true,
     })
-    expect(exampleChart.find((p) => p.earnings === 120000)).toMatchObject({
-      net: 50754.74,
-      withoutBenefit: 50754.74,
+    expect(selectActivePoint({ net_resources: 73272.15, without_benefit: validAlt }, false)).toEqual({
+      active: { net_resources: 73272.15, without_benefit: validAlt },
+      useWithoutBenefit: false,
     })
-
-    const partnersSeries = hydrateNzProfileSeries('partners').data
-    const partnersChart = buildNzChartPoints(partnersSeries, components)
-    expect(partnersSeries.find((p) => p.earned_income === 20000)).toMatchObject({
-      on_benefit: true,
-      net_resources: 34585.25,
-      without_benefit: { net_resources: 17284.98 },
-    })
-    expect(partnersChart.find((p) => p.earnings === 20000)).toMatchObject({
-      net: 34585.25,
-      withoutBenefit: 17284.98,
-    })
-    expect(partnersSeries.find((p) => p.earned_income === 58250)).toMatchObject({
-      on_benefit: false,
-      net_resources: 46588.92,
-      without_benefit: { net_resources: 46588.92 },
-    })
-    expect(partnersChart.find((p) => p.earnings === 58250)).toMatchObject({
-      net: 46588.92,
-      withoutBenefit: 46588.92,
-    })
-
-    for (const profile of NZ_PROFILES) {
-      if (profile.household.benefit === 'none') continue
-      const points = hydrateNzProfileSeries(profile).data
-      const chartPoints = buildNzChartPoints(points, components)
-      const postExhaustion = points.filter((p) => !p.on_benefit)
-      expect(postExhaustion.length).toBeGreaterThan(0)
-      for (const point of postExhaustion) {
-        expect(point.without_benefit.net_resources).toBe(point.net_resources)
-        const plotted = chartPoints.find((c) => c.earnings === point.earned_income)
-        expect(plotted.withoutBenefit).toBe(point.net_resources)
-      }
-    }
   })
 
   test('URL profile parsing falls back to example for missing or unknown IDs', () => {

@@ -169,26 +169,25 @@ const PROFILE_SPECS = [
     id: 'sole',
     title: 'Sole parent, no paid childcare',
     subtitle: 'Sole parent, 2 children (ages 2 & 7), Auckland rent, Sole Parent Support',
-    tag: 'Smooth phase-out',
+    tag: 'No reportable cliffs',
   },
   {
     id: 'single',
     title: 'Single adult, no children',
     subtitle: 'Single adult (age 30), Area 2 rent, Jobseeker Support',
-    tag: 'Smooth phase-out',
+    tag: 'No reportable cliffs',
   },
   {
     id: 'couple',
     title: 'Couple, 2 children, no childcare',
     subtitle: 'Couple, 2 children (ages 2 & 7), Auckland rent, no main benefit or childcare fees',
-    tag: 'Smooth phase-out',
+    tag: 'No reportable cliffs',
   },
 ]
 
 const COLUMNS = [
   'earned_income',
   'net_resources',
-  'without_benefit_net_resources',
   'on_benefit',
   'income_tax',
   'acc_earners_levy',
@@ -215,6 +214,26 @@ function computeCosts(household) {
   return { rent, childcare }
 }
 
+export function selectActivePoint(point, compare, context = '') {
+  const prefix = context ? `${context}: ` : ''
+  const primaryNet = point?.net_resources
+  if (typeof primaryNet !== 'number' || !Number.isFinite(primaryNet)) {
+    throw new Error(`${prefix}Invalid primary net_resources (${String(primaryNet)})`)
+  }
+  if (!compare || point?.without_benefit == null) {
+    return { active: point, useWithoutBenefit: false }
+  }
+  const withoutNet = point.without_benefit.net_resources
+  if (typeof withoutNet !== 'number' || !Number.isFinite(withoutNet)) {
+    throw new Error(`${prefix}Invalid without_benefit.net_resources (${String(withoutNet)})`)
+  }
+  const useWithoutBenefit = withoutNet > primaryNet
+  return {
+    active: useWithoutBenefit ? point.without_benefit : point,
+    useWithoutBenefit,
+  }
+}
+
 function exportProfiles(inputPath = defaultInput) {
   const rawCases = JSON.parse(gunzipSync(readFileSync(inputPath)))
   const profiles = PROFILE_SPECS.map((spec) => {
@@ -238,27 +257,32 @@ function exportProfiles(inputPath = defaultInput) {
     const sorted = [...mergedByWage.values()].sort((a, b) => a.householdWages - b.householdWages)
 
     const rows = sorted.map(({ point, householdWages }) => {
-      const netAfterCosts = round(point.net_resources - totalCosts)
-      const withoutBenefitNet = compare && point.without_benefit
-        ? round(point.without_benefit.net_resources - totalCosts)
-        : null
+      // Assume households come off a main benefit (SPS / JS) as soon as coming off
+      // unlocks working-family credits (IWTC / MFTC) or other entitlements that
+      // yield higher net income (matching NZ Treasury's IncomeExplorer).
+      const { active, useWithoutBenefit } = selectActivePoint(
+        point,
+        compare,
+        `${spec.id}@${householdWages}`,
+      )
+      const netAfterCosts = round(active.net_resources - totalCosts)
+      const onBenefit = useWithoutBenefit ? 0 : (point.on_benefit ? 1 : 0)
       return [
         householdWages,
         netAfterCosts,
-        withoutBenefitNet,
-        point.on_benefit ? 1 : 0,
-        round(point.income_tax),
-        round(point.acc_earners_levy),
-        round(point.jobseeker_support),
-        round(point.sole_parent_support),
-        round(point.winter_energy_payment),
-        round(point.accommodation_supplement),
-        round(point.family_tax_credit),
-        round(point.in_work_tax_credit),
-        round(point.minimum_family_tax_credit),
-        round(point.best_start),
-        round(point.childcare_subsidy),
-        round(point.familyboost_tax_credit),
+        onBenefit,
+        round(active.income_tax),
+        round(active.acc_earners_levy),
+        round(active.jobseeker_support),
+        round(active.sole_parent_support),
+        round(active.winter_energy_payment),
+        round(active.accommodation_supplement),
+        round(active.family_tax_credit),
+        round(active.in_work_tax_credit),
+        round(active.minimum_family_tax_credit),
+        round(active.best_start),
+        round(active.childcare_subsidy),
+        round(active.familyboost_tax_credit),
       ]
     })
 
@@ -324,4 +348,7 @@ function exportProfiles(inputPath = defaultInput) {
   }
 }
 
-exportProfiles(process.argv[2] || defaultInput)
+const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+if (isDirectRun) {
+  exportProfiles(process.argv[2] || defaultInput)
+}

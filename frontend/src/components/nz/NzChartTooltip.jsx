@@ -1,5 +1,4 @@
 import {
-  COMPARISON,
   MTR_CAP,
   MTR_OTHER_KEY,
   contributionKey,
@@ -176,7 +175,6 @@ function MtrBody({ point, components, isVisible, byProgram, showResidual }) {
 }
 
 function NzChartTooltip({
-  compare,
   active,
   payload,
   label,
@@ -210,12 +208,6 @@ function NzChartTooltip({
         <IncomeByProgramBody point={point} components={components} isVisible={isVisible} />
       ) : (
         <IncomeTotalBody point={point} components={components} cliff={cliff} />
-      )}
-      {compare && measure === 'income' && point.withoutBenefit !== undefined && point.withoutBenefit !== null && (
-        <div className="chart-tooltip-row">
-          <span>{COMPARISON.label}</span>
-          <span>{fmtNzd(point.withoutBenefit)}/yr</span>
-        </div>
       )}
       <CliffDriversBlock cliff={cliff} />
     </div>

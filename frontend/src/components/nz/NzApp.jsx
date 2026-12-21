@@ -5,7 +5,6 @@ import CountrySwitcher from '../CountrySwitcher'
 import NzBenefitChart from './NzBenefitChart'
 import NzCliffInsights from './NzCliffInsights'
 import NzProfilePicker from './NzProfilePicker'
-import NzProgramBreakdown from './NzProgramBreakdown'
 import { formatNzd } from '../../utils/nzCurrency'
 import {
   DEFAULT_NZ_PROFILE_ID,
@@ -117,7 +116,7 @@ function nzHouseholdSummaryLine(profile) {
   ].filter(Boolean).join(' · ')
 }
 
-function NzChartNotes({ profile, compare }) {
+function NzChartNotes({ profile }) {
   return (
     <details className="chart-note">
       <summary>Where these numbers come from (TY2026–27 methodology &amp; exclusions)</summary>
@@ -133,13 +132,8 @@ function NzChartNotes({ profile, compare }) {
         Student Loan repayments, KiwiSaver contributions, Temporary Additional Support, Disability Allowance, 20 Hours ECE, Supported Living Payment, Community Services Card, OSCAR Subsidy, and income-related rent.
       </p>
       <p>
-        Jobseeker Support and Sole Parent Support are shown after tax. Income tax leaves out the tax MSD pays on them.
+        Jobseeker Support and Sole Parent Support are shown after tax. Income tax leaves out the tax MSD pays on them. For profiles starting on a main benefit, the curve assumes the household moves off the main benefit once doing so yields higher net income (for example, when coming off Sole Parent Support unlocks the In-Work Tax Credit and Minimum Family Tax Credit).
       </p>
-      {compare && (
-        <p>
-          The main line includes {profile.summary.benefit_label} until it reaches zero, then uses the calculation without it. The dashed comparison line shows the same household without that main benefit throughout.
-        </p>
-      )}
       <p>
         Hours rise with pay at Adult 1’s hourly wage ({formatNzd(profile.household.hourly_wage)}/h). We divide annual pay by 52 and by this wage for the hours tests. For family credits, children are assumed born on 1 October in the year implied by their age; for an infant aged 0 on 31 March 2027, we count 26 weeks of that child’s fees, Childcare Subsidy, and FamilyBoost (October–March).
       </p>
@@ -168,7 +162,6 @@ function NzApp({ initialProfileId }) {
 
   const profile = useMemo(() => getNzProfile(selectedId), [selectedId])
   const seriesData = useMemo(() => hydrateNzProfileSeries(profile), [profile])
-  const compare = profile.household.benefit !== 'none'
 
   return (
     <div className="app-shell nz-app">
@@ -233,10 +226,9 @@ function NzApp({ initialProfileId }) {
                 .
               </p>
 
-              <NzChartNotes profile={profile} compare={compare} />
+              <NzChartNotes profile={profile} />
 
               <NzBenefitChart
-                compare={compare}
                 data={seriesData.data}
                 metadata={NZ_METADATA}
               />
@@ -246,12 +238,6 @@ function NzApp({ initialProfileId }) {
                 stepAnnual={seriesData.step_annual}
                 refinedStepAnnual={seriesData.refined_step_annual}
                 refinedZoneCount={seriesData.refined_zone_count}
-              />
-
-              <NzProgramBreakdown
-                data={seriesData.data}
-                metadata={NZ_METADATA}
-                profile={profile}
               />
             </div>
           </div>

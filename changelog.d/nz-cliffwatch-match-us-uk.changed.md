@@ -1,0 +1,1 @@
+Remove the NZ-only "If they weren't getting the benefit" dashed comparison line and standalone ProgramBreakdown disclosure from `/cliffwatch/nz`, and take `max(with main benefit, without main benefit)` at each wage point so households automatically move off Sole Parent Support or Jobseeker Support once doing so yields higher net income (matching US/UK CliffWatch).
