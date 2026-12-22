@@ -10,6 +10,7 @@ import {
   monthlyFromWeekly, needsPartnerHours, weeklyFromMonthly,
 } from '../../utils/nzHousehold'
 import { AGE_FIVE_NOTE } from '../../utils/nzProfiles'
+import { FORM_ACTION } from '../../utils/urlState'
 
 const steps = ['Location', 'Partner', 'Adults', 'Dependents', 'Review']
 const TWO_DECIMALS = 'with no more than two decimal places.'
@@ -284,7 +285,7 @@ export default function NzInputPanel({ draft, onDraftChange, onCalculate, loadin
       <h2 id="nz-household-title">Household information</h2>
       <WizardProgress totalSteps={steps.length} currentStepIndex={index}
         currentStepLabel={steps[index]} aria-label="Household setup progress" />
-      <form key={resetCount} action={window.location.pathname} onSubmit={submit} onInput={event => {
+      <form action={FORM_ACTION} key={resetCount} onSubmit={submit} onInput={event => {
         // CurrencyField keeps incomplete edits in the browser. They still
         // invalidate the previous calculation.
         if (!event.target.validity.valid) onDraftChange(draft)

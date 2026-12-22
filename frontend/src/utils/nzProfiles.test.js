@@ -197,6 +197,15 @@ describe('precomputed NZ profiles', () => {
     expect(flags(59998).cliff_drivers[0].key).toBe('sole_parent_support')
   })
 
+  test('the report compares amounts as shown, to the cent', () => {
+    // 34.34 hours a week at $5.64. The subsidy falls by $499.9904 exactly, and by $500.00 as rounded.
+    const at = (earned_income, net_resources, childcare_subsidy) =>
+      ({ earned_income, net_resources, childcare_subsidy, taxes: 0 })
+    const report = after => buildCliffReport(recomputeNzDeltas([at(58750, 50000, 10071.24), at(58850, 49740.75, after)]))
+    expect(report(9571.24).cliffs).toHaveLength(1)
+    expect(report(9571.25)).toMatchObject({ cliffs: [], hiddenCliffCount: 1 })
+  })
+
   test('URL profile parsing falls back to example for missing or unknown IDs', () => {
     expect(readNzProfileIdFromSearch('')).toBe('example')
     expect(readNzProfileIdFromSearch('?profile=partners')).toBe('partners')
