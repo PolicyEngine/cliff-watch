@@ -5,20 +5,19 @@ import random
 from dataclasses import asdict, replace
 from fractions import Fraction
 
-import numpy as np
 import pytest
 from policyengine_core.simulations import Simulation
-from policyengine_nz import NewZealandTaxBenefitSystem
 
 from api._shared import series
 from nz_cliff_watch.calculator import (
     HouseholdInput,
     calculate_income_series,
     calculate_points,
+    cents,
 )
 from nz_cliff_watch.config import BENEFITS, DEDUCTIONS
-from nz_cliff_watch.model import family_work_hours
-from tests.families import COUPLE, FAMILIES, PARTNERS, SINGLE, SOLE
+from nz_cliff_watch.model import family_work_hours, tax_system
+from tests.families import COUPLE, EXAMPLE, FAMILIES, PARTNERS, SINGLE, SOLE, TWO
 
 
 def direct(h, wage, benefit, fees=0, quarters=None):
@@ -67,7 +66,7 @@ def direct(h, wage, benefit, fees=0, quarters=None):
     for child, age in zip(children, h.child_ages):
         people[child] = {"age": age}
     sim = Simulation(
-        tax_benefit_system=NewZealandTaxBenefitSystem(),
+        tax_benefit_system=tax_system(),
         situation={
             "people": {
                 name: {k: {"2027": v} for k, v in inputs.items()}
@@ -240,7 +239,7 @@ def test_work_hours_stay_on_the_right_side_of_the_minimum():
             continue
         h = replace(family, hourly_wage=cents / 100, partner_hours=hours / 100)
         total = Fraction(100 * pay, 52 * cents) + Fraction(hours, 100)
-        stored = np.float32(family_work_hours(h, pay))
+        stored = family_work_hours(h, pay)
         at_minimum += total in (20, 30)
         for minimum in (20, 30):
             assert (stored >= minimum) == (total >= minimum), (h, pay)
@@ -259,6 +258,7 @@ def test_work_hours_stay_on_the_right_side_of_the_minimum():
         ("childcare_hourly_fee", [6.82], [6.825], "two decimal places"),
         ("hourly_wage", [], [1000.01], "1,000"),
         ("partner_wages", [1_000_000], [1_000_001], "1,000,000"),
+        ("cash_assets", [10**9], [10**9 + 1, 9007199254740992.0], "1,000,000,000"),
     ],
 )
 def test_input_precision(field, good, bad, message):
@@ -267,6 +267,69 @@ def test_input_precision(field, good, bad, message):
     for value in bad:
         with pytest.raises(ValueError, match=message):
             replace(PARTNERS, **{field: value})
+
+
+def nearest_cent(amount):
+    """An exact fraction in cents, half a cent up."""
+    return math.floor(amount * 100 + Fraction(1, 2)) / 100
+
+
+def test_cents_round_half_up():
+    for amount, expected in ((0.005, 0.01), (1.005, 1.01), (8241.585, 8241.59)):
+        assert cents(amount) == expected
+    assert cents(545.50496) == 545.5
+    assert cents(0.0049999) == 0
+
+
+def test_tax_and_benefit_are_right_to_the_cent():
+    """32-bit storage gets some of these a cent or more wrong."""
+    rng = random.Random(1222)
+    brackets = (
+        (0, 15_600, "0.105"),
+        (15_600, 53_500, "0.175"),
+        (53_500, 78_100, "0.3"),
+        (78_100, 180_000, "0.33"),
+        (180_000, 10**9, "0.39"),
+    )
+    # Below $24,000, before any earner tax credit, many come to exactly half a cent.
+    wages = [13_001, 999_999, *(rng.randrange(24_000) for _ in range(300))]
+    wages += [rng.randrange(70_001, 1_000_001) for _ in range(300)]
+    adult = replace(SINGLE, benefit="none")
+    for pay, point in zip(wages, calculate_points(adult, wages), strict=True):
+        tax = sum(
+            max(0, min(pay, high) - low) * Fraction(rate)
+            for low, high, rate in brackets
+        )
+        assert point["income_tax"] == nearest_cent(tax), pay
+    wages = [rng.randrange(0, 49_000) for _ in range(300)]
+    parent = replace(TWO, childcare_hours=[0, 0], childcare_hourly_fee=0)
+    for pay, point in zip(wages, calculate_points(parent, wages), strict=True):
+        week = Fraction(pay, 52)
+        cut = Fraction("0.3") * min(max(week - 160, 0), 90)
+        cut += Fraction("0.7") * max(week - 250, 0)
+        support = nearest_cent(52 * (Fraction("521.52") - cut))
+        assert point["receiving"]["sole_parent_support"] == support, pay
+
+
+def test_a_cent_does_not_change_the_better_line():
+    """The two lines tie at $64,721.58, and a tie keeps the benefit. In 32 bits it lost a cent."""
+    h = replace(
+        EXAMPLE, hourly_wage=45, childcare_hours=[3.18], childcare_hourly_fee=6.78
+    )
+    (point,) = calculate_points(h, [37_972])
+    assert point["sole_parent_support"] == 8241.59
+    assert point["net_resources"] == point["without_benefit"]["net_resources"]
+    assert point["on_benefit"]
+
+
+def test_familyboost_is_right_to_the_cent():
+    h = replace(
+        EXAMPLE, benefit="none", childcare_hours=[18.34], childcare_hourly_fee=8.15
+    )
+    (point,) = calculate_points(h, [45_000])
+    assert point["childcare_hourly_rate"] == 6.72
+    # 52 weeks x 18.34 hours x $1.43 left to pay x 40% = $545.50496
+    assert point["familyboost_tax_credit"] == 545.50
 
 
 def test_benefit_under_a_cent_counts_as_ended():

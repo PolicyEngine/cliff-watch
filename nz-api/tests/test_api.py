@@ -240,6 +240,12 @@ def test_figures_are_checked_as_typed(field, text):
     assert "two decimal places" in response["error"]
 
 
+def test_assets_too_large_to_hold_their_cents():
+    status, response = literal(PARTNERS, "cash_assets", "140737488355328.01")
+    assert status == 400
+    assert "1,000,000,000" in response["error"]
+
+
 @pytest.mark.parametrize("text", ["1e-99999999999999999999", "1e99999999999999999999"])
 def test_enormous_exponents_are_a_bad_request(text):
     status, response = literal(PARTNERS, "partner_wages", text)

@@ -41,9 +41,12 @@ so entering board here would overstate it.
 
 Send `partner_wages` and `cash_assets` in whole dollars. `hourly_wage`,
 `weekly_rent`, `childcare_hourly_fee`, `partner_hours` and `childcare_hours` can
-have two decimal places. The tax model stores numbers in 32 bits, and finer
-inputs could round across a threshold. Because of that storage, tax can be a
-few cents out for an adult paid more than about $260,000 a year.
+have two decimal places. Finer figures could round across a threshold.
+
+Each yearly amount is rounded to the cent, half a cent up. The service has the
+tax model store amounts in 64 bits instead of its usual 32, which would lose
+cents. For Working for Families, the model adds pay, a benefit and the tax on it
+in whole cents, as they are paid.
 
 The service refuses these households with a 400 and a plain sentence:
 
@@ -54,6 +57,7 @@ The service refuses these households with a 400 and a plain sentence:
   single parent with no child aged 1 to 13
 - any figure with more decimal places than those above, an hourly wage over $1,000, or
   partner wages over $1,000,000
+- cash assets over $1,000,000,000
 - more than 2,500 pay points times children in paid care
 
 ## Refresh Axiom

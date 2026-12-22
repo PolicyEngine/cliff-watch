@@ -184,8 +184,21 @@ def test_jobseeker_counts_whole_dollars_exactly():
 
 
 def test_a_benefit_counts_as_paid_from_a_cent_a_year():
-    paid = model.is_paid(np.array([0, 0.0022, 0.004, 0.006, 0.01, 52]))
+    paid = model.is_paid(np.array([0, 0.0022, 0.0049, 0.005, 0.01, 52]))
     assert paid.tolist() == [False, False, False, True, True, True]
+
+
+def test_half_a_year_under_a_cent_is_not_paid():
+    """April to September comes to $0.003 a year, so only October to March pays anything."""
+    h = replace(
+        EXAMPLE,
+        child_ages=[2, 0],
+        childcare_hours=[8.14, 8],
+        childcare_hourly_fee=6.73,
+    )
+    (point,) = calculate_points(h, [49_740])
+    assert point["receiving"] == point["without_benefit"]
+    assert point["receiving"]["in_work_tax_credit"] > 0
 
 
 def test_whole_dollars():
@@ -222,9 +235,7 @@ def test_nobody_claims_a_benefit_that_ends_for_half_the_year():
 
 def test_a_supplied_benefit_changes_nothing_else():
     """Setting the benefit's amount gives the lines that the model gets when it works out the same amount."""
-    from policyengine_nz import NewZealandTaxBenefitSystem
-
-    system, wages = NewZealandTaxBenefitSystem(), [0, 8_840, 20_000, 45_000]
+    system, wages = model.tax_system(), [0, 8_840, 20_000, 45_000]
     for benefit in ("sole_parent_support", "jobseeker_support"):
         for h in (
             replace(BABY_IN_CARE, benefit=benefit),

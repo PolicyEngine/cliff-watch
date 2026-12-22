@@ -2,12 +2,14 @@
 
 import math
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
 
 from .childcare import WEEKS_PER_HALF, weekly_hours_by_half
 from .config import (
     CHART_MAX_EARNINGS,
     DEDUCTIONS,
     MAX_CARE_POINTS,
+    MAX_CASH_ASSETS,
     MAX_DEPENDENTS,
     MAX_EARNINGS,
     MAX_HOURLY_WAGE,
@@ -38,7 +40,7 @@ def number(value, name, *, minimum=0, integer=False, places=None):
 class HouseholdInput:
     """Yearly pay and assets are in whole dollars. Rates, rent and hours have at most two decimals.
 
-    The tax model stores numbers in 32 bits, and finer inputs could round across a threshold.
+    Finer figures could round across a threshold.
     """
 
     adult_ages: list[int]
@@ -129,6 +131,8 @@ class HouseholdInput:
             "partner_hours": 2,
         }.items():
             number(getattr(self, key), key.replace("_", " "), places=places)
+        if self.cash_assets > MAX_CASH_ASSETS:
+            raise InputError(f"Enter cash assets up to ${MAX_CASH_ASSETS:,}.")
         if self.partner_wages > CHART_MAX_EARNINGS:
             raise InputError(f"Enter partner wages up to ${CHART_MAX_EARNINGS:,}.")
         if self.weekly_rent > 100_000:
@@ -174,6 +178,12 @@ def household_costs(h):
     }
 
 
+def cents(amount):
+    """Round to cents, half a cent up. Rounding to 8 decimals first removes any binary error."""
+    amount = Decimal(repr(round(float(amount), 8)))
+    return float(amount.quantize(Decimal("0.01"), ROUND_HALF_UP))
+
+
 def make_rows(h, wages, scenario):
     lines, payments = scenario.amounts, scenario.childcare
     if not all(math.isfinite(x) for column in lines.values() for x in column):
@@ -185,7 +195,7 @@ def make_rows(h, wages, scenario):
     rows = []
     for i, wage in enumerate(wages):
         # Round the displayed lines once, then balance in cents.
-        row = {name: round(float(column[i]), 2) for name, column in lines.items()}
+        row = {name: cents(column[i]) for name, column in lines.items()}
         row.update(earned_income=wage, partner_wages=round(h.partner_wages, 2))
         row["net_resources"] = round(
             sum(-v if k in DEDUCTIONS else v for k, v in row.items()), 2

@@ -29,10 +29,22 @@ class Scenario:
     childcare: list[CareYear] | None
 
 
+def tax_system():
+    """The New Zealand model, storing amounts in 64 bits.
+
+    policyengine-core stores them in 32, about seven digits. That loses cents from ordinary yearly
+    amounts and can move one across a threshold.
+    """
+    system = NewZealandTaxBenefitSystem()
+    for variable in system.variables.values():
+        if variable.dtype == np.float32:
+            variable.dtype = np.float64
+    return system
+
+
 def whole_dollars(income):
     """Weekly income for Jobseeker Support, which counts whole dollars.
 
-    The model stores numbers in 32 bits, which can turn $609.99998 into $610, so round down first.
     `income` is an exact fraction, except that the engine rounds a subsidy after about 15 digits.
     Rounding to 11 decimals removes that error. It can't reach the next dollar: with the inputs
     HouseholdInput accepts, an income short of a whole dollar is short by at least $0.00000000007.
@@ -43,11 +55,9 @@ def whole_dollars(income):
 def family_work_hours(h, pay):
     """Both adults' weekly hours, for the 20 or 30 hours the Minimum Family Tax Credit needs.
 
-    Adding them in 32 bits can turn 30 hours into 29.9999990. Rounding the exact total down to
-    1/1024 of an hour keeps it on the same side of a whole number, and 32 bits store it exactly.
+    Add them exactly, since a sum of rounded hours can come to just under 30.
     """
-    total = work_hours(h, pay) + exact(h.partner_hours)
-    return math.floor(min(total, 168) * 1024) / 1024
+    return float(min(work_hours(h, pay) + exact(h.partner_hours), 168))
 
 
 def situation(household, wages, benefit, fees=None, exempt=None, grant=None):
@@ -218,12 +228,12 @@ def childcare_exemption(h, wages, payments):
 
 
 def is_paid(annual):
-    """Whether a main benefit counts as paid: it must round to at least a cent a year.
+    """Whether a main benefit counts as paid: it must round to at least a cent a year, as `cents` does.
 
     Sole Parent Support shrinks smoothly to nothing, so just before it ends it can be a fraction of a
     cent. That much would never be paid, so the household counts as off the benefit.
     """
-    return np.round(annual, 2) > 0
+    return np.round(annual, 8) >= 0.005
 
 
 def claim_for_year(system, h, wages, benefit, exempt):
@@ -282,7 +292,7 @@ def calculate_benefits(
     household: "HouseholdInput", wages: list[int]
 ) -> dict[str, Scenario]:
     """Keep the Core system, simulations and results local to this request."""
-    system = NewZealandTaxBenefitSystem()
+    system = tax_system()
     scenarios = {
         name: _simulate(system, household, wages, name)
         for name in dict.fromkeys(("none", household.benefit))

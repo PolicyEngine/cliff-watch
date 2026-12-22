@@ -17,6 +17,7 @@ def load(name):
 CASES = load("checkpoint.json.gz")
 # Before the $20 childcare exemption in the sole parent benefits, and with a baby counted for the
 # Accommodation Supplement all year.
+# Saved when the tax model stored amounts in 32 bits, so a line can be a cent out.
 BEFORE = load("789e139.json.gz")
 EXEMPT = {"example", "two", "three"}
 BABIES = {"baby", "sibling"}
@@ -103,6 +104,12 @@ def test_matches_checkpoint(name, monkeypatch):
         check_points(extra, case["extra"], h)
 
 
+def same(new, old):
+    """Whether two rows match, allowing the older file's cent."""
+    assert new.keys() == old.keys()
+    return all(abs(new[k] - old[k]) < 0.0101 for k in new)
+
+
 def paid(row):
     return row["jobseeker_support"] > 0 or row["sole_parent_support"] > 0
 
@@ -137,22 +144,22 @@ def test_exemption_changes_only_sole_parents_who_pay_for_childcare(name):
         return
     if name not in EXEMPT:
         for old, new in zip(before, after, strict=True):
-            assert new["without_benefit"] == old["without_benefit"]
+            assert same(new["without_benefit"], old["without_benefit"])
             # The older file kept a benefit's other effects after the benefit ended.
             line = "receiving" if paid(new["receiving"]) else "without_benefit"
-            assert new["receiving"] == old[line]
+            assert same(new["receiving"], old[line])
         return
     changed = 0
     for old, new in zip(before, after, strict=True):
-        assert new["without_benefit"] == old["without_benefit"]
+        assert same(new["without_benefit"], old["without_benefit"])
         if not paid(new["receiving"]):
             assert new["receiving"] == new["without_benefit"]
         gain = (
             new["receiving"]["sole_parent_support"]
             - old["receiving"]["sole_parent_support"]
         )
-        assert -0.005 <= gain <= 0.7 * 20 * 52 + 0.01
-        changed += gain > 0
+        assert -0.0101 <= gain <= 0.7 * 20 * 52 + 0.01
+        changed += gain > 0.0101
     assert changed
 
 
@@ -164,6 +171,6 @@ def test_baby_changes_only_the_accommodation_supplement(name):
         moved = {
             k
             for k, v in new["without_benefit"].items()
-            if v != old["without_benefit"][k]
+            if abs(v - old["without_benefit"][k]) > 0.0101
         }
         assert moved <= {"accommodation_supplement", "net_resources"}

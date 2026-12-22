@@ -10,13 +10,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 from policyengine_core.simulations import Simulation
-from policyengine_nz import NewZealandTaxBenefitSystem
 
 from api._shared import series
 from nz_cliff_watch import childcare, model
 from nz_cliff_watch.calculator import HouseholdInput, calculate_points
 from nz_cliff_watch.config import BENEFITS, PERIOD
-from nz_cliff_watch.model import situation
+from nz_cliff_watch.model import situation, tax_system
 from tests.families import EXAMPLE, PARTNERS, THREE, TWO
 from tests.test_api import http_response
 from tests.test_calculator import direct
@@ -54,7 +53,7 @@ def test_schedule_2_every_step_and_either_side_of_limits(h, monkeypatch):
     for line, benefit in (("receiving", h.benefit), ("without_benefit", "none")):
         # Read the four gross income components afresh, including both partners.
         sim = Simulation(
-            tax_benefit_system=NewZealandTaxBenefitSystem(),
+            tax_benefit_system=tax_system(),
             situation=situation(h, wages, benefit),
         )
         gross = np.zeros(len(wages))
