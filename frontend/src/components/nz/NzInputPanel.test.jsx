@@ -107,7 +107,7 @@ test('reset starts a fresh household and monthly rent keeps its precision throug
   await submit()
   await click('No dependents')
   field('details').open = true
-  await enter('#cash_assets', '1234.56')
+  await enter('#cash_assets', '1234')
   expect(description(field('#maxPay'))).toContain('If you leave this blank, the chart goes up to NZ$120,000.')
   await enter('#maxPay', 1000001)
   field('details').open = false
@@ -118,7 +118,7 @@ test('reset starts a fresh household and monthly rent keeps its precision throug
   await submit()
   expect(calculate).toHaveBeenCalledExactlyOnceWith({
     ...blankInputs(), area: 3, partners: false, adult_ages: [30], hourly_wage: 25.5,
-    weekly_rent: 900.17 * 12 / 52, cash_assets: 1234.56, maxPay: 125000,
+    weekly_rent: 900.17 * 12 / 52, cash_assets: 1234, maxPay: 125000,
   })
 })
 
@@ -148,9 +148,9 @@ test('a working partner requires hours and rules out Sole Parent Support until r
   await submit()
   await click('Couple')
   await enter('[aria-label="Adult 2 age"]', 32)
-  await enter('#partner_wages', '24500.50')
+  await enter('#partner_wages', 24500)
   await submit()
-  for (const hours of ['', 0.001, 169]) {
+  for (const hours of ['', 0.001, 16.555, 169]) {
     await enter('#partner_hours', hours)
     await submit()
     expect(field('#partner_hours').validity.valid).toBe(false)
@@ -356,7 +356,7 @@ test('removing a dependent takes their unfinished edit with them', async () => {
   expect(calculate.mock.lastCall[0]).toMatchObject({ child_ages: [4, 9, 3], childcare_hours: [12, 0, 0] })
 })
 
-test('amounts stop at cents, so the review shows what is sent', async () => {
+test('amounts stop at cents or dollars, so the review shows what is sent', async () => {
   await render('partners')
   await enter('#weekly_rent', 450.005)
   await submit()
@@ -364,29 +364,36 @@ test('amounts stop at cents, so the review shows what is sent', async () => {
   await enter('#weekly_rent', 450.05)
   await submit()
   await submit()
-  for (const [selector, value] of [['#hourly_wage', 25.001], ['#partner_wages', 20000.001]]) {
+  for (const [selector, value, message] of [
+    ['#hourly_wage', 25.001, 'no more than two decimal places'], ['#hourly_wage', 1000.01, '$1,000'],
+    ['#partner_wages', 20000.29, 'whole dollars'], ['#partner_wages', 1000001, '$1,000,000'],
+  ]) {
     await enter(selector, value)
     await submit()
-    expectError(selector, 'no more than two decimal places')
+    expectError(selector, message)
   }
   await enter('#hourly_wage', 25.01)
-  await enter('#partner_wages', 20000.29)
+  await enter('#partner_wages', 20029)
   await submit()
+  await enter('#childcare_hours_0', 25.125)
+  await submit()
+  expectError('#childcare_hours_0', 'no more than two decimal places')
+  await enter('#childcare_hours_0', 25.12)
   await enter('#childcare_hourly_fee', 9.999)
   await submit()
   expectError('#childcare_hourly_fee', 'no more than two decimal places')
   await enter('#childcare_hourly_fee', 9.99)
   await submit()
   expect(field('.wizard-review-grid').textContent).toContain('NZ$9.99/hour')
-  await enter('#cash_assets', 100.005)
-  await submit()
-  expectError('#cash_assets', 'no more than two decimal places')
-  expect(calculate).not.toHaveBeenCalled()
   await enter('#cash_assets', 100.05)
   await submit()
+  expectError('#cash_assets', 'whole dollars')
+  expect(calculate).not.toHaveBeenCalled()
+  await enter('#cash_assets', 100)
+  await submit()
   expect(calculate.mock.lastCall[0]).toMatchObject({
-    childcare_hourly_fee: 9.99, hourly_wage: 25.01, partner_wages: 20000.29, weekly_rent: 450.05,
-    cash_assets: 100.05,
+    childcare_hourly_fee: 9.99, hourly_wage: 25.01, partner_wages: 20029, weekly_rent: 450.05,
+    cash_assets: 100, childcare_hours: [25.12],
   })
 })
 

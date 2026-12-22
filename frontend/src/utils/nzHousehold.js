@@ -3,6 +3,8 @@ export const MAX_WEEKLY_RENT = 100_000
 export const DEFAULT_MAX_PAY = 120_000
 export const MIN_MAX_PAY = 10_000
 export const CHART_MAX = 1_000_000
+export const MAX_PARTNER_WAGES = 1_000_000
+export const MAX_HOURLY_WAGE = 1_000
 export const MIN_ADULT_AGE = 18
 export const MAX_ADULT_AGE = 64
 export const SENIOR_MESSAGE = "We can't model anyone aged 65 or over yet, because we don't include NZ Super."
@@ -72,13 +74,15 @@ export function hasCompleteRequiredInputs(inputs) {
       || !children.every(age => integerInRange(age, 0, 17))) return false
   if (!integerInRange(inputs.area, 1, 4)
       || !integerInRange(inputs.maxPay, MIN_MAX_PAY, CHART_MAX)
-      || !inRange(inputs.hourly_wage, 0.01)
-      || ![inputs.hourly_wage, inputs.cash_assets, partner_wages, fee].every(inCents)
+      || !inRange(inputs.hourly_wage, 0.01, MAX_HOURLY_WAGE)
+      // The service refuses finer figures, which could round across a threshold.
+      || ![inputs.hourly_wage, fee, partner_hours, ...hours].every(inCents)
+      || ![inputs.cash_assets, partner_wages].every(Number.isInteger)
       || !inRange(inputs.weekly_rent, 0, MAX_WEEKLY_RENT) || !isWeeklyRent(inputs.weekly_rent)
       || !inRange(inputs.cash_assets, 0)) return false
   if (!['none', 'jobseeker_support', 'sole_parent_support'].includes(benefit)
       || benefitProblem(inputs, benefit)) return false
-  if (!inRange(partner_wages, 0) || !inRange(partner_hours, 0, 168)
+  if (!inRange(partner_wages, 0, MAX_PARTNER_WAGES) || !inRange(partner_hours, 0, 168)
       || (!partners && partner_wages) || (!partner_wages && partner_hours)
       || (needsPartnerHours(inputs) && partner_hours < 0.01)) return false
   if (hours.length !== children.length || !hours.every((h, i) =>

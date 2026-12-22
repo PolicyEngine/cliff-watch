@@ -3,7 +3,8 @@ import { WizardOptionCard, WizardProgress } from 'policyengine-household-wizard/
 import CurrencyField from '../CurrencyField'
 import { formatNzdAmount } from '../../utils/nzCurrency'
 import {
-  CHART_MAX, DEFAULT_MAX_PAY, JOBSEEKER_MESSAGE, MAX_ADULT_AGE, MAX_DEPENDENTS, MAX_WEEKLY_RENT,
+  CHART_MAX, DEFAULT_MAX_PAY, JOBSEEKER_MESSAGE, MAX_ADULT_AGE, MAX_DEPENDENTS, MAX_HOURLY_WAGE,
+  MAX_PARTNER_WAGES, MAX_WEEKLY_RENT,
   MIN_ADULT_AGE, MIN_MAX_PAY, SENIOR_MESSAGE, benefitProblem, blankInputs, jobseekerRestricted,
   monthlyFromWeekly, needsPartnerHours, weeklyFromMonthly,
 } from '../../utils/nzHousehold'
@@ -131,9 +132,9 @@ function Dependents({ draft, change }) {
                   <div className="person-card-fields person-card-fields--dependent">
                     <AgeField person={name} value={age} onChange={next => change({ child_ages: replaceAt(children, i, next) })} />
                     {underFive(age) && <CurrencyField id={`childcare_hours_${i}`} compact
-                      label="Childcare you pay for" unit="hours/week" min={3} max={80} value={hours[i]}
+                      label="Childcare you pay for" unit="hours/week" min={3} max={80} step={0.01} value={hours[i]}
                       describedBy="childcare-help"
-                      errorMessage="Enter 3 to 80 hours, or leave this blank for none."
+                      errorMessage={`Enter 3 to 80 hours, ${TWO_DECIMALS} Leave this blank for none.`}
                       onChange={value => change({ childcare_hours: replaceAt(hours, i, value) })} />}
                   </div>
                 </div>
@@ -143,9 +144,9 @@ function Dependents({ draft, change }) {
         </div>
       )}
       {draft.partner_wages > 0 && <CurrencyField id="partner_hours" label="Partner’s paid work" unit="hours/week"
-        min={minHours} max={168} required={requiredHours} value={draft.partner_hours}
+        min={minHours} max={168} step={0.01} required={requiredHours} value={draft.partner_hours}
         help={requiredHours ? 'We use your partner’s fixed weekly hours for the childcare and tax credit rules.' : 'Optional without children.'}
-        errorMessage={`Enter your partner’s weekly hours, from ${minHours} to 168.`}
+        errorMessage={`Enter your partner’s weekly hours, from ${minHours} to 168, ${TWO_DECIMALS}`}
         onChange={value => change({ partner_hours: value })} />}
       {(hasUnderFive || hasFiveYearOld) && <p className="chart-note" id="childcare-help">
         {hasUnderFive && <>
@@ -217,9 +218,9 @@ function Review({ draft, change, goTo }) {
               help={`If you leave this blank, the chart goes up to ${formatNzdAmount(DEFAULT_MAX_PAY)}.`}
               errorMessage="Enter a whole amount from $10,000 to $1,000,000."
               onChange={value => change({ maxPay: value || DEFAULT_MAX_PAY })} />
-            <CurrencyField id="cash_assets" label="Household cash assets" unit="$" step={0.01} value={draft.cash_assets}
+            <CurrencyField id="cash_assets" label="Household cash assets" unit="$" step={1} value={draft.cash_assets}
               help="Used for the Accommodation Supplement cash asset limit and asset income."
-              errorMessage={`Enter zero or a positive amount, ${TWO_DECIMALS}`}
+              errorMessage="Enter zero or a positive amount in whole dollars."
               onChange={value => change({ cash_assets: value })} />
           </div>
         </div>
@@ -339,10 +340,10 @@ export default function NzInputPanel({ draft, onDraftChange, onCalculate, loadin
               <div className="person-card-fields">
                 <AgeField adult person={`Adult ${i + 1}`} value={age}
                   onChange={next => change({ adult_ages: replaceAt(adults, i, next) })} />
-                {i ? <CurrencyField id="partner_wages" label="Wages" compact step={0.01} value={draft.partner_wages}
-                  errorMessage={`Enter zero or a positive amount, ${TWO_DECIMALS}`} onChange={value => change({ partner_wages: value })} />
-                  : <CurrencyField id="hourly_wage" label="Hourly wage" unit="$/hour" compact min={0.01} step={0.01} required
-                    errorMessage={`Enter an hourly wage of at least $0.01, ${TWO_DECIMALS}`} value={draft.hourly_wage}
+                {i ? <CurrencyField id="partner_wages" label="Wages" compact step={1} max={MAX_PARTNER_WAGES} value={draft.partner_wages}
+                  errorMessage="Enter whole dollars, from $0 to $1,000,000." onChange={value => change({ partner_wages: value })} />
+                  : <CurrencyField id="hourly_wage" label="Hourly wage" unit="$/hour" compact min={0.01} max={MAX_HOURLY_WAGE} step={0.01} required
+                    errorMessage={`Enter an hourly wage from $0.01 to $1,000, ${TWO_DECIMALS}`} value={draft.hourly_wage}
                     onChange={value => change({ hourly_wage: value })} />}
               </div>
             </div>)}
