@@ -77,6 +77,12 @@ test('drafts and inconsistent ages, hours or benefit choices cannot be shared', 
   expect(hasCompleteRequiredInputs({ ...single, childcare_hourly_fee: 9 })).toBe(false)
 })
 
+test('a sole parent must be 20 or over to choose Sole Parent Support, as in the service', () => {
+  const problem = age => benefitProblem({ partners: false, adult_ages: [age], child_ages: [3] }, 'sole_parent_support')
+  for (const age of [18, 19]) expect(problem(age)).toContain('aged 20 or over')
+  for (const age of [20, 64]) expect(problem(age)).toBeNull()
+})
+
 // The same families as test_birth_that_changes_the_benefit in the service's tests.
 test.each([
   ['sole_parent_support', false, [0, 13], true],

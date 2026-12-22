@@ -36,6 +36,7 @@ export function benefitProblem(inputs, benefit) {
   if (benefit === 'jobseeker_support' && jobseekerRestricted(inputs)) return JOBSEEKER_MESSAGE
   if (benefit === 'sole_parent_support') {
     if (partners || !children.length) return 'Sole Parent Support is for single parents.'
+    if ([18, 19].includes(inputs.adult_ages[0])) return 'Sole Parent Support is only for people aged 20 or over.'
     if (Math.min(...children) >= 14) return 'Sole Parent Support ends when the youngest child turns 14.'
   }
   // A first child changes a couple's rate. A baby changes which benefit a single
