@@ -41,13 +41,16 @@ def test_schedule_2_every_step_and_either_side_of_limits(h, monkeypatch):
     calls = []
     run = childcare.run_cases
 
-    def record(cases):
+    def record(cases, seconds):
         calls.append(len(cases))
-        return run(cases)
+        return run(cases, seconds)
 
     monkeypatch.setattr(childcare, "run_cases", record)
     points = calculate_points(h, wages)
-    assert calls == [2 * len(wages) * sum(bool(paid) for paid in h.childcare_hours)]
+    # Both lines share a case wherever their income is the same.
+    asked = 2 * len(wages) * sum(bool(paid) for paid in h.childcare_hours)
+    assert 0 < sum(calls) < asked
+    assert max(calls) <= childcare.BATCH
     for line, benefit in (("receiving", h.benefit), ("without_benefit", "none")):
         # Read the four gross income components afresh, including both partners.
         sim = Simulation(
@@ -174,9 +177,9 @@ def test_older_sibling_rate_changes_at_birth_in_one_request(monkeypatch):
     calls = []
     run = childcare.run_cases
 
-    def record(cases):
+    def record(cases, seconds):
         calls.append(len(cases))
-        return run(cases)
+        return run(cases, seconds)
 
     monkeypatch.setattr(childcare, "run_cases", record)
     wages = [58811, 58812, 60000, 67651, 67652]
@@ -209,6 +212,32 @@ def test_older_sibling_rate_changes_at_birth_in_one_request(monkeypatch):
         == expected["familyboost_tax_credit"]
         == 1847.04
     )
+
+
+def test_small_batches_give_the_same_answer(monkeypatch):
+    h = replace(THREE, child_ages=[0, 4, 9])
+    wages = [0, 30_000, 60_000, 90_000]
+    expected = calculate_points(h, wages)
+    calls = []
+    run = childcare.run_cases
+
+    def record(cases, seconds):
+        calls.append((len(cases), seconds))
+        return run(cases, seconds)
+
+    monkeypatch.setattr(childcare, "run_cases", record)
+    monkeypatch.setattr(childcare, "BATCH", 5)
+    assert calculate_points(h, wages) == expected
+    sizes, seconds = zip(*calls, strict=True)
+    assert len(sizes) > 2 and set(sizes[:-1]) == {5}
+    # The batches share one time limit.
+    assert childcare.ENGINE_SECONDS >= seconds[0] > seconds[1] > seconds[-1] > 0
+
+
+def test_no_time_left_is_a_timeout():
+    case = childcare.facts(EXAMPLE, 0, 0, 2, 30, 1)
+    with pytest.raises(childcare.ChildcareTimeout):
+        childcare.run_cases({"case": case}, seconds=-1)
 
 
 def test_childcare_hours_follow_input_order():
@@ -338,7 +367,7 @@ def test_defaults_and_omitted_fields():
 @pytest.fixture
 def one_case(monkeypatch):
     # Keep API failure tests independent of PolicyEngine's running time.
-    monkeypatch.setattr(model, "_simulate", lambda *args: ({}, [0]))
+    monkeypatch.setattr(model, "_simulate", lambda *args, **kwargs: ({}, [0]))
     h = replace(EXAMPLE, benefit="none")
     return lambda: series({"household": asdict(h), "max_earned_income": 0})
 
@@ -347,7 +376,7 @@ def test_missing_engine(one_case, monkeypatch):
     monkeypatch.setenv(
         "NZ_AXIOM_ENGINE", str(childcare.ARTIFACT.with_suffix(".absent"))
     )
-    with pytest.raises(childcare.ChildcareError, match="verify"):
+    with pytest.raises(childcare.EngineUnverified, match="verify"):
         one_case()
 
 
@@ -364,7 +393,7 @@ def test_wrong_receipt(one_case, field, monkeypatch):
             return json.dumps(receipt).encode()
 
     monkeypatch.setattr(childcare, "RECEIPT", Receipt)
-    with pytest.raises(childcare.ChildcareError, match="verify"):
+    with pytest.raises(childcare.EngineUnverified, match="verify"):
         one_case()
 
 
@@ -381,8 +410,8 @@ def test_engine_failure(one_case, monkeypatch):
 def test_invalid_engine_response(one_case, fault, monkeypatch):
     run = childcare.run_cases
 
-    def damage(cases):
-        response = run(cases)
+    def damage(cases, seconds):
+        response = run(cases, seconds)
         rows = response["results"]
         if fault == "missing":
             rows.clear()

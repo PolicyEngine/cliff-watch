@@ -56,20 +56,10 @@ def check_costs(points, h):
 
 
 def check_points(points, expected_points, h):
-    for point, original in zip(points, expected_points, strict=True):
+    for point, expected in zip(points, expected_points, strict=True):
         if not any(h.childcare_hours):
             assert point["childcare_subsidy"] == 0
-        # Apply exportNzProfiles.mjs to the unmodified checkpoint. A switch
-        # changes only the displayed row and flag. Compare both scenarios too.
-        without = original["without_benefit"]
-        if h.benefit != "none" and without["net_resources"] > original["net_resources"]:
-            original = dict(
-                **without,
-                receiving=original["receiving"],
-                without_benefit=without,
-                on_benefit=False,
-            )
-        assert point == original
+        assert point == expected
 
 
 @pytest.mark.parametrize("name", CASES)
@@ -119,7 +109,9 @@ def test_exemption_changes_only_sole_parents_who_pay_for_childcare(name):
     if name in BABIES:
         return
     if name not in EXEMPT:
-        assert after == before
+        # The older file's main row doesn't switch when the benefit stops paying.
+        for line in ("receiving", "without_benefit"):
+            assert [p[line] for p in after] == [p[line] for p in before]
         return
     changed = 0
     for old, new in zip(before, after, strict=True):

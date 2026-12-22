@@ -6,6 +6,7 @@ import logging
 import os
 import platform
 import subprocess
+import time
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -15,6 +16,8 @@ ARTIFACT = HERE / "childcare.compiled.json"
 RECEIPT = HERE / "childcare.receipt.json"
 DEFAULT_ENGINE = HERE / "bin" / "axiom-rules-engine"
 REVISION = "7ec7e7c85572564649d4687dd6e8df6f09af5474"
+ENGINE_SECONDS = 45
+BATCH = 1_000  # Each case returns about 12 kB, most of it explanation
 MODULE = "nz/regulations/social_security/childcare_assistance/core.yaml"
 
 PREFIX = "nz:regulations/social_security/childcare_assistance/core#"
@@ -28,6 +31,10 @@ TAX_YEAR = dict(INTERVAL, period_kind="tax_year")
 
 class ChildcareError(RuntimeError):
     pass
+
+
+class EngineUnverified(RuntimeError):
+    """The deployment is broken. The household isn't at fault, and visitors can't fix it."""
 
 
 class ChildcareTimeout(ChildcareError):
@@ -57,7 +64,7 @@ def verified_engine():
             return engine
     except (OSError, ValueError, TypeError, KeyError):
         pass
-    raise ChildcareError(
+    raise EngineUnverified(
         "Cannot verify the Childcare Subsidy rules and engine. Check the receipt and NZ_AXIOM_ENGINE."
     )
 
@@ -65,7 +72,7 @@ def verified_engine():
 # Keep households without paid care available if startup verification fails.
 try:
     verified_engine()
-except ChildcareError as error:
+except EngineUnverified as error:
     logging.getLogger(__name__).warning("%s", error)
 
 
@@ -125,7 +132,7 @@ def scalar(value):
     return {"kind": "decimal", "value": format(Decimal(repr(float(value))), "f")}
 
 
-def run_cases(cases):
+def run_cases(cases, seconds=ENGINE_SECONDS):
     engine = verified_engine()
     inputs, queries = [], []
     for key, case in cases.items():
@@ -156,7 +163,7 @@ def run_cases(cases):
             [engine, "run-compiled", "--artifact", ARTIFACT],
             input=json.dumps(request, allow_nan=False).encode(),
             stderr=subprocess.PIPE,
-            timeout=45,
+            timeout=max(seconds, 0.001),
             env={"RAYON_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"},
         )
         return json.loads(raw)
@@ -205,8 +212,41 @@ class CareYear:
         return float(WEEKS_PER_HALF * (first + self.second_half.payment))
 
 
+def weekly_care(cases):
+    """Ask the engine in batches, which keeps its explanations out of memory."""
+    results = {}
+    deadline = time.monotonic() + ENGINE_SECONDS
+    keys = list(cases)
+    for start in range(0, len(keys), BATCH):
+        batch = {key: cases[key] for key in keys[start : start + BATCH]}
+        response = run_cases(batch, deadline - time.monotonic())
+        try:
+            if response["metadata"]["actual_mode"] != "explain":
+                raise ValueError("Wrong mode")
+            seen = set()
+            for row in response["results"]:
+                key = row["entity_id"]
+                if key not in batch or key in seen or row["period"] != TAX_YEAR:
+                    raise ValueError("Unexpected case")
+                seen.add(key)
+                outputs = row["outputs"]
+                rate = amount(outputs, RATE)
+                results[key] = WeeklyCare(
+                    amount(outputs, PAYMENT),
+                    rate,
+                    rate < amount(outputs, SCHEDULE_RATE),
+                )
+            if seen != batch.keys():
+                raise ValueError("Missing case")
+        except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
+            raise ChildcareError(
+                "Invalid or incomplete Childcare Subsidy results."
+            ) from exc
+    return results
+
+
 def annual_payments(h, wages, incomes):
-    """Batch both lines, all pay points and both dependent counts in one request."""
+    """Cover both lines, all pay points and both dependent counts."""
     paid = [j for j, hours in enumerate(h.childcare_hours) if hours]
     older = [j for j in paid if h.child_ages[j] > 0]
     dependents = len(h.child_ages)
@@ -220,30 +260,16 @@ def annual_payments(h, wages, incomes):
                 if babies and h.child_ages[j] > 0:
                     cases[f"{line}:{i}:{j}:before"] = facts(*args, dependents - babies)
 
-    response = run_cases(cases)
-    results = {}
-    try:
-        if response["metadata"]["actual_mode"] != "explain":
-            raise ValueError("Wrong mode")
-        for row in response["results"]:
-            key = row["entity_id"]
-            if key not in cases or key in results or row["period"] != TAX_YEAR:
-                raise ValueError("Unexpected case")
-            outputs = row["outputs"]
-            rate = amount(outputs, RATE)
-            results[key] = WeeklyCare(
-                amount(outputs, PAYMENT), rate, rate < amount(outputs, SCHEDULE_RATE)
-            )
-        if results.keys() != cases.keys():
-            raise ValueError("Missing case")
-    except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
-        raise ChildcareError(
-            "Invalid or incomplete Childcare Subsidy results."
-        ) from exc
+    # Many cases repeat: once a benefit has ended, both lines have the same income.
+    names = {}
+    unique = {}
+    for key, case in cases.items():
+        names[key] = unique.setdefault(tuple(case.items()), key)
+    results = weekly_care({key: cases[key] for key in unique.values()})
 
     def combine(line, i, children, suffix=""):
         # Within each half, children share income, dependent count and fee.
-        rows = [results[f"{line}:{i}:{j}{suffix}"] for j in children]
+        rows = [results[names[f"{line}:{i}:{j}{suffix}"]] for j in children]
         return WeeklyCare(
             sum(row.payment for row in rows), rows[0].rate, rows[0].capped
         )

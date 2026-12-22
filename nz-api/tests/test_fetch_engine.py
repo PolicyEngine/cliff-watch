@@ -75,7 +75,7 @@ def test_install_only_the_verified_program(tmp_path, monkeypatch, target):
     monkeypatch.setattr(childcare, "RECEIPT", receipt)
     assert childcare.verified_engine() == engine.resolve()
     engine.write_bytes(b"changed")
-    with pytest.raises(childcare.ChildcareError, match="verify"):
+    with pytest.raises(childcare.EngineUnverified, match="verify"):
         childcare.verified_engine()
 
 

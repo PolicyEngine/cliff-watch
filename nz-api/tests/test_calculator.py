@@ -11,7 +11,7 @@ from policyengine_nz import NewZealandTaxBenefitSystem
 from api._shared import series
 from nz_cliff_watch.calculator import HouseholdInput, calculate_income_series
 from nz_cliff_watch.config import BENEFITS, DEDUCTIONS
-from tests.families import COUPLE, FAMILIES, SINGLE, SOLE
+from tests.families import COUPLE, FAMILIES, PARTNERS, SINGLE, SOLE
 
 
 def direct(h, wage, benefit, fees=0, quarters=None):
@@ -160,6 +160,10 @@ def test_seeded_households():
         benefit = rng.choice(["none", "jobseeker_support"])
         if not couple and children and i % 4 == 0:
             benefit = "sole_parent_support"
+        if benefit == "sole_parent_support" and min(children) >= 14:
+            benefit = "jobseeker_support"
+        if children and not any(children):
+            benefit = "none"
         h = HouseholdInput(
             adult_ages=[rng.randrange(25, 60) for _ in range(1 + couple)],
             child_ages=children,
@@ -254,6 +258,54 @@ def test_api_losses_reconcile_without_rates():
 def test_unsupported_inputs(changes):
     with pytest.raises(ValueError):
         replace(COUPLE, **changes)
+
+
+@pytest.mark.parametrize("ages", [[65], [30, 65], [65, 30]])
+def test_nobody_aged_65_or_over(ages):
+    h = replace(SINGLE, adult_ages=[64], benefit="none")
+    with pytest.raises(ValueError, match="NZ Super"):
+        replace(h, adult_ages=ages)
+
+
+def test_sole_parent_support_needs_a_child_under_14():
+    replace(SOLE, child_ages=[13, 17])
+    with pytest.raises(ValueError, match="turns 14"):
+        replace(SOLE, child_ages=[14, 17])
+    replace(SOLE, child_ages=[14, 17], benefit="jobseeker_support")
+
+
+@pytest.mark.parametrize(
+    "h,benefit",
+    [
+        (SOLE, "sole_parent_support"),
+        (SOLE, "jobseeker_support"),
+        (COUPLE, "jobseeker_support"),
+    ],
+)
+def test_no_main_benefit_when_every_child_is_a_baby(h, benefit):
+    for babies in ([0], [0, 0]):
+        family = replace(
+            h, child_ages=babies, childcare_hours=[0] * len(babies), benefit="none"
+        )
+        with pytest.raises(ValueError, match="babies"):
+            replace(family, benefit=benefit)
+    replace(h, child_ages=[0, 1], benefit=benefit)
+
+
+def test_point_limit_counts_children_in_paid_care(monkeypatch):
+    from nz_cliff_watch import calculator
+
+    monkeypatch.setattr(calculator, "calculate_points", lambda h, wages: wages)
+    top = calculator.CHART_MAX_EARNINGS
+    six = replace(PARTNERS, child_ages=[3] * 6, childcare_hours=[10] * 6)
+    one = replace(six, childcare_hours=[10, 0, 0, 0, 0, 0])
+    assert len(calculate_income_series(one, max_earned_income=top)["data"]) == 2001
+    with pytest.raises(ValueError, match="416 points"):
+        calculate_income_series(six, max_earned_income=top)
+    # The page's wider step still fits the largest family.
+    wide = calculate_income_series(six, max_earned_income=top, step=2500)["data"]
+    assert len(wide) == 401
+    assert len(calculate_income_series(six)["data"]) == 241
 
 
 def test_refuse_incompatible_grant_instead_of_silently_switching():

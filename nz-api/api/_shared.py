@@ -1,4 +1,6 @@
 import json
+import logging
+import traceback
 from http.server import BaseHTTPRequestHandler
 
 from nz_cliff_watch.calculator import (
@@ -18,6 +20,8 @@ from nz_cliff_watch.config import (
     STEP,
 )
 
+SERIES_FIELDS = ("household", "min_earned_income", "max_earned_income", "step")
+
 
 def metadata():
     return {
@@ -36,6 +40,9 @@ def metadata():
 def series(payload):
     if not isinstance(payload, dict) or not isinstance(payload.get("household"), dict):
         raise InputError("Supply the household details.")
+    unknown = payload.keys() - SERIES_FIELDS
+    if unknown:
+        raise InputError(f"Use only these fields: {', '.join(SERIES_FIELDS)}.")
     fields = payload["household"]
     if "childcare_hours" in fields and fields["childcare_hours"] is None:
         raise InputError("Supply a list of childcare hours.")
@@ -64,6 +71,28 @@ def read_json_body(handler: BaseHTTPRequestHandler):
         raise InputError("Supply a JSON object of at most 16,384 bytes.") from error
 
 
+def send(handler: BaseHTTPRequestHandler, status, body):
+    handler.send_response(status)
+    handler.send_header("Content-Type", "application/json")
+    handler.send_header("Content-Length", str(len(body)))
+    handler.send_header("Cache-Control", "no-store")
+    handler.send_header("X-Robots-Tag", "noindex")
+    handler.send_header("Access-Control-Allow-Origin", "*")
+    handler.end_headers()
+    if handler.command != "HEAD":
+        handler.wfile.write(body)
+
+
+class JsonErrors:
+    """Answer methods a route doesn't have in the same form as every other error."""
+
+    def send_error(self, code, message=None, explain=None):
+        if code == 501:
+            code, message = 405, "Use GET for metadata and POST for series"
+        body = json.dumps({"error": f"{message or 'Check the request'}."}).encode()
+        send(self, code, body)
+
+
 def handle_options(handler: BaseHTTPRequestHandler):
     handler.send_response(204)
     handler.send_header("Access-Control-Allow-Origin", "*")
@@ -82,13 +111,11 @@ def respond(handler: BaseHTTPRequestHandler, build):
         status, body = 504, json.dumps({"error": str(error)}).encode()
     except ChildcareError as error:
         status, body = 422, json.dumps({"error": str(error)}).encode()
-    except Exception:  # noqa: BLE001 - never expose model or serialisation errors
+    except Exception as error:  # noqa: BLE001 - never expose model or serialisation errors
+        # The message can hold household details, so log only where it happened.
+        frame = traceback.extract_tb(error.__traceback__)[-1]
+        logging.getLogger(__name__).error(
+            "%s at %s:%s", type(error).__name__, frame.filename, frame.lineno
+        )
         status, body = 500, b'{"error": "The NZ model could not calculate this case."}'
-    handler.send_response(status)
-    handler.send_header("Content-Type", "application/json")
-    handler.send_header("Content-Length", str(len(body)))
-    handler.send_header("Cache-Control", "no-store")
-    handler.send_header("X-Robots-Tag", "noindex")
-    handler.send_header("Access-Control-Allow-Origin", "*")
-    handler.end_headers()
-    handler.wfile.write(body)
+    send(handler, status, body)

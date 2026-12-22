@@ -45,7 +45,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
-      - run: uv sync --extra dev
+      - run: uv sync --locked --extra dev
       - run: uv run --no-sync python scripts/fetch_engine.py
       - run: uv run --no-sync python -m pytest -q
 

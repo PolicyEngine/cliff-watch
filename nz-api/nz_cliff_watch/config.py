@@ -5,6 +5,8 @@ MAX_EARNINGS = 120_000
 STEP = 500
 MAX_DEPENDENTS = 6
 MAX_STEPS = 2_000
+# Pay points times children in paid care. More could pass the 60-second limit.
+MAX_CARE_POINTS = 2_500
 CHART_MAX_EARNINGS = MAX_STEPS * STEP
 HOUSEHOLD_COSTS = [
     {

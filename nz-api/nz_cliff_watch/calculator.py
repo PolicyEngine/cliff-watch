@@ -7,6 +7,7 @@ from .childcare import WEEKS_PER_HALF, weekly_hours_by_half
 from .config import (
     CHART_MAX_EARNINGS,
     DEDUCTIONS,
+    MAX_CARE_POINTS,
     MAX_DEPENDENTS,
     MAX_EARNINGS,
     MAX_STEPS,
@@ -59,8 +60,11 @@ class HouseholdInput:
             )
         for age in self.adult_ages:
             number(age, "adult age", minimum=18, integer=True)
-            if age > 120:
-                raise InputError("Check the adult’s age. Enter an age up to 120.")
+            if age >= 65:
+                raise InputError(
+                    "We can't model anyone aged 65 or over yet, because we don't "
+                    "include NZ Super."
+                )
         for age in self.child_ages:
             number(age, "child age", integer=True)
             if age >= 18:
@@ -78,6 +82,20 @@ class HouseholdInput:
         if self.benefit == "sole_parent_support" and (couple or not self.child_ages):
             raise InputError(
                 "This draft models Sole Parent Support for one adult with children only."
+            )
+        # Social Security Act 2018, s 33. Ages are at the end of the year, so this
+        # allows any household that could get it all year.
+        if self.benefit == "sole_parent_support" and min(self.child_ages) >= 14:
+            raise InputError(
+                "Sole Parent Support ends when the youngest child turns 14. "
+                "Choose Jobseeker Support instead."
+            )
+        # The birth changes which benefit a single parent gets, or a couple's
+        # rate. The benefits here count every child all year.
+        if self.benefit != "none" and self.child_ages and not any(self.child_ages):
+            raise InputError(
+                "We can't model a main benefit yet when the only children are "
+                "babies, because the benefit changes when they are born."
             )
         number(self.hourly_wage, "hourly wage", minimum=0.01)
         number(self.area, "Accommodation Supplement area", minimum=1, integer=True)
@@ -169,6 +187,13 @@ def calculate_income_series(
     if max_earned_income - min_earned_income > MAX_STEPS * step:
         raise InputError(
             "Use a wider pay step or a shorter range (up to 2,001 points)."
+        )
+    in_care = sum(1 for hours in household.childcare_hours if hours)
+    points = -(-(max_earned_income - min_earned_income) // step) + 1
+    if in_care * points > MAX_CARE_POINTS:
+        raise InputError(
+            f"Use a wider pay step or a shorter range (up to {MAX_CARE_POINTS // in_care:,} "
+            "points for this many children in paid care)."
         )
     wages = [*range(min_earned_income, max_earned_income, step), max_earned_income]
     return {"data": calculate_points(household, wages), "step_annual": step}

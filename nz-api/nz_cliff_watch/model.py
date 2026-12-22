@@ -20,7 +20,7 @@ class Scenario:
     childcare: list[CareYear] | None
 
 
-def situation(household, wages, benefit, fees=None, exempt=None):
+def situation(household, wages, benefit, fees=None, exempt=None, status=None):
     """Core preserves insertion order. Each block is adults first, then children."""
     h = household
     data = {entity.plural: {} for entity in NewZealandTaxBenefitSystem.entities}
@@ -63,9 +63,8 @@ def situation(household, wages, benefit, fees=None, exempt=None):
                     accommodation_supplement_area=h.area,
                     accommodation_supplement_weekly_costs=h.weekly_rent,
                     accommodation_supplement_cash_assets=h.cash_assets,
-                    accommodation_supplement_beneficiary_status="BENEFICIARY"
-                    if sole
-                    else "AUTOMATIC",
+                    accommodation_supplement_beneficiary_status=status
+                    or ("BENEFICIARY" if sole else "AUTOMATIC"),
                 )
             data["people"][person] = {key: {PERIOD: val} for key, val in inputs.items()}
         for person, age in zip(children, h.child_ages):
@@ -106,10 +105,11 @@ def weekly_income(wages, partner_wages, lines, benefit_tax):
     ) / 52
 
 
-def _simulate(system, household, wages, benefit, exempt=None):
+def _simulate(system, household, wages, benefit, exempt=None, status=None):
     h = household
     sim = Simulation(
-        tax_benefit_system=system, situation=situation(h, wages, benefit, exempt=exempt)
+        tax_benefit_system=system,
+        situation=situation(h, wages, benefit, exempt=exempt, status=status),
     )
     n = len(wages)
 
@@ -207,16 +207,18 @@ def baby_from_october(system, h, wages, benefit, lines, exempt=None):
 
     A birth changes the supplement from the day it happens:
     https://map.workandincome.govt.nz/map/income-support/extra-help/accommodation-supplement/changes-and-reviews-accommodation-supplement/change-in-family-circumstances-01.html
-    A first child also changes which main benefit a single parent gets. The main benefits here
-    count the child all year, so the supplement does too when a baby is the only child of
-    someone on a benefit.
+    A first child also changes the main benefit, so HouseholdInput refuses a benefit when every
+    child is a baby.
 
     `exempt` is the pay ignored for childcare from April to September. It can keep a parent on
     the benefit at pay that would otherwise end it, and the supplement ignores a beneficiary's pay.
+    Where the benefit has ended in that half, AUTOMATIC gives the supplement for someone off a benefit.
     """
-    if 0 not in h.child_ages or (benefit != "none" and not any(h.child_ages)):
+    if 0 not in h.child_ages:
         return
-    before, _ = _simulate(system, before_birth(h, benefit), wages, benefit, exempt)
+    before, _ = _simulate(
+        system, before_birth(h, benefit), wages, benefit, exempt, status="AUTOMATIC"
+    )
     lines["accommodation_supplement"] = (
         lines["accommodation_supplement"] + before["accommodation_supplement"]
     ) / 2

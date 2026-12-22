@@ -12,7 +12,7 @@ From this directory on Linux x86_64 or Apple Silicon, with uv and Python 3.12,
 run the following commands.
 
 ```sh
-uv sync --extra dev
+uv sync --locked --extra dev
 uv run --no-sync python scripts/fetch_engine.py
 OMP_NUM_THREADS=1 uv run --no-sync python -m pytest -q
 OMP_NUM_THREADS=1 uv run --no-sync python -m api
@@ -30,8 +30,18 @@ under five at year end. It assumes work and paid care overlap, uses the shorter
 working week for couples, and counts 26 weeks for a baby. For sole parents,
 up to $20 per week in childcare fees after subsidy can be exempt from the
 main benefit income test. The calculator omits travel,
-KiwiSaver and student loans. Jobseeker Support is unavailable if either adult
-is 18 or 19.
+KiwiSaver and student loans.
+
+`weekly_rent` is rent only. The Accommodation Supplement counts 62% of board,
+so entering board here would overstate it.
+
+The service refuses these households with a 400 and a plain sentence:
+
+- anyone aged 65 or over, because NZ Super isn't included
+- Jobseeker Support if either adult is 18 or 19
+- Sole Parent Support if the youngest child is 14 or older
+- a main benefit if the only children are babies
+- more than 2,500 pay points times children in paid care
 
 ## Refresh Axiom
 
@@ -51,6 +61,18 @@ git -C "$RULESPEC" rev-parse HEAD
 shasum -a 256 "$RULESPEC/$module" nz_cliff_watch/childcare.compiled.json
 ```
 
-Update `REVISION` in `childcare.py` and the commit and both rules hashes in
-the receipt. Run the tests and review any changes against `tests/checkpoint.json.gz`.
-The older `789e139.json.gz` fixture predates the childcare exemption.
+Update `REVISION` in `childcare.py`, the commit and both rules hashes in the
+receipt, and the commit in `tests/test_api.py`.
+
+To update policyengine-nz, change its commit in `pyproject.toml`,
+`MODEL_COMMIT` in `config.py` and `tests/test_api.py`, then run `uv lock`.
+
+After either update, `tests/test_checkpoint.py` fails wherever a figure changed.
+Rebuild the saved results, and explain every difference before you commit them.
+
+```sh
+OMP_NUM_THREADS=1 uv run --no-sync python -m tests.make_checkpoint
+```
+
+The older `789e139.json.gz` fixture predates two corrections: the childcare
+exemption, and counting a baby for the Accommodation Supplement only from birth.

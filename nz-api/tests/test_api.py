@@ -15,7 +15,7 @@ from nz_cliff_watch.calculator import calculate_income_series, household_costs
 from tests.families import COUPLE, EXAMPLE, PARTNERS, SINGLE
 
 
-def http_response(request: bytes):
+def http_response(request: bytes, handler=None):
     class Socket:
         def __init__(self):
             self.output = BytesIO()
@@ -28,7 +28,7 @@ def http_response(request: bytes):
 
     sock = Socket()
     endpoint = metadata if request.split()[1] == b"/api/metadata" else series
-    endpoint.handler(sock, ("127.0.0.1", 0), None)
+    (handler or endpoint.handler)(sock, ("127.0.0.1", 0), None)
     headers, body = sock.output.getvalue().split(b"\r\n\r\n", 1)
     status = int(headers.split()[1])
     assert b"Access-Control-Allow-Origin: *" in headers
@@ -39,6 +39,9 @@ def http_response(request: bytes):
     assert b"Content-Type: application/json" in headers
     assert b"Cache-Control: no-store" in headers
     assert b"X-Robots-Tag: noindex" in headers
+    if request.startswith(b"HEAD"):
+        assert not body
+        return status, None
     assert f"Content-Length: {len(body)}\r\n".encode() in headers
     response = json.loads(body)
     if status >= 400:
@@ -103,6 +106,48 @@ def test_invalid_series_request(body):
     assert post(body)[0] == 400
 
 
+@pytest.mark.parametrize("field", ["steps", "max_income", "year"])
+def test_misspelled_options_are_refused(field):
+    body = json.dumps({"household": asdict(SINGLE), field: 1}).encode()
+    status, response = post(body)
+    assert status == 400
+    assert "max_earned_income" in response["error"]
+
+
+@pytest.mark.parametrize(
+    "request_line",
+    [
+        "GET /api/series",
+        "HEAD /api/series",
+        "PUT /api/series",
+        "POST /api/metadata",
+        "DELETE /api/metadata",
+    ],
+)
+def test_other_methods_get_the_usual_error(request_line):
+    status, _ = http_response(f"{request_line} HTTP/1.0\r\n\r\n".encode())
+    assert status == 405
+
+
+def test_log_names_the_place_but_no_household_details(monkeypatch, caplog):
+    def calculate(*args, **kwargs):
+        raise RuntimeError("rent 731 a week")
+
+    monkeypatch.setattr(_shared, "calculate_income_series", calculate)
+    household = dict(asdict(SINGLE), weekly_rent=731)
+    assert post(json.dumps({"household": household}).encode())[0] == 500
+    (record,) = caplog.records
+    assert "RuntimeError at" in record.getMessage()
+    assert "731" not in caplog.text
+
+
+def test_local_server_refuses_other_paths():
+    from api.__main__ import LocalHandler
+
+    for request in (b"GET /api/other", b"POST /other", b"GET /api/series"):
+        assert http_response(request + b" HTTP/1.0\r\n\r\n", LocalHandler)[0] == 404
+
+
 def test_costs_use_paid_hours_even_above_the_subsidy_cap():
     h = replace(
         EXAMPLE, weekly_rent=1500 * 12 / 52, child_ages=[0, 2], childcare_hours=[80, 60]
@@ -159,7 +204,7 @@ def test_young_adults_can_calculate_without_jobseeker():
     "failure,status,message",
     [
         ("timeout", 504, "timed out"),
-        ("unverified", 422, "Cannot verify"),
+        ("unverified", 500, None),
         ("start", 500, None),
         ("signal", 500, None),
         ("positive_exit", 422, "could not calculate"),

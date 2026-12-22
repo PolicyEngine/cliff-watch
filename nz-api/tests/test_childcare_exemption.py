@@ -134,13 +134,13 @@ def gross(net):
 def test_baby_starts_care_half_way_through_the_year():
     h = HouseholdInput(
         [30],
-        [0],
+        [0, 7],
         35,
         600,
         1,
         0,
         "sole_parent_support",
-        childcare_hours=[30],
+        childcare_hours=[30, 0],
         childcare_hourly_fee=9,
     )
     ((pay, week),) = weeks(h, [15])
