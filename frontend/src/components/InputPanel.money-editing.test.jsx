@@ -37,7 +37,7 @@ afterEach(async () => {
   vi.clearAllMocks()
 })
 
-const current = () => decodeInputs(window.location.search)
+const current = () => decodeInputs(window.location.hash.slice(1))
 const blur = field => act(async () => field.blur())
 const submit = () => act(async () => host.querySelector('form').requestSubmit())
 

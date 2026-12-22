@@ -9,6 +9,7 @@ import { applyStateProgramLabels } from '../utils/programLabels.js'
 import CurrencyField from './CurrencyField'
 import SampleHousehold, { SampleDetails } from './SampleHousehold'
 import { maxAdultsForMetadata } from '../utils/filingStatus.js'
+import { FORM_ACTION } from '../utils/urlState.js'
 import {
   WizardOptionCard,
   WizardProgress,
@@ -403,6 +404,7 @@ function InputPanel({
         aria-label="Household setup progress"
       />
       <form
+        action={FORM_ACTION}
         onInvalidCapture={event => {
           const details = event.target.closest('details')
           if (details) details.open = true

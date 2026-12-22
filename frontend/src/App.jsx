@@ -13,7 +13,10 @@ import {
   hasCompleteRequiredInputs,
   loadMetadata,
 } from './dataLookup'
-import { decodeInputs, encodeInputs, syncUrlToInputs } from './utils/urlState'
+import {
+  HOUSEHOLD_PARAMS, decodeInputs, encodeInputs, householdLinkOpened,
+  moveHouseholdOutOfQuery, readHouseholdParams, syncUrlToInputs,
+} from './utils/urlState'
 import { calculateSeriesForSample, matchesOriginalSample } from './sampleSeries'
 import { readSampleChart, sampleChartKey, writeSampleChart } from './utils/sampleChartCache'
 import {
@@ -81,7 +84,7 @@ async function restoreSample(params, inputs, draft, metadata) {
     ? { ...source, restored: true } : null
 }
 
-function App() {
+function CliffWatch() {
   const [metadata, setMetadata] = useState(null)
   const [draft, setDraft] = useState(() => createBlankDraft())
   const [scenario, setScenario] = useState(null)
@@ -106,9 +109,10 @@ function App() {
     loadMetadata()
       .then(async (meta) => {
         if (!active) return
-        const fromUrl = typeof window !== 'undefined'
-          ? decodeInputs(window.location.search)
-          : null
+        // The page's inline script has usually done this already.
+        moveHouseholdOutOfQuery(HOUSEHOLD_PARAMS)
+        const householdParams = readHouseholdParams()
+        const fromUrl = decodeInputs(householdParams)
         const initialScenario = createInitialScenario(meta)
         if (fromUrl) {
           const seededDraft = inputsToDraft(fromUrl)
@@ -121,7 +125,7 @@ function App() {
             seededScenario,
             meta,
           )
-          const params = new URLSearchParams(window.location.search)
+          const params = new URLSearchParams(householdParams)
           const source = await restoreSample(params, seededInputs, seededDraft, meta).catch(() => null)
           if (!active) return
           setDraft(seededDraft)
@@ -434,6 +438,18 @@ function App() {
       </main>
     </div>
   )
+}
+
+// Opening another household link in the same tab changes only the part after
+// the #, so the browser doesn't reload the page. Start again with that household.
+function App() {
+  const [linksOpened, setLinksOpened] = useState(0)
+  useEffect(() => {
+    const open = () => { if (householdLinkOpened()) setLinksOpened(count => count + 1) }
+    window.addEventListener('hashchange', open)
+    return () => window.removeEventListener('hashchange', open)
+  }, [])
+  return <CliffWatch key={linksOpened} />
 }
 
 export default App
