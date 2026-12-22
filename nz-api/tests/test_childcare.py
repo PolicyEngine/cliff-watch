@@ -288,7 +288,9 @@ def test_bad_fee_returns_400_before_calculation(fee):
     )
     status, response = http_response(headers + body)
     assert status == 400
-    assert "$0.01 to $200 an hour" in response["error"]
+    finer_than_a_cent = fee in (0.0099, 0.00001)
+    sentence = "two decimal places" if finer_than_a_cent else "$0.01 to $200 an hour"
+    assert sentence in response["error"]
 
 
 def test_engine_decimals_use_fixed_point():

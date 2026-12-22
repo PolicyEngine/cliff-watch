@@ -213,6 +213,58 @@ def test_birth_that_changes_the_benefit(benefit, adults, children, status):
         assert "when the baby is born" in response["error"]
 
 
+def literal(household, field, text):
+    """A request with one figure exactly as typed, which json.dumps would round first."""
+    fields = {**asdict(household), field: "TYPED"}
+    body = json.dumps({"household": fields, "max_earned_income": 0})
+    return post(body.replace('"TYPED"', text).encode())
+
+
+@pytest.mark.parametrize(
+    "field,text",
+    [
+        ("partner_wages", "23999.999999999999"),
+        ("partner_wages", "24000.000000000001"),
+        ("partner_wages", "2399999999999999.9e-11"),
+        ("cash_assets", "8100.0000000000001"),
+        ("weekly_rent", "450.00000000000000001"),
+        ("hourly_wage", "25.004999999999999999"),
+        ("partner_hours", "1e-400"),
+        ("childcare_hours", "[25.0000000000000001]"),
+        ("childcare_hourly_fee", "9.0000000000000000" + "0" * 5_000 + "1"),
+    ],
+)
+def test_figures_are_checked_as_typed(field, text):
+    status, response = literal(PARTNERS, field, text)
+    assert status == 400
+    assert "two decimal places" in response["error"]
+
+
+@pytest.mark.parametrize("text", ["1e-99999999999999999999", "1e99999999999999999999"])
+def test_enormous_exponents_are_a_bad_request(text):
+    status, response = literal(PARTNERS, "partner_wages", text)
+    assert status == 400
+    assert "exponents" in response["error"]
+
+
+@pytest.mark.parametrize(
+    "field,text",
+    [
+        ("partner_wages", "24000.000000000000"),
+        ("partner_wages", "2.4e4"),
+        ("weekly_rent", "450.0100"),
+        ("partner_hours", "0.0"),
+    ],
+)
+def test_typed_figures_that_need_no_rounding(field, text):
+    household = (
+        replace(PARTNERS, partner_wages=0, partner_hours=0)
+        if text == "0.0"
+        else PARTNERS
+    )
+    assert literal(household, field, text)[0] == 200
+
+
 def test_costs_use_paid_hours_even_above_the_subsidy_cap():
     h = replace(
         EXAMPLE, weekly_rent=346.15, child_ages=[0, 2], childcare_hours=[80, 60]

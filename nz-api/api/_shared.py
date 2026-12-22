@@ -1,6 +1,7 @@
 import json
 import logging
 import traceback
+from decimal import Decimal, InvalidOperation
 from http.server import BaseHTTPRequestHandler
 
 from nz_cliff_watch.calculator import (
@@ -58,6 +59,18 @@ def series(payload):
     )
 
 
+def typed_decimal(text):
+    """Check a number as it was typed. As a float, 23999.999999999999 is already 24000."""
+    try:
+        _, digits, exponent = Decimal(text).as_tuple()
+    except InvalidOperation as error:  # An exponent of 19 digits or more
+        raise InputError("Enter numbers without very large exponents.") from error
+    decimals = "".join(map(str, digits)).rstrip("0")
+    if decimals and len(digits) - len(decimals) + exponent < -2:
+        raise InputError("Enter numbers with no more than two decimal places.")
+    return float(text)
+
+
 def read_json_body(handler: BaseHTTPRequestHandler):
     try:
         length = int(handler.headers.get("Content-Length", "0"))
@@ -66,7 +79,9 @@ def read_json_body(handler: BaseHTTPRequestHandler):
         body = handler.rfile.read(length)
         if len(body) != length:
             raise ValueError
-        return json.loads(body)
+        return json.loads(body, parse_float=typed_decimal)
+    except InputError:
+        raise
     except (ValueError, RecursionError) as error:
         raise InputError("Supply a JSON object of at most 16,384 bytes.") from error
 

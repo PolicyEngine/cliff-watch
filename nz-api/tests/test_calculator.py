@@ -269,6 +269,27 @@ def test_input_precision(field, good, bad, message):
             replace(PARTNERS, **{field: value})
 
 
+def test_benefit_under_a_cent_counts_as_ended():
+    """At $49,740 this parent's Sole Parent Support is $0.003 a year. At $49,739 it's $0.70."""
+    h = replace(
+        SINGLE,
+        adult_ages=[30],
+        child_ages=[2],
+        hourly_wage=35,
+        weekly_rent=600,
+        area=1,
+        cash_assets=0,
+        benefit="sole_parent_support",
+        childcare_hours=[8.14],
+        childcare_hourly_fee=6.73,
+    )
+    paid, ended = calculate_points(h, [49_739, 49_740])
+    assert paid["receiving"]["sole_parent_support"] == pytest.approx(0.70, abs=0.01)
+    assert paid["receiving"]["in_work_tax_credit"] == 0
+    assert ended["receiving"] == ended["without_benefit"]
+    assert ended["receiving"]["in_work_tax_credit"] > 0
+
+
 def test_no_benefit_matches_both_paths_and_switch_is_whole_row():
     h = replace(SOLE, benefit="none")
     for point in calculate_income_series(h, step=5000)["data"]:

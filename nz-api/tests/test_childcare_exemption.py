@@ -13,6 +13,7 @@ from dataclasses import replace
 from fractions import Fraction
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from nz_cliff_watch import model
@@ -180,6 +181,11 @@ def test_jobseeker_counts_whole_dollars_exactly():
         assert point["receiving"]["jobseeker_support"] == pytest.approx(
             float(year), abs=0.011
         ), pay
+
+
+def test_a_benefit_counts_as_paid_from_a_cent_a_year():
+    paid = model.is_paid(np.array([0, 0.0022, 0.004, 0.006, 0.01, 52]))
+    assert paid.tolist() == [False, False, False, True, True, True]
 
 
 def test_whole_dollars():

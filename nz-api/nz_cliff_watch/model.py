@@ -217,6 +217,15 @@ def childcare_exemption(h, wages, payments):
     return first, second
 
 
+def is_paid(annual):
+    """Whether a main benefit counts as paid: it must round to at least a cent a year.
+
+    Sole Parent Support shrinks smoothly to nothing, so just before it ends it can be a fraction of a
+    cent. That much would never be paid, so the household counts as off the benefit.
+    """
+    return np.round(annual, 2) > 0
+
+
 def claim_for_year(system, h, wages, benefit, exempt):
     """The main benefit for the year, from the pay ignored for childcare in each half.
 
@@ -232,7 +241,7 @@ def claim_for_year(system, h, wages, benefit, exempt):
     halves = [
         _simulate(system, h, wages, benefit, exempt=pay)[0][benefit] for pay in exempt
     ]
-    both = np.minimum(*halves) > 0
+    both = is_paid(np.minimum(*halves))
     return {"grant": np.where(both, np.mean(halves, axis=0), 0)}
 
 

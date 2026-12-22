@@ -22,7 +22,8 @@ Use `GET /api/metadata` and `POST /api/series` at `http://127.0.0.1:8000`.
 Send a JSON object with `household` and optional `min_earned_income`,
 `max_earned_income` and `step`. Only the first adult’s wages vary. Each point
 shows the better of the two scenarios, keeping a paid benefit on a tie.
-Once the benefit ends, `receiving` is the same as `without_benefit`.
+Once the benefit ends, `receiving` is the same as `without_benefit`. A benefit that
+rounds to less than a cent a year counts as ended.
 Subtract `household_costs` from `net_resources` once for income after costs.
 
 Enter paid `childcare_hours` in the same order as `child_ages`, excluding
@@ -41,7 +42,8 @@ so entering board here would overstate it.
 Send `partner_wages` and `cash_assets` in whole dollars. `hourly_wage`,
 `weekly_rent`, `childcare_hourly_fee`, `partner_hours` and `childcare_hours` can
 have two decimal places. The tax model stores numbers in 32 bits, and finer
-inputs could round across a threshold.
+inputs could round across a threshold. Because of that storage, tax can be a
+few cents out for an adult paid more than about $260,000 a year.
 
 The service refuses these households with a 400 and a plain sentence:
 

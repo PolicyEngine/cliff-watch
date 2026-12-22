@@ -251,7 +251,8 @@ def calculate_points(household, wages):
         )
     points = []
     for receiving, without in zip(on, off):
-        # Once the benefit has ended, nothing that depends on it is paid either.
+        # Once the benefit has ended, nothing that depends on it is paid either. Rows are in whole
+        # cents, so a benefit under a cent a year has ended: see model.is_paid.
         if not receiving.get(benefit):
             receiving = without
         # Compare pre-cost balances. A tie keeps the original primary row.
