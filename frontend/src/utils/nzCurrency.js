@@ -8,6 +8,10 @@ export function formatNzd(value, digits = 0) {
   return `${sign}NZ$${abs}`
 }
 
+export function formatNzdAmount(value) {
+  return formatNzd(value, Math.round(value * 100) % 100 ? 2 : 0)
+}
+
 export function formatNzdLossRate(lossRate) {
   if (!Number.isFinite(lossRate) || lossRate <= 0) {
     return 'NZ$0.00 lost per NZ$1 earned'

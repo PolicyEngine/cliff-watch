@@ -98,7 +98,10 @@ export default function RootLayout({ children }) {
               {`window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 gtag('js', new Date());
-gtag('config', 'G-2YHG89FY0N');`}
+// Keep the household fragment out of the New Zealand page location.
+gtag('config', 'G-2YHG89FY0N', /\\/nz\\/?$/.test(location.pathname)
+  ? { page_location: location.origin + location.pathname + location.search }
+  : {});`}
             </Script>
           </>
         )}

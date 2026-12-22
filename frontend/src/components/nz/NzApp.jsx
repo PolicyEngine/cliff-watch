@@ -1,11 +1,10 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import CountrySwitcher from '../CountrySwitcher'
-import NzBenefitChart from './NzBenefitChart'
-import NzCliffInsights from './NzCliffInsights'
 import NzProfilePicker from './NzProfilePicker'
-import { formatNzd } from '../../utils/nzCurrency'
+import NzResults from './NzResults'
+import { decodeNzHousehold, inputsFromProfile, isNzHouseholdHash } from '../../utils/nzHousehold'
 import {
   DEFAULT_NZ_PROFILE_ID,
   NZ_METADATA,
@@ -17,153 +16,40 @@ import {
   syncNzUrlToProfile,
 } from '../../utils/nzProfiles'
 
+const NzCustomHousehold = lazy(() => import('./NzCustomHousehold'))
 const CALIBRATION_DASHBOARD_URL = 'https://microcosm.institute/calibration/dashboard/microcosm?country=nz'
 const NZ_UPDATES_SIGNUP_URL = 'https://policyengine.us5.list-manage.com/subscribe?u=e5ad35332666289a0f48013c5&id=71ed1f89d8'
 const NZ_FEEDBACK_MAILTO = 'mailto:hello@policyengine.org?subject=PolicyEngine%20New%20Zealand'
-const AGE_FIVE_NOTE = 'A child aged 5 on 31 March 2027 gets no Childcare Subsidy or FamilyBoost here, although with our 1 October birth date they would have been under 5 until 30 September 2026.'
 
-function copyTextFallback(text) {
-  const textarea = document.createElement('textarea')
-  textarea.value = text
-  textarea.setAttribute('readonly', '')
-  textarea.style.position = 'fixed'
-  textarea.style.top = '-9999px'
-  textarea.style.left = '-9999px'
-  document.body.appendChild(textarea)
-  textarea.select()
-
-  try {
-    if (!document.execCommand('copy')) {
-      throw new Error('Copy command was not accepted.')
-    }
-  } finally {
-    document.body.removeChild(textarea)
-  }
+function readSelection(enabled, initialProfileId) {
+  if (initialProfileId) return { id: getNzProfile(initialProfileId).id }
+  if (typeof window === 'undefined') return { id: DEFAULT_NZ_PROFILE_ID }
+  const { search, hash } = window.location
+  const id = readNzProfileIdFromSearch(search)
+  if (!enabled || !isNzHouseholdHash(hash)) return { id }
+  const draft = decodeNzHousehold(hash)
+  return draft ? { id, draft, restored: true } : { id, invalid: true }
 }
 
-async function copyTextToClipboard(text) {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text)
-      return
-    }
-  } catch (err) {
-    console.warn('Clipboard API write failed; trying fallback copy.', err)
-  }
-
-  copyTextFallback(text)
-}
-
-function NzShareButton({ profileId }) {
-  const [copied, setCopied] = useState(false)
-  const [copyFailed, setCopyFailed] = useState(false)
-  const shareUrl = buildNzShareUrl(profileId)
-
-  const handleClick = async () => {
-    try {
-      await copyTextToClipboard(shareUrl)
-      setCopied(true)
-      setCopyFailed(false)
-      setTimeout(() => setCopied(false), 1800)
-    } catch (err) {
-      console.error('Clipboard write failed', err)
-      setCopyFailed(true)
-      setCopied(false)
-      setTimeout(() => setCopyFailed(false), 1800)
-    }
-  }
-
-  return (
-    <div className="share-link-control">
-      <button
-        type="button"
-        className="share-link-btn"
-        onClick={handleClick}
-        title="Copy a link that opens this New Zealand household profile"
-      >
-        {copied ? 'Link copied' : copyFailed ? 'Copy failed' : 'Copy share link'}
-      </button>
-      {copyFailed ? (
-        <input
-          className="share-link-fallback"
-          type="text"
-          readOnly
-          value={shareUrl}
-          aria-label="Share link"
-          onFocus={(event) => event.target.select()}
-        />
-      ) : null}
-    </div>
-  )
-}
-
-function formatCount(count, singular, plural) {
-  return `${count} ${count === 1 ? singular : plural}`
-}
-
-function nzHouseholdSummaryLine(profile) {
-  const { summary } = profile
-  return [
-    summary.area_label,
-    formatCount(summary.adults, 'adult', 'adults'),
-    formatCount(summary.children, 'dependent', 'dependents'),
-    `Rent ${formatNzd(summary.weekly_rent)}/wk`,
-    summary.childcare_hours_total > 0
-      ? `Childcare ${summary.childcare_hours_total}h/wk @ ${formatNzd(summary.childcare_hourly_fee)}/h`
-      : null,
-    summary.partner_wages > 0
-      ? `Partner ${formatNzd(summary.partner_wages)}/yr (${summary.partner_hours}h/wk)`
-      : null,
-    summary.benefit_label,
-  ].filter(Boolean).join(' · ')
-}
-
-function NzChartNotes({ profile }) {
-  return (
-    <details className="chart-note">
-      <summary>Where these numbers come from (TY2026–27 methodology &amp; exclusions)</summary>
-      <p>
-        Annual New Zealand dollars (NZ$). Net income is wages and salaries plus benefits and refundable tax credits, less household costs (rent and childcare fees before the subsidy), income tax, and the ACC earners’ levy.
-      </p>
-      <p>
-        <strong>Covered programs (rules as at {NZ_METADATA.rules_as_of}, tax year {NZ_METADATA.tax_year_label}):</strong>{' '}
-        Income Tax, ACC Earners’ Levy, Independent Earner Tax Credit (IETC), Working for Families (Family Tax Credit, In-Work Tax Credit, Minimum Family Tax Credit, Best Start Tax Credit), Jobseeker Support, Sole Parent Support, Accommodation Supplement, Winter Energy Payment, MSD Childcare Subsidy (Schedule 2, Axiom <code>rulespec-nz</code> commit <code>{NZ_METADATA.rulespec_commit.slice(0, 8)}</code>), and FamilyBoost. All non-Childcare-Subsidy rules are computed with PolicyEngine NZ (commit <code>{NZ_METADATA.model_commit}</code>).
-      </p>
-      <p>
-        <strong>Excluded from this preview:</strong>{' '}
-        Student Loan repayments, KiwiSaver contributions, Temporary Additional Support, Disability Allowance, 20 Hours ECE, Supported Living Payment, Community Services Card, OSCAR Subsidy, and income-related rent.
-      </p>
-      <p>
-        Jobseeker Support and Sole Parent Support are shown after tax. Income tax leaves out the tax MSD pays on them. For profiles starting on a main benefit, the curve assumes the household moves off the main benefit once doing so yields higher net income (for example, when coming off Sole Parent Support unlocks the In-Work Tax Credit and Minimum Family Tax Credit).
-      </p>
-      <p>
-        Hours rise with pay at Adult 1’s hourly wage ({formatNzd(profile.household.hourly_wage)}/h). We divide annual pay by 52 and by this wage for the hours tests. For family credits, children are assumed born on 1 October in the year implied by their age; for an infant aged 0 on 31 March 2027, we count 26 weeks of that child’s fees, Childcare Subsidy, and FamilyBoost (October–March).
-      </p>
-      <p>
-        Under Schedule 2 of the Social Security Regulations 2018, the weekly pre-tax income limits for the Childcare Subsidy are NZ$1,131, NZ$2,060, NZ$2,232, and NZ$2,404 for one child; NZ$1,301, NZ$2,370, NZ$2,557, and NZ$2,748 for two; and NZ$1,457, NZ$2,644, NZ$2,868, and NZ$3,091 for three or more. The hourly rate starts at NZ$6.72 and steps down to NZ$5.36, NZ$3.75, NZ$2.09, and zero at those limits, capped at the hourly fee.
-      </p>
-      <p>
-        At most childcare cliffs, FamilyBoost refunds 40% of the higher out-of-pocket fees (subject to the quarterly cap and income limits), so the net drop is smaller than the Childcare Subsidy cut shown as its driver. Paid childcare hours entered exclude hours covered by 20 Hours ECE (regulation 23). {AGE_FIVE_NOTE}
-      </p>
-    </details>
-  )
-}
-
-function NzApp({ initialProfileId }) {
-  const [selectedId, setSelectedId] = useState(() => {
-    if (initialProfileId) return getNzProfile(initialProfileId).id
-    if (typeof window !== 'undefined') {
-      return readNzProfileIdFromSearch(window.location.search)
-    }
-    return DEFAULT_NZ_PROFILE_ID
-  })
+export default function NzApp({ initialProfileId }) {
+  const apiBaseUrl = process.env.NEXT_PUBLIC_NZ_API_BASE_URL?.trim()
+  const [selection, setSelection] = useState(() => readSelection(apiBaseUrl, initialProfileId))
+  const profile = getNzProfile(selection.id)
 
   useEffect(() => {
-    syncNzUrlToProfile(selectedId)
-  }, [selectedId])
+    if (!selection.draft) syncNzUrlToProfile(selection.id)
+  }, [selection])
 
-  const profile = useMemo(() => getNzProfile(selectedId), [selectedId])
-  const seriesData = useMemo(() => hydrateNzProfileSeries(profile), [profile])
+  useEffect(() => {
+    if (!apiBaseUrl) return
+    // A visitor can reopen the original link after editing its household.
+    const restore = () => {
+      const next = readSelection(true)
+      setSelection(previous => ({ ...next, revision: (previous.revision || 0) + 1 }))
+    }
+    window.addEventListener('hashchange', restore)
+    return () => window.removeEventListener('hashchange', restore)
+  }, [apiBaseUrl])
 
   return (
     <div className="app-shell nz-app">
@@ -187,8 +73,9 @@ function NzApp({ initialProfileId }) {
           <div className="nz-teaser-copy">
             <h2>More to come in New Zealand</h2>
             <p>
-              PolicyEngine is building open-source New Zealand tax-benefit tools — including custom household
-              modeling and economy-wide reform microsimulation.
+              {apiBaseUrl
+                ? 'PolicyEngine is building open-source tools to model how tax and benefit changes affect New Zealand households.'
+                : 'PolicyEngine is building open-source New Zealand tax-benefit tools — including custom household modeling and economy-wide reform microsimulation.'}
             </p>
           </div>
           <div className="nz-teaser-actions">
@@ -211,8 +98,10 @@ function NzApp({ initialProfileId }) {
 
         <section className="nz-preview-notice" aria-label="Preview scope and methodology">
           <p>
-            <strong>TY2026–27 static preview:</strong>{' '}
-            This preview displays 9 precomputed representative New Zealand households modeled with{' '}
+            <strong>{apiBaseUrl ? 'TY2026–27 preview' : 'TY2026–27 static preview:'}</strong>{' '}
+            {apiBaseUrl
+              ? 'Choose one of 9 samples or enter your household. We use '
+              : 'This preview displays 9 precomputed representative New Zealand households modeled with '}
             <strong>PolicyEngine NZ</strong> and Axiom’s statutory <code>rulespec-nz</code> Childcare Subsidy rules
             (rules as at {NZ_METADATA.rules_as_of}). Covered programs include Income Tax, ACC Earners’ Levy, IETC,
             Working for Families (FTC, IWTC, MFTC, Best Start), Jobseeker Support, Sole Parent Support, Accommodation
@@ -232,47 +121,29 @@ function NzApp({ initialProfileId }) {
 
         <NzProfilePicker
           profiles={NZ_PROFILES}
-          selectedId={profile.id}
-          onSelect={setSelectedId}
+          selectedId={selection.draft ? null : profile.id}
+          onSelect={id => setSelection({ id })}
+          onEnter={apiBaseUrl ? () => setSelection({
+            id: profile.id,
+            draft: selection.draft ? null : inputsFromProfile(profile),
+          }) : undefined}
         />
 
-        <section className="results-panel">
-          <div className="charts-grid">
-            <div className="chart-container full-width">
-              <div className="chart-header-row">
-                <h3>{profile.title}</h3>
-                <NzShareButton profileId={profile.id} />
-              </div>
-              <p className="chart-subtitle">
-                {nzHouseholdSummaryLine(profile)}
-              </p>
-              <p className="chart-subtitle">
-                Calculated through {formatNzd(seriesData.max_earned_income)}/year in {formatNzd(seriesData.step_annual)}/year wage and salary steps
-                {seriesData.refined_zone_count
-                  ? `, refined to gaps of at most ${formatNzd(Math.ceil(seriesData.refined_step_annual))}/year around ${seriesData.refined_zone_count} cliff ${seriesData.refined_zone_count === 1 ? 'zone' : 'zones'}`
-                  : ''}
-                .
-              </p>
-
-              <NzChartNotes profile={profile} />
-
-              <NzBenefitChart
-                data={seriesData.data}
-                metadata={NZ_METADATA}
-              />
-
-              <NzCliffInsights
-                data={seriesData.data}
-                stepAnnual={seriesData.step_annual}
-                refinedStepAnnual={seriesData.refined_step_annual}
-                refinedZoneCount={seriesData.refined_zone_count}
-              />
-            </div>
-          </div>
-        </section>
+        {selection.invalid && (
+          <p role="alert" className="chart-note warning">
+            This household link is incomplete or invalid. Choose a sample or enter your household.
+          </p>
+        )}
+        {selection.draft ? (
+          <Suspense fallback={<p role="status">Loading household form…</p>}>
+            <NzCustomHousehold key={selection.revision} baseUrl={apiBaseUrl}
+              initial={selection.draft} restored={selection.restored} />
+          </Suspense>
+        ) : (
+          <NzResults profile={profile} seriesData={hydrateNzProfileSeries(profile)}
+            shareUrl={buildNzShareUrl(profile.id)} />
+        )}
       </div>
     </div>
   )
 }
-
-export default NzApp

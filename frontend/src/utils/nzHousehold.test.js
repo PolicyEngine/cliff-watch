@@ -1,0 +1,114 @@
+import fc from 'fast-check'
+import { expect, test } from 'vitest'
+import {
+  blankInputs,
+  decodeNzHousehold,
+  encodeNzHousehold,
+  hasCompleteRequiredInputs,
+  inputsFromProfile,
+  isNzHouseholdHash,
+} from './nzHousehold.js'
+import { NZ_PROFILES, getNzProfile } from './nzProfiles.js'
+
+function roundTrip(inputs) {
+  const url = new URL(encodeNzHousehold(inputs), 'https://example.org/cliffwatch/nz/')
+  expect(url.search).toBe('')
+  expect(isNzHouseholdHash(url.hash)).toBe(true)
+  expect(decodeNzHousehold(url.hash)).toEqual(inputs)
+}
+
+test.each(NZ_PROFILES)('editing $id restores the sample and Adult 1’s wage range', profile => {
+  const inputs = inputsFromProfile(profile)
+  expect(inputs).toEqual({
+    ...profile.household,
+    partners: profile.household.adult_ages.length === 2,
+    maxPay: 120_000,
+  })
+  roundTrip(inputs)
+})
+
+test('shared households preserve ages, ordered childcare hours, cents and fractional rent', () => {
+  const hundredths = (min, max) => fc.integer({ min, max }).map(n => n / 100)
+  const child = fc.record({
+    age: fc.integer({ min: 0, max: 17 }),
+    hours: fc.oneof(fc.constant(0), hundredths(300, 8000)),
+  })
+  const household = fc.record({
+    adult_ages: fc.array(fc.integer({ min: 18, max: 120 }), { minLength: 1, maxLength: 2 }),
+    children: fc.array(child, { maxLength: 6 }),
+    hourly_wage: hundredths(1, 50_000),
+    weekly_rent: fc.integer({ min: 0, max: 400_000 }).map(monthly => monthly * 12 / 52),
+    area: fc.integer({ min: 1, max: 4 }),
+    cash_assets: hundredths(0, 10_000_000),
+    partner_wages: hundredths(0, 20_000_000),
+    partner_hours: hundredths(1, 16_800),
+    fee: hundredths(1, 20_000),
+    maxPay: fc.integer({ min: 10_000, max: 1_000_000 }),
+  })
+  fc.assert(fc.property(household, ({ children, fee, ...inputs }) => {
+    const partners = inputs.adult_ages.length === 2
+    const hours = children.map(child => child.age < 5 ? child.hours : 0)
+    roundTrip({
+      ...inputs,
+      partners,
+      partner_wages: partners ? inputs.partner_wages : 0,
+      partner_hours: partners && inputs.partner_wages ? inputs.partner_hours : 0,
+      child_ages: children.map(child => child.age),
+      childcare_hours: hours,
+      childcare_hourly_fee: hours.some(Boolean) ? fee : 0,
+      benefit: 'none',
+    })
+  }))
+})
+
+const couple = inputsFromProfile(getNzProfile('partners'))
+const fragment = encodeNzHousehold(couple)
+
+test('drafts and inconsistent ages, hours or benefit choices cannot be shared', () => {
+  expect(encodeNzHousehold(blankInputs())).toBe('')
+  expect(hasCompleteRequiredInputs({ ...couple, partners: false })).toBe(false)
+  expect(hasCompleteRequiredInputs({ ...couple, partners: 'true' })).toBe(false)
+  expect(hasCompleteRequiredInputs({
+    ...couple, child_ages: Array(7).fill(2), childcare_hours: Array(7).fill(3),
+  })).toBe(false)
+  const single = inputsFromProfile(getNzProfile('single'))
+  expect(hasCompleteRequiredInputs({ ...single, benefit: 'sole_parent_support' })).toBe(false)
+  expect(hasCompleteRequiredInputs({ ...single, childcare_hourly_fee: 9 })).toBe(false)
+})
+
+test('a family at the supported limits can be shared', () => {
+  roundTrip({
+    ...couple, adult_ages: [20, 120], child_ages: [0, 2, 4, 5, 8, 17],
+    childcare_hours: [3, 80, 20.5, 0, 0, 0], childcare_hourly_fee: 200,
+    partner_hours: 168, weekly_rent: 100_000, maxPay: 1_000_000,
+  })
+})
+
+test('only complete household fragments are restored', () => {
+  expect(isNzHouseholdHash('#household=bad')).toBe(true)
+  for (const hash of ['', '#chart', '?profile=single', `?${fragment.slice(1)}`,
+    `${fragment}&area=1`, `${fragment}&extra=1`]) {
+    expect(decodeNzHousehold(hash)).toBeNull()
+  }
+  for (const key of new URLSearchParams(fragment.slice(1)).keys()) {
+    const params = new URLSearchParams(fragment.slice(1))
+    params.delete(key)
+    expect(decodeNzHousehold(`#${params}`)).toBeNull()
+  }
+})
+
+test.each([
+  ['household', '2'], ['adults', '30,'], ['adults', '18,25'], ['adults', '35,19'],
+  ['adults', '17,30'], ['adults', '30,121'], ['adults', '30,32,34'], ['adults', '30.5,31'],
+  ['adults', '30'], ['children', '18'], ['children', '-1'], ['children', '2.5'],
+  ['children', '5'], ['children', '4,1'], ['care', ''], ['care', '0'], ['care', '2.99'],
+  ['care', '80.1'], ['care', 'NaN'], ['fee', '0'], ['fee', '200.01'],
+  ['benefit', 'sole_parent_support'], ['benefit', 'unknown'], ['partner', '0'],
+  ['partner', '-20'], ['hours', '0'], ['hours', '0.001'], ['hours', '168.01'], ['area', '1.5'], ['area', '5'],
+  ['wage', '0.001'], ['wage', 'Infinity'], ['rent', '100000.01'], ['rent', ''],
+  ['assets', '-1'], ['assets', '0x10'], ['max', '9999'], ['max', '1000001'], ['max', '20000.5'],
+])('rejects a link with %s set to "%s"', (key, value) => {
+  const params = new URLSearchParams(fragment.slice(1))
+  params.set(key, value)
+  expect(decodeNzHousehold(`#${params}`)).toBeNull()
+})

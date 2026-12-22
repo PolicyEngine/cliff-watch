@@ -2755,3 +2755,76 @@ a.country-switcher-link:hover {
     align-items: flex-start;
   }
 }
+
+.nz-profile-panel-header:has(.nz-enter-household) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.nz-enter-household {
+  flex-shrink: 0;
+}
+
+.nz-household .pe-wizard-progress {
+  margin-bottom: 1rem;
+}
+
+.nz-household .wizard-step,
+.nz-household .wizard-step > *,
+.nz-household .form-group,
+.nz-household .compact-field,
+.nz-household .form-actions,
+.nz-calculation .share-link-control {
+  min-width: 0;
+}
+
+.nz-household .form-actions {
+  flex-wrap: wrap;
+}
+
+.nz-household .wizard-review-item,
+.nz-calculation {
+  overflow-wrap: anywhere;
+}
+
+.nz-household .wizard-step-heading h3,
+.nz-calculation {
+  scroll-margin-top: 6rem;
+}
+
+.nz-calculation .share-link-fallback {
+  max-width: 100%;
+}
+
+.nz-calculation .chart-note {
+  margin-bottom: 1rem;
+}
+
+.nz-calculation .reset-btn {
+  margin-top: 0.75rem;
+}
+
+@media (max-width: 640px) {
+  .nz-profile-panel-header:has(.nz-enter-household) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .nz-household .wizard-step,
+  .nz-household .form-grid,
+  .nz-household .person-card-fields,
+  .nz-household .advanced-field-grid,
+  .nz-household .wizard-review-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nz-household .calculate-btn {
+    width: 100%;
+  }
+
+  .nz-household .reset-btn {
+    flex: 1;
+  }
+}
