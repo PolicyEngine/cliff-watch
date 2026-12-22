@@ -45,12 +45,15 @@ have two decimal places. Finer figures could round across a threshold.
 
 Yearly amounts can differ from exact arithmetic by a cent. The service has the
 tax model store amounts in 64 bits instead of its usual 32, but the model still
-rounds some Working for Families steps to 32. Those credits fall for each whole
-dollar of family income, so when income is within a cent or so of a whole dollar
-they can be one step out: 27.5 cents for the Family and In-Work Tax Credits
-together, and 21 cents for Best Start. Net income is within $1 a year. When a
-household does as well with a benefit as without it, to within $1, the service
-can show either.
+rounds some Working for Families steps to 32. The Family Tax Credit, In-Work Tax
+Credit and Best Start fall for each whole dollar of family income, so when
+income is within a cent or so of a whole dollar they can be one step out: 27.5
+cents for the first two together, and 21 cents for Best Start. Net income is
+within $1 a year. When a household does as well with a benefit as without it, to
+within $1, the service can show either.
+
+The page compares these rounded amounts when it decides what to report as a
+cliff, so a fall within a cent or so of one of its limits can go either way.
 
 The service refuses these households with a 400 and a plain sentence:
 

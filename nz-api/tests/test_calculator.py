@@ -333,7 +333,7 @@ def test_familyboost_is_right_to_the_cent():
 
 
 def test_family_tax_credit_is_within_a_step():
-    """Off a benefit it's within a cent. On one, income a cent out can cost one 27.5 cent step."""
+    """It's within a cent, unless family income is within 2 cents of a whole dollar."""
     rng = random.Random(1222)
     family = replace(TWO, childcare_hours=[0, 0], childcare_hourly_fee=0)
     full = 7_921 + 6_454
@@ -350,7 +350,9 @@ def test_family_tax_credit_is_within_a_step():
         assert 0 < support < 13_962  # so all the tax on it is at 10.5%
         income = pay + support * Fraction(1000, 895)
         credit = full - Fraction("0.275") * max(0, math.floor(income - 44_900))
-        assert abs(point["receiving"]["family_tax_credit"] - credit) < 0.2851, pay
+        close = abs(income - round(income)) < 0.02
+        gap = abs(point["receiving"]["family_tax_credit"] - credit)
+        assert gap < (0.2851 if close else 0.0101), pay
 
 
 def test_benefit_under_a_cent_counts_as_ended():
