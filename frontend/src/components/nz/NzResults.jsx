@@ -114,7 +114,7 @@ function NzChartNotes({ profile }) {
       </p>
       <p>
         <strong>Excluded from this preview:</strong>{' '}
-        Student Loan repayments, KiwiSaver contributions, Temporary Additional Support, Disability Allowance, 20 Hours ECE, Supported Living Payment, Community Services Card, OSCAR Subsidy, and income-related rent.
+        Student Loan repayments, KiwiSaver contributions, Temporary Additional Support, Disability Allowance, 20 Hours ECE, Supported Living Payment, Community Services Card, OSCAR Subsidy, income-related rent, board, and NZ Super.
       </p>
       <p>
         Jobseeker Support and Sole Parent Support are shown after tax. Income tax leaves out the tax MSD pays on them. For profiles starting on a main benefit, the curve assumes the household moves off the main benefit once doing so yields higher net income (for example, when coming off Sole Parent Support unlocks the In-Work Tax Credit and Minimum Family Tax Credit).

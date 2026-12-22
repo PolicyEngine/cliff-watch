@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { encodeNzHousehold, hasCompleteRequiredInputs } from '../../utils/nzHousehold'
-import { calculateNzSeries } from '../../utils/nzSeries'
+import { calculateNzSeries, needsWiderStep } from '../../utils/nzSeries'
 import { formatNzd } from '../../utils/nzCurrency'
 import { NZ_METADATA } from '../../utils/nzProfiles'
 import NzInputPanel from './NzInputPanel'
@@ -62,6 +62,7 @@ export default function NzCustomHousehold({ baseUrl, initial, restored, returnin
 
   const partial = series?.refinement_failed_zone_count > 0
   const wide = series?.step_annual > NZ_METADATA.step
+  const planned = wide && needsWiderStep(inputs)
   let status = ''
   if (pending) status = series ? 'Checking the wages around each cliff…' : 'Calculating your household…'
   else if (series) status = 'Your chart is ready.'
@@ -83,8 +84,12 @@ export default function NzCustomHousehold({ baseUrl, initial, restored, returnin
         {(error || partial || wide) && <div className="chart-note warning" role="alert">
           {(error || partial) && <p>{error || series.refinement_error}</p>}
           {partial && <p>Some cliff locations are only accurate to within {formatNzd(series.step_annual)} a year.</p>}
-          {wide && <p>The calculator was slow, so we checked wages every {formatNzd(series.step_annual)} a year. This chart can miss some cliffs.</p>}
-          <button type="button" className="reset-btn" onClick={() => calculate(inputs)}>Retry</button>
+          {wide && <p>
+            {planned ? 'This chart covers too many wages to check each one closely' : 'The calculator was slow'}, so we checked
+            {' '}wages every {formatNzd(series.step_annual)} a year. This chart can miss some cliffs.
+            {planned && ' Lower the chart max wages under Advanced inputs for a closer look.'}
+          </p>}
+          {(error || partial || !planned) && <button type="button" className="reset-btn" onClick={() => calculate(inputs)}>Retry</button>}
         </div>}
         {/* The household goes in the link the Copy button shares, never in the address. */}
         {series && <NzResults profile={customProfile(inputs)} seriesData={series}

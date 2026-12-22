@@ -34,7 +34,7 @@ test('shared households preserve ages, ordered childcare hours, cents and fracti
     hours: fc.oneof(fc.constant(0), hundredths(300, 8000)),
   })
   const household = fc.record({
-    adult_ages: fc.array(fc.integer({ min: 18, max: 120 }), { minLength: 1, maxLength: 2 }),
+    adult_ages: fc.array(fc.integer({ min: 18, max: 64 }), { minLength: 1, maxLength: 2 }),
     children: fc.array(child, { maxLength: 6 }),
     hourly_wage: hundredths(1, 50_000),
     weekly_rent: fc.integer({ min: 0, max: 400_000 }).map(monthly => monthly * 12 / 52),
@@ -78,7 +78,7 @@ test('drafts and inconsistent ages, hours or benefit choices cannot be shared', 
 
 test('a family at the supported limits can be shared', () => {
   roundTrip({
-    ...couple, adult_ages: [20, 120], child_ages: [0, 2, 4, 5, 8, 17],
+    ...couple, adult_ages: [20, 64], child_ages: [0, 2, 4, 5, 8, 17],
     childcare_hours: [3, 80, 20.5, 0, 0, 0], childcare_hourly_fee: 200,
     partner_hours: 168, weekly_rent: 100_000, maxPay: 1_000_000,
   })
@@ -119,13 +119,13 @@ test('a cut or escaped link is still a household link, so its address gets clean
 
 test.each([
   ['household', '2'], ['adults', '30,'], ['adults', '18,25'], ['adults', '35,19'],
-  ['adults', '17,30'], ['adults', '30,121'], ['adults', '30,32,34'], ['adults', '30.5,31'],
+  ['adults', '17,30'], ['adults', '30,65'], ['adults', '30,32,34'], ['adults', '30.5,31'],
   ['adults', '30'], ['children', '18'], ['children', '-1'], ['children', '2.5'],
   ['children', '5'], ['children', '4,1'], ['care', ''], ['care', '0'], ['care', '2.99'],
   ['care', '80.1'], ['care', 'NaN'], ['fee', '0'], ['fee', '200.01'],
   ['benefit', 'sole_parent_support'], ['benefit', 'unknown'], ['partner', '0'],
   ['partner', '-20'], ['hours', '0'], ['hours', '0.001'], ['hours', '168.01'], ['area', '1.5'], ['area', '5'],
-  ['wage', '0.001'], ['wage', 'Infinity'], ['rent', '100000.01'], ['rent', ''],
+  ['wage', '0.001'], ['wage', '25.001'], ['fee', '9.999'], ['partner', '20000.001'], ['assets', '0.005'], ['children', '0'], ['wage', 'Infinity'], ['rent', '100000.01'], ['rent', ''],
   ['assets', '-1'], ['assets', '0x10'], ['max', '9999'], ['max', '1000001'], ['max', '20000.5'], ['max', '20000x'],
 ])('rejects a link with %s set to "%s"', (key, value) => {
   const params = new URLSearchParams(fragment.slice(1))

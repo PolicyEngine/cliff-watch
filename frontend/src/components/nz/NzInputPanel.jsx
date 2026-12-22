@@ -3,12 +3,14 @@ import { WizardOptionCard, WizardProgress } from 'policyengine-household-wizard/
 import CurrencyField from '../CurrencyField'
 import { formatNzdAmount } from '../../utils/nzCurrency'
 import {
-  CHART_MAX, DEFAULT_MAX_PAY, JOBSEEKER_MESSAGE, MAX_DEPENDENTS, MAX_WEEKLY_RENT, MIN_MAX_PAY,
-  blankInputs, jobseekerRestricted, needsPartnerHours,
+  CHART_MAX, DEFAULT_MAX_PAY, JOBSEEKER_MESSAGE, MAX_ADULT_AGE, MAX_DEPENDENTS, MAX_WEEKLY_RENT,
+  MIN_ADULT_AGE, MIN_MAX_PAY, SENIOR_MESSAGE, benefitProblem, blankInputs, jobseekerRestricted,
+  needsPartnerHours,
 } from '../../utils/nzHousehold'
 import { AGE_FIVE_NOTE } from '../../utils/nzProfiles'
 
 const steps = ['Location', 'Partner', 'Adults', 'Dependents', 'Review']
+const TWO_DECIMALS = 'with no more than two decimal places.'
 const cents = value => Math.round(value * 100) / 100
 const replaceAt = (list, index, value) => list.map((item, i) => i === index ? value : item)
 const underFive = age => Number.isInteger(age) && age >= 0 && age < 5
@@ -17,16 +19,14 @@ const validAge = (age, min, max) => Number.isInteger(age) && age >= min && age <
 // Call this only when people continue to the next step. While they type, a
 // number they clear to retype must not erase another field.
 function withoutUnused(draft) {
-  const { child_ages: children, partners, benefit } = draft
+  const { child_ages: children, benefit } = draft
   const childcare_hours = draft.childcare_hours.map((hours, i) => underFive(children[i]) ? hours : 0)
-  const unavailable = (benefit === 'sole_parent_support' && (partners || !children.length))
-    || (benefit === 'jobseeker_support' && jobseekerRestricted(draft))
   return {
     ...draft,
     childcare_hours,
     childcare_hourly_fee: childcare_hours.some(Boolean) ? draft.childcare_hourly_fee : 0,
     partner_hours: draft.partner_wages ? draft.partner_hours : 0,
-    benefit: unavailable ? 'none' : benefit,
+    benefit: benefitProblem(draft, benefit) ? 'none' : benefit,
   }
 }
 
@@ -37,8 +37,8 @@ function StepChoice({ selected, ...props }) {
 }
 
 function AgeField({ person, adult, value, onChange }) {
-  const min = adult ? 18 : 0
-  const max = adult ? 120 : 17
+  const min = adult ? MIN_ADULT_AGE : 0
+  const max = adult ? MAX_ADULT_AGE : 17
   const [checked, setChecked] = useState(false)
   const invalid = checked && !validAge(value, min, max)
   const id = person.replace(' ', '-') + '-age'
@@ -59,7 +59,7 @@ function AgeField({ person, adult, value, onChange }) {
           }} />
       </label>
       {invalid && <small id={`${id}-error`} className="form-field-error" role="alert">
-        Enter a whole age from {min} to {max}.
+        {adult && value > max ? SENIOR_MESSAGE : `Enter a whole age from ${min} to ${max}.`}
       </small>}
     </div>
   )
@@ -72,6 +72,9 @@ function Dependents({ draft, change }) {
   const requiredHours = needsPartnerHours(draft)
   const minHours = requiredHours ? 0.01 : 0
   const pendingFocus = useRef(null)
+  // Each card belongs to one child, so an edit it can't accept leaves with them.
+  const [keys, setKeys] = useState(() => children.map((_, i) => i))
+  const nextKey = useRef(children.length)
 
   useEffect(() => {
     if (pendingFocus.current) {
@@ -83,11 +86,13 @@ function Dependents({ draft, change }) {
   function addChild() {
     if (children.length >= MAX_DEPENDENTS) return
     pendingFocus.current = `Dependent-${children.length + 1}-age`
+    setKeys([...keys, nextKey.current++])
     change({ child_ages: [...children, ''], childcare_hours: [...hours, 0] })
   }
 
   function removeChild(index) {
     pendingFocus.current = children.length === 1 ? 'add-first-child' : 'add-child'
+    setKeys(keys.filter((_, i) => i !== index))
     change({
       child_ages: children.filter((_, i) => i !== index),
       childcare_hours: hours.filter((_, i) => i !== index),
@@ -117,7 +122,7 @@ function Dependents({ draft, change }) {
             {children.map((age, i) => {
               const name = `Dependent ${i + 1}`
               return (
-                <div className="dependent-card" key={i} role="group" aria-label={name}>
+                <div className="dependent-card" key={keys[i]} role="group" aria-label={name}>
                   <div className="adult-card-header">
                     <div className="adult-card-title">{name}</div>
                     <button type="button" className="member-chip-remove" aria-label={`Remove dependent ${i + 1}`}
@@ -153,9 +158,9 @@ function Dependents({ draft, change }) {
       </p>}
       {hours.some((h, i) => h > 0 && underFive(children[i])) && (
         <CurrencyField id="childcare_hourly_fee" label="Childcare fee" unit="$/hour"
-          min={0.01} max={200} required value={draft.childcare_hourly_fee}
+          min={0.01} max={200} step={0.01} required value={draft.childcare_hourly_fee}
           help="Enter the fee before the Childcare Subsidy. We use the same fee for each child."
-          errorMessage="Enter a childcare fee from $0.01 to $200 an hour."
+          errorMessage={`Enter a childcare fee from $0.01 to $200 an hour, ${TWO_DECIMALS}`}
           onChange={value => change({ childcare_hourly_fee: value })} />
       )}
     </>
@@ -164,7 +169,11 @@ function Dependents({ draft, change }) {
 
 function Review({ draft, change, goTo }) {
   const { adult_ages: adults, child_ages: children, partners, weekly_rent: rent } = draft
-  const restricted = jobseekerRestricted(draft)
+  const problems = {
+    jobseeker_support: benefitProblem(draft, 'jobseeker_support'),
+    ...(!partners && children.length > 0 && { sole_parent_support: benefitProblem(draft, 'sole_parent_support') }),
+  }
+  const reasons = [...new Set(Object.values(problems).filter(Boolean))].join(' ')
   const ages = (list, hours = []) => `${list.length === 1 ? 'Age' : 'Ages'} ${list.map((age, i) =>
     hours[i] > 0 ? `${age} (${hours[i]} paid childcare hours/week)` : age).join(', ')}`
   const summary = [
@@ -190,12 +199,13 @@ function Review({ draft, change, goTo }) {
         <div className="form-group">
           <label htmlFor="benefit">Adult 1’s current main benefit from Work and Income</label>
           <select id="benefit" value={draft.benefit} onChange={e => change({ benefit: e.target.value })}
-            aria-describedby={restricted ? 'jobseeker-help' : undefined}>
+            aria-describedby={reasons ? 'benefit-help' : undefined}>
             <option value="none">None</option>
-            <option value="jobseeker_support" disabled={restricted}>Jobseeker Support</option>
-            {!partners && children.length > 0 && <option value="sole_parent_support">Sole Parent Support</option>}
+            <option value="jobseeker_support" disabled={Boolean(problems.jobseeker_support)}>Jobseeker Support</option>
+            {'sole_parent_support' in problems && <option value="sole_parent_support"
+              disabled={Boolean(problems.sole_parent_support)}>Sole Parent Support</option>}
           </select>
-          {restricted && <small id="jobseeker-help">{JOBSEEKER_MESSAGE}</small>}
+          {reasons && <small id="benefit-help">{reasons}</small>}
         </div>
       </div>
       <details className="advanced-panel">
@@ -206,9 +216,9 @@ function Review({ draft, change, goTo }) {
               min={MIN_MAX_PAY} max={CHART_MAX} step={1}
               errorMessage="Enter a whole amount from $10,000 to $1,000,000."
               onChange={value => change({ maxPay: value || DEFAULT_MAX_PAY })} />
-            <CurrencyField id="cash_assets" label="Household cash assets" unit="$" value={draft.cash_assets}
+            <CurrencyField id="cash_assets" label="Household cash assets" unit="$" step={0.01} value={draft.cash_assets}
               help="Used for the Accommodation Supplement cash asset limit and asset income."
-              errorMessage="Enter zero or a positive amount."
+              errorMessage={`Enter zero or a positive amount, ${TWO_DECIMALS}`}
               onChange={value => change({ cash_assets: value })} />
           </div>
         </div>
@@ -246,8 +256,10 @@ export default function NzInputPanel({ draft, onDraftChange, onCalculate, loadin
   // step has only buttons, so check that choice here.
   function submit(event) {
     event.preventDefault()
-    if (index === 1 && partners === null) setPartnerMissing(true)
-    else if (!last) {
+    if (index === 1 && partners === null) {
+      setPartnerMissing(true)
+      document.getElementById('single-adult').focus()
+    } else if (!last) {
       const next = withoutUnused(draft)
       // Any change to the draft clears the chart, so skip it if nothing was dropped.
       if (JSON.stringify(next) !== JSON.stringify(draft)) onDraftChange(next)
@@ -304,15 +316,15 @@ export default function NzInputPanel({ draft, onDraftChange, onCalculate, loadin
               </select>
             </div>
             <CurrencyField id="weekly_rent" label="Household rent" unit={monthly ? '$/month' : '$/week'}
-              max={monthly ? MAX_WEEKLY_RENT * 52 / 12 : MAX_WEEKLY_RENT}
+              step={0.01} max={monthly ? MAX_WEEKLY_RENT * 52 / 12 : MAX_WEEKLY_RENT}
               value={cents(monthly ? draft.weekly_rent * 52 / 12 : draft.weekly_rent)}
               onChange={n => change({ weekly_rent: monthly ? n * 12 / 52 : n })}
-              help="Rent or board you pay. Used for the Accommodation Supplement."
-              errorMessage="Enter rent from zero to $100,000 a week or its monthly equivalent." />
+              help="Used for the Accommodation Supplement. If you pay board, we can’t model it yet, because Work and Income counts only part of it."
+              errorMessage={`Enter rent from zero to $100,000 a week or its monthly equivalent, ${TWO_DECIMALS}`} />
           </div>}
           {index === 1 && <div className="wizard-option-grid" role="group" aria-label="Partner"
             aria-describedby={partnerMissing ? 'partner-error' : undefined}>
-            <StepChoice selected={partners === false} title="Single adult"
+            <StepChoice id="single-adult" selected={partners === false} title="Single adult"
               description="One adult. The chart shows how their wages change." onSelect={() => chooseAdults(false)} />
             <StepChoice selected={partners === true} title="Couple"
               description="Adds a partner. Their pay and hours stay fixed." onSelect={() => chooseAdults(true)} />
@@ -326,10 +338,10 @@ export default function NzInputPanel({ draft, onDraftChange, onCalculate, loadin
               <div className="person-card-fields">
                 <AgeField adult person={`Adult ${i + 1}`} value={age}
                   onChange={next => change({ adult_ages: replaceAt(adults, i, next) })} />
-                {i ? <CurrencyField id="partner_wages" label="Wages" compact value={draft.partner_wages}
-                  errorMessage="Enter zero or a positive amount." onChange={value => change({ partner_wages: value })} />
-                  : <CurrencyField id="hourly_wage" label="Hourly wage" unit="$/hour" compact min={0.01} required
-                    errorMessage="Enter an hourly wage of at least $0.01." value={draft.hourly_wage}
+                {i ? <CurrencyField id="partner_wages" label="Wages" compact step={0.01} value={draft.partner_wages}
+                  errorMessage={`Enter zero or a positive amount, ${TWO_DECIMALS}`} onChange={value => change({ partner_wages: value })} />
+                  : <CurrencyField id="hourly_wage" label="Hourly wage" unit="$/hour" compact min={0.01} step={0.01} required
+                    errorMessage={`Enter an hourly wage of at least $0.01, ${TWO_DECIMALS}`} value={draft.hourly_wage}
                     onChange={value => change({ hourly_wage: value })} />}
               </div>
             </div>)}

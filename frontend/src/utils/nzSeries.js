@@ -6,6 +6,8 @@ const UNAVAILABLE = 'The New Zealand calculator did not respond. Please try agai
 const INVALID_SERIES = 'The New Zealand calculator returned an incomplete chart. Please try again.'
 const RETRYABLE_STATUSES = [500, 502, 503]
 const FALLBACK_STEP = 2500
+// The service's limit on pay points times children in paid care.
+const MAX_CARE_POINTS = 2500
 // Answers usually take a second or two. A cold start takes a few more.
 const REQUEST_TIMEOUT_MS = 30_000
 
@@ -103,6 +105,12 @@ async function requestSeries(baseUrl, body, signal) {
   return { data, step_annual: series.step_annual }
 }
 
+// Large families with a very high chart maximum have to start with wider steps.
+export function needsWiderStep({ maxPay, childcare_hours: hours }) {
+  const points = Math.ceil(maxPay / NZ_METADATA.step) + 1
+  return points * hours.filter(Boolean).length > MAX_CARE_POINTS
+}
+
 export async function calculateNzSeries(baseUrl, inputs, { signal, onCoarse } = {}) {
   const { maxPay, ...household } = inputs
   const request = ({ minEarnedIncome, maxEarnedIncome = maxPay, step = NZ_METADATA.step } = {}) =>
@@ -115,9 +123,9 @@ export async function calculateNzSeries(baseUrl, inputs, { signal, onCoarse } = 
 
   let initial
   try {
-    initial = await request()
+    initial = await request(needsWiderStep(inputs) ? { step: FALLBACK_STEP } : {})
   } catch (error) {
-    if (!error.tooSlow) throw error
+    if (!error.tooSlow || needsWiderStep(inputs)) throw error
     initial = await request({ step: FALLBACK_STEP })
   }
   signal?.throwIfAborted()

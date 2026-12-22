@@ -289,13 +289,15 @@ test('Continue stays enabled and explains each problem that stops a step', async
   expect(field('[role=alert]')).toBeNull()
   await submit()
   expect(field('[role=alert]').textContent).toContain('Choose single adult or couple')
+  // The step has only buttons, so the browser can't move focus to the problem.
+  expect(document.activeElement).toBe(field('#single-adult'))
   await click('Couple')
   expect(field('[role=alert]')).toBeNull()
 
   continues()
   await submit()
-  expectError('[aria-label="Adult 1 age"]', 'Enter a whole age from 18 to 120.')
-  expectError('[aria-label="Adult 2 age"]', 'Enter a whole age from 18 to 120.')
+  expectError('[aria-label="Adult 1 age"]', 'Enter a whole age from 18 to 64.')
+  expectError('[aria-label="Adult 2 age"]', 'Enter a whole age from 18 to 64.')
   expectError('#hourly_wage', 'Enter an hourly wage')
   await enter('[aria-label="Adult 1 age"]', 30)
   await enter('[aria-label="Adult 2 age"]', 31)
@@ -334,6 +336,87 @@ test('errors wait until people leave a field, and go when it shows a valid value
   expect(field('#childcare_hours_0').value).toBe('12')
   expect(field('#childcare_hours_0').hasAttribute('aria-invalid')).toBe(false)
   expect(field('[role=alert]')).toBeNull()
+})
+
+test('removing a dependent takes their unfinished edit with them', async () => {
+  await openDependents()
+  // Both children now have the same saved hours, so only the screen differs.
+  await enter('#childcare_hours_0', 12)
+  await enter('#childcare_hours_0', 2)
+  await blur('#childcare_hours_0')
+  await click('Remove')
+  expect(field('#childcare_hours_0').value).toBe('12')
+  expect(field('[role=alert]')).toBeNull()
+  await click('Add dependent')
+  await enter('[aria-label="Dependent 3 age"]', 3)
+  expect(field('#childcare_hours_2').value).toBe('')
+  await submit()
+  await submit()
+  expect(calculate.mock.lastCall[0]).toMatchObject({ child_ages: [4, 9, 3], childcare_hours: [12, 0, 0] })
+})
+
+test('amounts stop at cents, so the review shows what is sent', async () => {
+  await render('partners')
+  await enter('#weekly_rent', 450.005)
+  await submit()
+  expectError('#weekly_rent', 'no more than two decimal places')
+  await enter('#weekly_rent', 450.05)
+  await submit()
+  await submit()
+  for (const [selector, value] of [['#hourly_wage', 25.001], ['#partner_wages', 20000.001]]) {
+    await enter(selector, value)
+    await submit()
+    expectError(selector, 'no more than two decimal places')
+  }
+  await enter('#hourly_wage', 25.01)
+  await enter('#partner_wages', 20000.29)
+  await submit()
+  await enter('#childcare_hourly_fee', 9.999)
+  await submit()
+  expectError('#childcare_hourly_fee', 'no more than two decimal places')
+  await enter('#childcare_hourly_fee', 9.99)
+  await submit()
+  expect(field('.wizard-review-grid').textContent).toContain('NZ$9.99/hour')
+  await enter('#cash_assets', 100.005)
+  await submit()
+  expectError('#cash_assets', 'no more than two decimal places')
+  expect(calculate).not.toHaveBeenCalled()
+  await enter('#cash_assets', 100.05)
+  await submit()
+  expect(calculate.mock.lastCall[0]).toMatchObject({
+    childcare_hourly_fee: 9.99, hourly_wage: 25.01, partner_wages: 20000.29, weekly_rent: 450.05,
+    cash_assets: 100.05,
+  })
+})
+
+test('nobody aged 65 or over can continue, and the form says why', async () => {
+  await render('partners')
+  await submit()
+  await submit()
+  await enter('[aria-label="Adult 2 age"]', 65)
+  await submit()
+  expectError('[aria-label="Adult 2 age"]', "We can't model anyone aged 65 or over yet")
+  await enter('[aria-label="Adult 2 age"]', 64)
+  await submit()
+  expect(field('[role=progressbar]').getAttribute('aria-valuetext')).toBe('Dependents')
+})
+
+test.each([
+  ['the youngest child is 14', 'example', 14, ['sole_parent_support'], 'when the youngest child turns 14'],
+  ['the only child is a baby', 'example', 0, ['jobseeker_support', 'sole_parent_support'], 'only children are babies'],
+  ['a couple’s only child is a baby', 'partners', 0, ['jobseeker_support'], 'only children are babies'],
+])('a benefit we can’t model is dropped and explained when %s', async (_label, sample, age, benefits, reason) => {
+  const { benefit } = await render(sample)
+  expect(benefits).toContain(benefit)
+  for (let i = 0; i < 3; i++) await submit()
+  await enter('[aria-label="Dependent 1 age"]', age)
+  await submit()
+  expect(field('#benefit').value).toBe('none')
+  expect([...host.querySelectorAll('#benefit option:disabled')].map(option => option.value)).toEqual(benefits)
+  expect(description(field('#benefit'))).toContain(reason)
+  await submit()
+  expect(calculate.mock.lastCall[0]).toMatchObject({ child_ages: [age], benefit: 'none' })
+  expect(hasCompleteRequiredInputs(calculate.mock.lastCall[0])).toBe(true)
 })
 
 test('each person’s fields sit in a group named after them', async () => {

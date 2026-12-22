@@ -3,6 +3,9 @@ export const MAX_WEEKLY_RENT = 100_000
 export const DEFAULT_MAX_PAY = 120_000
 export const MIN_MAX_PAY = 10_000
 export const CHART_MAX = 1_000_000
+export const MIN_ADULT_AGE = 18
+export const MAX_ADULT_AGE = 64
+export const SENIOR_MESSAGE = "We can't model anyone aged 65 or over yet, because we don't include NZ Super."
 export const JOBSEEKER_MESSAGE = "We can't model Jobseeker Support for people aged 18 or 19 yet, because it now depends on their parents' income."
 
 export function blankInputs() {
@@ -24,9 +27,28 @@ export function inputsFromProfile({ household, max_earned_income }) {
 }
 
 export const jobseekerRestricted = inputs => inputs.adult_ages.some(age => age === 18 || age === 19)
+
+// Why this household can't choose a benefit, or null if it can. The service
+// refuses the same households.
+export function benefitProblem(inputs, benefit) {
+  const { child_ages: children, partners } = inputs
+  if (benefit === 'none') return null
+  if (benefit === 'jobseeker_support' && jobseekerRestricted(inputs)) return JOBSEEKER_MESSAGE
+  if (benefit === 'sole_parent_support') {
+    if (partners || !children.length) return 'Sole Parent Support is for single parents.'
+    if (Math.min(...children) >= 14) return 'Sole Parent Support ends when the youngest child turns 14.'
+  }
+  return children.length && children.every(age => age === 0)
+    ? "We can't model a main benefit yet when the only children are babies, because the benefit changes when they are born."
+    : null
+}
+
 export const needsPartnerHours = inputs => inputs.partners && inputs.child_ages.length > 0 && inputs.partner_wages > 0
 
 const inRange = (n, min, max = Infinity) => Number.isFinite(n) && n >= min && n <= max
+// The form shows cents, so an amount with more decimals would look different from
+// the one we send. Rent can have more, because we convert it from months to weeks.
+const inCents = n => Math.round(n * 100) / 100 === n
 const integerInRange = (n, min, max) => Number.isInteger(n) && inRange(n, min, max)
 
 // Form submissions and shared households must pass the same checks.
@@ -36,17 +58,17 @@ export function hasCompleteRequiredInputs(inputs) {
     childcare_hourly_fee: fee, partner_wages, partner_hours, benefit, partners } = inputs
   if (!Array.isArray(adults) || !Array.isArray(children) || !Array.isArray(hours)) return false
   if (typeof partners !== 'boolean' || adults.length !== (partners ? 2 : 1)
-      || !adults.every(age => integerInRange(age, 18, 120))
+      || !adults.every(age => integerInRange(age, MIN_ADULT_AGE, MAX_ADULT_AGE))
       || children.length > MAX_DEPENDENTS
       || !children.every(age => integerInRange(age, 0, 17))) return false
   if (!integerInRange(inputs.area, 1, 4)
       || !integerInRange(inputs.maxPay, MIN_MAX_PAY, CHART_MAX)
       || !inRange(inputs.hourly_wage, 0.01)
+      || ![inputs.hourly_wage, inputs.cash_assets, partner_wages, fee].every(inCents)
       || !inRange(inputs.weekly_rent, 0, MAX_WEEKLY_RENT)
       || !inRange(inputs.cash_assets, 0)) return false
   if (!['none', 'jobseeker_support', 'sole_parent_support'].includes(benefit)
-      || (benefit === 'jobseeker_support' && jobseekerRestricted(inputs))
-      || (benefit === 'sole_parent_support' && (partners || !children.length))) return false
+      || benefitProblem(inputs, benefit)) return false
   if (!inRange(partner_wages, 0) || !inRange(partner_hours, 0, 168)
       || (!partners && partner_wages) || (!partner_wages && partner_hours)
       || (needsPartnerHours(inputs) && partner_hours < 0.01)) return false

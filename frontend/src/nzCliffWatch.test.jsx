@@ -531,6 +531,19 @@ describe('custom New Zealand households', { timeout: 20_000 }, () => {
     expect(host.querySelector('[role=alert]')).toBeNull()
   })
 
+  test('a chart that starts with wider steps says why, and has nothing to retry', async () => {
+    const wide = { ...JSON.parse(await response().text()), step_annual: 2500 }
+    fetchSpy.mockImplementation(async () => json(wide))
+    const inputs = inputsFromProfile(getNzProfile('partners'))
+    await render(encodeNzHousehold({
+      ...inputs, child_ages: Array(6).fill(3), childcare_hours: Array(6).fill(10), maxPay: 1_000_000,
+    }))
+    const warning = host.querySelector('[role=alert]')
+    expect(warning.textContent).toContain('This chart can miss some cliffs. Lower the chart max wages')
+    expect(warning.textContent).not.toContain('slow')
+    expect(warning.querySelector('button')).toBeNull()
+  })
+
   test('a wider chart carries its warning while the finer check is still running', async () => {
     const wide = { ...JSON.parse(await response(true).text()), step_annual: 2500 }
     fetchSpy.mockResolvedValueOnce(json({}, { status: 504 })).mockResolvedValueOnce(json(wide))

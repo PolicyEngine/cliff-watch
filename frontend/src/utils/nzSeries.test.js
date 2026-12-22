@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { inputsFromProfile } from './nzHousehold.js'
 import { NZ_COLUMNS, getNzProfile, hydrateNzProfileSeries } from './nzProfiles.js'
-import { calculateNzSeries } from './nzSeries.js'
+import { calculateNzSeries, needsWiderStep } from './nzSeries.js'
 
 const baseUrl = 'https://nz.example/calculator/'
 const profile = getNzProfile('partners')
@@ -294,4 +294,20 @@ test('a finer check that never finishes keeps the first chart and says so', asyn
   expect(series.data.length).toBeGreaterThan(100)
   expect(series.refinement_failed_zone_count).toBeGreaterThan(0)
   expect(series.refinement_error).toContain('did not respond')
+})
+
+test('a large family with a very high chart maximum starts with wider steps', async () => {
+  const six = { ...inputs, child_ages: Array(6).fill(3), childcare_hours: Array(6).fill(10) }
+  // The service accepts up to 2,500 pay points times children in paid care.
+  expect(needsWiderStep({ ...six, maxPay: 207_500 })).toBe(false)
+  expect(needsWiderStep({ ...six, maxPay: 207_501 })).toBe(true)
+  expect(needsWiderStep({ ...inputs, maxPay: 1_000_000 })).toBe(false)
+  expect((1_000_000 / 2500 + 1) * 6).toBeLessThanOrEqual(2500)
+
+  vi.useFakeTimers()
+  const fetch = vi.fn(async () => failed(504))
+  vi.stubGlobal('fetch', fetch)
+  await expect(settle(calculateNzSeries(baseUrl, { ...six, maxPay: 1_000_000 }))).rejects.toThrow()
+  // Asking for the same step again would only time out again.
+  expect(stepsOf(fetch)).toEqual([2500])
 })
