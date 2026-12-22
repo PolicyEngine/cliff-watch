@@ -98,7 +98,7 @@ def test_childcare_exemption_counts_before_birth_too():
     """
     h = replace(SIBLING, benefit="sole_parent_support")
     for point in calculate_points(h, [50_000, 50_500]):
-        assert point["on_benefit"]
+        assert point["receiving"]["sole_parent_support"] > 0
         assert point["receiving"]["accommodation_supplement"] == 269 * 52
 
 
