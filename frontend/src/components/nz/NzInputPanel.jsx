@@ -3,7 +3,8 @@ import { WizardOptionCard, WizardProgress } from 'policyengine-household-wizard/
 import CurrencyField from '../CurrencyField'
 import { formatNzdAmount } from '../../utils/nzCurrency'
 import {
-  CHART_MAX, DEFAULT_MAX_PAY, JOBSEEKER_MESSAGE, MAX_ADULT_AGE, MAX_DEPENDENTS, MAX_HOURLY_WAGE,
+  CHART_MAX, DEFAULT_MAX_PAY, JOBSEEKER_MESSAGE, MAX_ADULT_AGE, MAX_CASH_ASSETS, MAX_DEPENDENTS,
+  MAX_HOURLY_WAGE,
   MAX_PARTNER_WAGES, MAX_WEEKLY_RENT,
   MIN_ADULT_AGE, MIN_MAX_PAY, SENIOR_MESSAGE, benefitProblem, blankInputs, jobseekerRestricted,
   monthlyFromWeekly, needsPartnerHours, weeklyFromMonthly,
@@ -218,9 +219,10 @@ function Review({ draft, change, goTo }) {
               help={`If you leave this blank, the chart goes up to ${formatNzdAmount(DEFAULT_MAX_PAY)}.`}
               errorMessage="Enter a whole amount from $10,000 to $1,000,000."
               onChange={value => change({ maxPay: value || DEFAULT_MAX_PAY })} />
-            <CurrencyField id="cash_assets" label="Household cash assets" unit="$" step={1} value={draft.cash_assets}
+            <CurrencyField id="cash_assets" label="Household cash assets" unit="$" max={MAX_CASH_ASSETS} step={1}
+              value={draft.cash_assets}
               help="Used for the Accommodation Supplement cash asset limit and asset income."
-              errorMessage="Enter zero or a positive amount in whole dollars."
+              errorMessage="Enter whole dollars, from $0 to $1,000,000,000."
               onChange={value => change({ cash_assets: value })} />
           </div>
         </div>

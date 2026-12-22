@@ -40,7 +40,7 @@ test('shared households preserve ages, ordered childcare hours, cents and fracti
     hourly_wage: hundredths(1, 100_000),
     weekly_rent: fc.oneof(hundredths(0, 10_000_000), hundredths(0, 43_333_333).map(monthly => monthly * 12 / 52)),
     area: fc.integer({ min: 1, max: 4 }),
-    cash_assets: fc.integer({ min: 0, max: 10_000_000 }),
+    cash_assets: fc.integer({ min: 0, max: 1_000_000_000 }),
     partner_wages: fc.integer({ min: 0, max: 1_000_000 }),
     partner_hours: hundredths(1, 16_800),
     fee: hundredths(1, 20_000),
@@ -80,7 +80,7 @@ test('drafts and inconsistent ages, hours or benefit choices cannot be shared', 
 // The same limits as test_input_precision in the service's tests.
 test.each([
   ['partner_wages', [23_999, 1_000_000], [23_999.99, 1_000_001]],
-  ['cash_assets', [8100], [8100.01]],
+  ['cash_assets', [8100, 1_000_000_000], [8100.01, 1_000_000_001]],
   ['hourly_wage', [23.37, 1000], [23.371, 1000.01]],
   ['partner_hours', [19.8, 0.01], [19.80001]],
   ['childcare_hours', [[10.25], [20.1]], [[10.000000001]]],
