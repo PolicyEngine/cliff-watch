@@ -116,7 +116,7 @@ describe('New Zealand CliffWatch preview (/nz)', { timeout: 20_000 }, () => {
     expect(host.textContent).toContain('NZ$58,750 to NZ$58,850/yr')
     expect(host.textContent).toContain('NZ$1,284/yr')
     expect(host.textContent).toContain('Childcare Subsidy')
-    expect(host.textContent).toContain('net income must fall as wages rise')
+    expect(host.textContent).toContain('only when net income falls by at least NZ$2/yr as wages rise')
     expect(host.textContent).toContain('Sampled in NZ$500/yr steps, refined to ≤NZ$100/yr around cliff zones.')
     expect(host.textContent).not.toContain('Calculated in NZ$500/year increments.')
 

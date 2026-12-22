@@ -12,6 +12,7 @@ import {
   getNzProfile,
   hydrateNzProfileSeries,
   largestGradualFall,
+  recomputeNzDeltas,
   readNzProfileIdFromSearch,
 } from './nzProfiles.js'
 
@@ -61,7 +62,7 @@ const expectedByProfile = {
   },
   sibling: {
     points: 285,
-    hidden: 43,
+    hidden: 42, // plus one fall of 23 cents, too small to count
     gradual: [79000, 96000, 1390.49],
     zones: [
       [58750, 58850, 647.74],
@@ -184,6 +185,16 @@ describe('precomputed NZ profiles', () => {
       active: { net_resources: 73272.15, without_benefit: validAlt },
       useWithoutBenefit: false,
     })
+  })
+
+  test('a fall of cents is not a cliff, even when a benefit ends there', () => {
+    const at = (earned_income, net_resources, sole_parent_support) =>
+      ({ earned_income, net_resources, sole_parent_support, taxes: 0 })
+    const flags = after => recomputeNzDeltas([at(40000, 60000, 3000), at(40500, after, 0)])[1]
+    expect(flags(59999.99)).toMatchObject({ is_cliff: false, cliff_drop_annual: 0, cliff_drivers: [] })
+    expect(flags(59998.01).is_cliff).toBe(false)
+    expect(flags(59998)).toMatchObject({ is_cliff: true, cliff_drop_annual: 2 })
+    expect(flags(59998).cliff_drivers[0].key).toBe('sole_parent_support')
   })
 
   test('URL profile parsing falls back to example for missing or unknown IDs', () => {

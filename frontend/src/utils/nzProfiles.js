@@ -43,6 +43,9 @@ function buildNzCliffDrivers(prev, point, programs) {
   return drivers.sort((a, b) => a.resource_effect_annual - b.resource_effect_annual)
 }
 
+// Net income can be under $1 a year out, so a smaller fall than this may not be real.
+export const MIN_NZ_FALL = 2
+
 export function recomputeNzDeltas(sortedData) {
   return sortedData.map((point, index) => {
     if (index === 0) {
@@ -59,7 +62,7 @@ export function recomputeNzDeltas(sortedData) {
     const prev = sortedData[index - 1]
     const netChange = round(point.net_resources - prev.net_resources)
     const stepAnnual = round(point.earned_income - prev.earned_income)
-    const isCliff = netChange < 0
+    const isCliff = netChange <= -MIN_NZ_FALL
     const cliffDrop = isCliff ? -netChange : 0
 
     return {
