@@ -20,6 +20,7 @@ Invariants, for the locked dependency set:
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -102,13 +103,9 @@ LINUX = {
 }
 
 
-def _lock_rows() -> list[dict]:
-    return tomllib.loads((REPO / "uv.lock").read_text())["package"]
-
-
-def _runtime_rows() -> dict[str, dict]:
+def _runtime_rows(root: Path = REPO, project: str = "cliff-watch") -> dict[str, dict]:
     """Every package the deployed function needs, by name, for Linux on 3.12."""
-    rows = _lock_rows()
+    rows = tomllib.loads((root / "uv.lock").read_text())["package"]
     by_name: dict[str, list[dict]] = {}
     for row in rows:
         by_name.setdefault(row["name"], []).append(row)
@@ -124,7 +121,7 @@ def _runtime_rows() -> dict[str, dict]:
 
     found: dict[str, dict] = {}
     seen: set[tuple[str, str | None]] = set()
-    pending: list[tuple[dict, str | None]] = [(by_name["cliff-watch"][0], None)]
+    pending: list[tuple[dict, str | None]] = [(by_name[project][0], None)]
     while pending:
         row, extra = pending.pop()
         if (row["name"], extra) in seen:
@@ -230,25 +227,40 @@ def bundle_bytes(names: set[str], path: list[str] | None = None) -> int:
     return sum(size for _, _, size in _installed_files(names, path))
 
 
-def repo_bytes() -> int:
-    """What the builder sweeps from the repo: tracked files outside its exclude list."""
+def repo_bytes(
+    root: Path = REPO, counted_twice: str = COUNTED_TWICE, generated: tuple[str, ...] = ()
+) -> int:
+    """Tracked files and build outputs under this project's Vercel root."""
     tracked = subprocess.run(
         ["git", "ls-files", "-z"],
-        cwd=REPO,
+        cwd=root,
         check=True,
         capture_output=True,
         text=True,
     ).stdout
     total = 0
-    for path in filter(None, tracked.split("\0")):
+    for path in set(tracked.split("\0")) | set(generated):
+        if not path or path.startswith("nz-api/"):
+            continue
         parts = path.split("/")
         if (
             SWEEP_SKIPS_DIRECTORIES.isdisjoint(parts[:-1])
             and parts[-1] not in SWEEP_SKIPS_FILES
         ):
-            copies = 2 if parts[0] == COUNTED_TWICE else 1
-            total += copies * (REPO / path).lstat().st_size
+            copies = 2 if parts[0] == counted_twice else 1
+            total += copies * (root / path).lstat().st_size
     return total
+
+
+def test_us_functions_exclude_the_separate_nz_project(monkeypatch):
+    functions = json.loads((REPO / "vercel.json").read_text())["functions"]
+    for handler in REPO.glob("api/[!_]*.py"):
+        assert functions[handler.relative_to(REPO).as_posix()]["excludeFiles"] == "nz-api/**"
+    tracked = "nz-api/api/series.py\0nz-api/nz_cliff_watch/childcare.compiled.json\0"
+    monkeypatch.setattr(
+        subprocess, "run", lambda *a, **kw: subprocess.CompletedProcess([], 0, tracked)
+    )
+    assert repo_bytes() == 0
 
 
 def function_mib() -> float:

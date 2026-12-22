@@ -1,0 +1,23 @@
+[project]
+name = "nz-cliff-watch"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "policyengine-nz @ https://github.com/PolicyEngine/policyengine-nz/archive/121464bc2db6b4df268031eb2c08e39177255ddf.tar.gz",
+    "policyengine-core==3.38.0",
+]
+
+[project.optional-dependencies]
+dev = ["packaging>=24", "pytest>=8"]
+
+[tool.uv]
+# Skip the optional Hub transfer client, IPython completions and charting.
+# The deployment test blocks these imports before loading PolicyEngine.
+override-dependencies = [
+    "hf-xet; sys_platform == 'never'",
+    "jedi; sys_platform == 'never'",
+    "plotly; sys_platform == 'never'",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

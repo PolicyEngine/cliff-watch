@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "python3 scripts/fetch_engine.py",
+  "functions": {
+    "api/*.py": {
+      "maxDuration": 60,
+      "includeFiles": "nz_cliff_watch/**"
+    }
+  }
+}

@@ -1,0 +1,273 @@
+"""Calculate tax and benefits for both scenarios in one household request."""
+
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING
+
+import numpy as np
+from policyengine_core.simulations import Simulation
+from policyengine_nz import NewZealandTaxBenefitSystem
+
+from .childcare import CareYear, annual_payments, quarterly_fees, weekly_hours_by_half
+from .config import BENEFITS, CHILDCARE_EXEMPTION, PERIOD
+
+if TYPE_CHECKING:
+    from .calculator import HouseholdInput
+
+
+@dataclass(frozen=True)
+class Scenario:
+    amounts: dict[str, np.ndarray]
+    childcare: list[CareYear] | None
+
+
+def situation(household, wages, benefit, fees=None, exempt=None):
+    """Core preserves insertion order. Each block is adults first, then children."""
+    h = household
+    data = {entity.plural: {} for entity in NewZealandTaxBenefitSystem.entities}
+    couple = len(h.adult_ages) == 2
+    jobseeker = benefit == "jobseeker_support"
+    sole = benefit == "sole_parent_support"
+    exempt = np.zeros(len(wages)) if exempt is None else exempt
+
+    for i, pay in enumerate(wages):
+        group = f"unit{i}"
+        adults = [f"a{i}_{j}" for j in range(len(h.adult_ages))]
+        children = [f"c{i}_{j}" for j in range(len(h.child_ages))]
+        for j, person in enumerate(adults):
+            first = j == 0
+            inputs = {
+                "age": h.adult_ages[j],
+                "has_partner": couple,
+                "employment_income": pay if first else h.partner_wages,
+                "work_hours_per_week": pay / 52 / h.hourly_wage
+                if first
+                else h.partner_hours,
+                "receiving_jobseeker_support": first and jobseeker,
+                "receiving_sole_parent_support": first and sole,
+                "sole_parent_support_childcare_earnings_weekly": exempt[i]
+                if first and sole
+                else 0,
+                "is_sole_parent": first
+                and (sole or (jobseeker and not couple and bool(children))),
+                "in_work_tax_credit_excluded_payment": first and sole,
+                "mftc_excluded_payment": first and sole,
+                "winter_energy_payment_receiving_other_qualifying_benefit": first
+                and sole,
+                "familyboost_partner_is_claimant": not first,
+            }
+            if first:
+                if fees is not None:
+                    for q, amount in enumerate(fees[i], 1):
+                        inputs[f"familyboost_ece_fees_q{q}"] = amount
+                inputs.update(
+                    accommodation_supplement_area=h.area,
+                    accommodation_supplement_weekly_costs=h.weekly_rent,
+                    accommodation_supplement_cash_assets=h.cash_assets,
+                    accommodation_supplement_beneficiary_status="BENEFICIARY"
+                    if sole
+                    else "AUTOMATIC",
+                )
+            data["people"][person] = {key: {PERIOD: val} for key, val in inputs.items()}
+        for person, age in zip(children, h.child_ages):
+            data["people"][person] = {"age": {PERIOD: age}}
+        data["households"][group] = {"members": adults + children}
+        data["benefit_units"][group] = {
+            "adults": adults,
+            "children": children,
+            "jobseeker_weekly_assessable_income": {
+                PERIOD: (pay + h.partner_wages) / 52 - (exempt[i] if jobseeker else 0)
+            },
+        }
+        data["families"][group] = {"parents": adults, "children": children}
+        data["tax_units"][group] = {
+            "primaries": adults[:1],
+            "spouses": adults[1:],
+            "dependents": children,
+        }
+    return data
+
+
+FAMILY_LINES = (
+    "family_tax_credit",
+    "in_work_tax_credit",
+    "minimum_family_tax_credit",
+    "best_start",
+)
+
+
+def weekly_income(wages, partner_wages, lines, benefit_tax):
+    """Regulation 20. Use both adults' unrounded amounts before income tax."""
+    return (
+        np.asarray(wages, dtype=float)
+        + partner_wages
+        + lines["jobseeker_support"]
+        + lines["sole_parent_support"]
+        + benefit_tax
+    ) / 52
+
+
+def _simulate(system, household, wages, benefit, exempt=None):
+    h = household
+    sim = Simulation(
+        tax_benefit_system=system, situation=situation(h, wages, benefit, exempt=exempt)
+    )
+    n = len(wages)
+
+    def values(name):
+        return np.asarray(sim.calculate(name, PERIOD), dtype=np.float64).reshape(n, -1)
+
+    def adults(name):
+        return values(name)[:, : len(h.adult_ages)]
+
+    # These payments are net cash. MSD pays both gross-ups on top. Both
+    # gross-ups are included in taxable_income, before the independent credit.
+    js_tax = adults("jobseeker_support_tax")
+    sps_tax = adults("sole_parent_support_tax")
+    tax = adults("income_tax_after_credits") - js_tax - sps_tax
+    lines = {
+        "income_tax": tax.sum(axis=1),
+        "acc_earners_levy": adults("acc_earners_levy").sum(axis=1),
+    }
+    for name in BENEFITS:
+        if name in ("childcare_subsidy", "familyboost_tax_credit"):
+            continue
+        if name in FAMILY_LINES or name == "accommodation_supplement":
+            lines[name] = values(name)[:, 0]
+        else:
+            # Includes the automatic share paid to a linked Jobseeker partner.
+            lines[name] = adults(name).sum(axis=1)
+    income = None
+    if any(h.childcare_hours):
+        income = weekly_income(
+            wages, h.partner_wages, lines, (js_tax + sps_tax).sum(axis=1)
+        )
+    return lines, income
+
+
+def _familyboost(system, h, wages, benefit, fees, exempt):
+    sim = Simulation(
+        tax_benefit_system=system, situation=situation(h, wages, benefit, fees, exempt)
+    )
+    credit = np.asarray(
+        sim.calculate("familyboost_tax_credit", PERIOD), dtype=np.float64
+    )
+    return credit.reshape(len(wages), -1)[:, : len(h.adult_ages)].sum(axis=1)
+
+
+def childcare_exemption(h, wages, payments):
+    """Weekly pay a sole parent's benefit ignores because it goes on childcare.
+
+    Social Security Act 2018, Schedule 4, Part 1 clause 5 and Part 2 clause 2. MSD applies
+    the lesser of $20 and the week's childcare cost that a subsidy does not cover, in weeks
+    the parent works:
+    https://map.workandincome.govt.nz/map/income-support/main-benefits/sole-parent-support/childcare-cost-income-exemption-01.html
+    A baby starts care half way through the year, so April to September and October to March
+    come back separately. The model takes one weekly amount, so callers average the two for the
+    year, which puts the benefit within $3.50 a week of doing each half on its own. The higher
+    benefit can't change the subsidy: Sole Parent Support ends at $977 of
+    weekly pay, below the subsidy's first income limit of $1,131.
+    """
+    older_hours, all_hours = weekly_hours_by_half(h)
+
+    def half(hours, care, pay):
+        if care is None:  # No child is in care in this half
+            return 0
+        uncovered = hours * h.childcare_hourly_fee - float(care.payment)
+        return max(0, min(CHILDCARE_EXEMPTION, uncovered, pay / 52))
+
+    return np.array(
+        [
+            (
+                half(older_hours, year.first_half, pay),
+                half(all_hours, year.second_half, pay),
+            )
+            for pay, year in zip(wages, payments, strict=True)
+        ],
+        dtype=float,
+    ).T
+
+
+def before_birth(h, benefit):
+    """The same household from April to September, without its baby or the baby's care."""
+    older = [
+        (age, hours) for age, hours in zip(h.child_ages, h.childcare_hours) if age > 0
+    ]
+    care = [hours for _, hours in older]
+    return replace(
+        h,
+        benefit=benefit,
+        child_ages=[age for age, _ in older],
+        childcare_hours=care,
+        childcare_hourly_fee=h.childcare_hourly_fee if any(care) else 0,
+    )
+
+
+def baby_from_october(system, h, wages, benefit, lines, exempt=None):
+    """Count a baby for the Accommodation Supplement only from birth, as the tax credits do.
+
+    A birth changes the supplement from the day it happens:
+    https://map.workandincome.govt.nz/map/income-support/extra-help/accommodation-supplement/changes-and-reviews-accommodation-supplement/change-in-family-circumstances-01.html
+    A first child also changes which main benefit a single parent gets. The main benefits here
+    count the child all year, so the supplement does too when a baby is the only child of
+    someone on a benefit.
+
+    `exempt` is the pay ignored for childcare from April to September. It can keep a parent on
+    the benefit at pay that would otherwise end it, and the supplement ignores a beneficiary's pay.
+    """
+    if 0 not in h.child_ages or (benefit != "none" and not any(h.child_ages)):
+        return
+    before, _ = _simulate(system, before_birth(h, benefit), wages, benefit, exempt)
+    lines["accommodation_supplement"] = (
+        lines["accommodation_supplement"] + before["accommodation_supplement"]
+    ) / 2
+
+
+def calculate_benefits(
+    household: "HouseholdInput", wages: list[int]
+) -> dict[str, Scenario]:
+    """Keep the Core system, simulations and results local to this request."""
+    system = NewZealandTaxBenefitSystem()
+    scenarios = {
+        name: _simulate(system, household, wages, name)
+        for name in dict.fromkeys(("none", household.benefit))
+    }
+    payments = {}
+    benefit = household.benefit
+    exempt = before_october = None
+    if any(household.childcare_hours):
+        incomes = {name: income for name, (_, income) in scenarios.items()}
+        payments = annual_payments(household, wages, incomes)
+        if benefit != "none" and len(household.adult_ages) == 1:
+            before_october, after = childcare_exemption(
+                household, wages, payments[benefit]
+            )
+            exempt = (before_october + after) / 2
+            scenarios[benefit] = _simulate(system, household, wages, benefit, exempt)
+
+    results = {}
+    for name, (lines, _) in scenarios.items():
+        baby_from_october(
+            system,
+            household,
+            wages,
+            name,
+            lines,
+            before_october if name == benefit else None,
+        )
+        years = payments.get(name)
+        if years is not None:
+            lines["childcare_subsidy"] = np.array([year.annual for year in years])
+            remaining = quarterly_fees(household, years)
+            lines["familyboost_tax_credit"] = _familyboost(
+                system,
+                household,
+                wages,
+                name,
+                remaining,
+                exempt if name == benefit else None,
+            )
+        else:
+            lines["childcare_subsidy"] = np.zeros(len(wages))
+            lines["familyboost_tax_credit"] = np.zeros(len(wages))
+        results[name] = Scenario(lines, years)
+    return results

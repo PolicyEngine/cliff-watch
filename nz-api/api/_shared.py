@@ -1,0 +1,94 @@
+import json
+from http.server import BaseHTTPRequestHandler
+
+from nz_cliff_watch.calculator import (
+    HouseholdInput,
+    InputError,
+    calculate_income_series,
+)
+from nz_cliff_watch.childcare import REVISION, ChildcareError, ChildcareTimeout
+from nz_cliff_watch.config import (
+    CHART_MAX_EARNINGS,
+    HOUSEHOLD_COSTS,
+    MAX_DEPENDENTS,
+    MAX_EARNINGS,
+    MODEL_COMMIT,
+    PERIOD,
+    PROGRAMS,
+    STEP,
+)
+
+
+def metadata():
+    return {
+        "year": PERIOD,
+        "model_commit": MODEL_COMMIT,
+        "programs": PROGRAMS,
+        "rulespec_commit": REVISION,
+        "max_earned_income": MAX_EARNINGS,
+        "step": STEP,
+        "household_costs": HOUSEHOLD_COSTS,
+        "max_dependents": MAX_DEPENDENTS,
+        "chart_max_earned_income": CHART_MAX_EARNINGS,
+    }
+
+
+def series(payload):
+    if not isinstance(payload, dict) or not isinstance(payload.get("household"), dict):
+        raise InputError("Supply the household details.")
+    fields = payload["household"]
+    if "childcare_hours" in fields and fields["childcare_hours"] is None:
+        raise InputError("Supply a list of childcare hours.")
+    try:
+        household = HouseholdInput(**fields)
+    except TypeError as error:
+        raise InputError("Check the household fields.") from error
+    return calculate_income_series(
+        household,
+        min_earned_income=payload.get("min_earned_income", 0),
+        max_earned_income=payload.get("max_earned_income", MAX_EARNINGS),
+        step=payload.get("step", STEP),
+    )
+
+
+def read_json_body(handler: BaseHTTPRequestHandler):
+    try:
+        length = int(handler.headers.get("Content-Length", "0"))
+        if not 0 < length <= 16_384:
+            raise ValueError
+        body = handler.rfile.read(length)
+        if len(body) != length:
+            raise ValueError
+        return json.loads(body)
+    except (ValueError, RecursionError) as error:
+        raise InputError("Supply a JSON object of at most 16,384 bytes.") from error
+
+
+def handle_options(handler: BaseHTTPRequestHandler):
+    handler.send_response(204)
+    handler.send_header("Access-Control-Allow-Origin", "*")
+    handler.send_header("Access-Control-Allow-Headers", "Content-Type")
+    handler.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+    handler.end_headers()
+
+
+def respond(handler: BaseHTTPRequestHandler, build):
+    try:
+        body = json.dumps(build(), allow_nan=False).encode()
+        status = 200
+    except InputError as error:
+        status, body = 400, json.dumps({"error": str(error)}).encode()
+    except ChildcareTimeout as error:
+        status, body = 504, json.dumps({"error": str(error)}).encode()
+    except ChildcareError as error:
+        status, body = 422, json.dumps({"error": str(error)}).encode()
+    except Exception:  # noqa: BLE001 - never expose model or serialisation errors
+        status, body = 500, b'{"error": "The NZ model could not calculate this case."}'
+    handler.send_response(status)
+    handler.send_header("Content-Type", "application/json")
+    handler.send_header("Content-Length", str(len(body)))
+    handler.send_header("Cache-Control", "no-store")
+    handler.send_header("X-Robots-Tag", "noindex")
+    handler.send_header("Access-Control-Allow-Origin", "*")
+    handler.end_headers()
+    handler.wfile.write(body)
