@@ -2791,6 +2791,11 @@ a.country-switcher-link:hover {
   font-size: 0.8rem;
 }
 
+/* Keep the boxes level when only one has an error below it. */
+.nz-household .person-card-fields {
+  align-items: start;
+}
+
 .nz-send-note {
   margin-top: 1.2rem;
   font-size: 0.85rem;
