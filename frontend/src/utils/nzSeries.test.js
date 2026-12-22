@@ -67,7 +67,7 @@ test('reproduces the partner sample, including taxes, support and cliff drivers,
   expect(fetch).toHaveBeenCalledTimes(5)
   for (const [url, options] of fetch.mock.calls) {
     expect(url).toBe('https://nz.example/calculator/api/series')
-    expect(options.signal).toBe(signal)
+    expect(options.signal.aborted).toBe(false)
     expect(options.method).toBe('POST')
     expect(options.headers['Content-Type']).toBe('application/json')
   }
@@ -260,4 +260,38 @@ test('cancelling while the initial response is in flight skips the coarse update
     .rejects.toMatchObject({ name: 'AbortError' })
   expect(onCoarse).not.toHaveBeenCalled()
   expect(fetch).toHaveBeenCalledOnce()
+})
+
+test('a calculator that never answers gets one coarser try, then an error', async () => {
+  vi.useFakeTimers()
+  const fetch = vi.fn(() => new Promise(() => {}))
+  vi.stubGlobal('fetch', fetch)
+  const result = calculateNzSeries(baseUrl, inputs)
+  const rejects = expect(result).rejects.toThrow('did not respond')
+  await vi.advanceTimersByTimeAsync(59_999)
+  expect(stepsOf(fetch)).toEqual([500, 2500])
+  await vi.advanceTimersByTimeAsync(1)
+  await rejects
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(fetch.mock.calls.every(([, { signal }]) => signal.aborted)).toBe(true)
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+test('an answer that starts but never finishes counts as no answer', async () => {
+  vi.useFakeTimers()
+  const fetch = vi.fn(replay).mockResolvedValueOnce({ ok: true, status: 200, text: () => new Promise(() => {}) })
+  vi.stubGlobal('fetch', fetch)
+  const series = await settle(calculateNzSeries(baseUrl, inputs))
+  expect(stepsOf(fetch).slice(0, 2)).toEqual([500, 2500])
+  expect(series.step_annual).toBe(2500)
+})
+
+test('a finer check that never finishes keeps the first chart and says so', async () => {
+  vi.useFakeTimers()
+  const fetch = vi.fn(() => new Promise(() => {})).mockImplementationOnce(replay)
+  vi.stubGlobal('fetch', fetch)
+  const series = await settle(calculateNzSeries(baseUrl, inputs))
+  expect(series.data.length).toBeGreaterThan(100)
+  expect(series.refinement_failed_zone_count).toBeGreaterThan(0)
+  expect(series.refinement_error).toContain('did not respond')
 })

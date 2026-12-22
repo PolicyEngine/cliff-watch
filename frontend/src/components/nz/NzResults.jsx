@@ -65,7 +65,7 @@ function NzShareButton({ shareUrl, custom }) {
       >
         {copied ? 'Link copied' : copyFailed ? 'Copy failed' : 'Copy share link'}
       </button>
-      {custom && <small id="nz-share-privacy">Anyone with the link can see your household details.</small>}
+      {custom && <small id="nz-share-privacy">Anyone with the link can see your household details. Opening it sends them to PolicyEngine’s calculator.</small>}
       {copyFailed ? (
         <input
           className="share-link-fallback"

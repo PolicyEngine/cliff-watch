@@ -250,6 +250,31 @@ test('clearing the partner’s pay to retype it keeps their hours', async () => 
   expect(hasCompleteRequiredInputs(calculate.mock.lastCall[0])).toBe(true)
 })
 
+test('partner hours left blank stay blank once they become optional', async () => {
+  await render('partners')
+  for (let i = 0; i < 3; i++) await submit()
+  await enter('#partner_hours', '')
+  await submit()
+  expectError('#partner_hours', 'Enter your partner’s weekly hours')
+  await click('Remove')
+  expect(field('#partner_hours').value).toBe('')
+  expect(field('[role=alert]')).toBeNull()
+  await submit()
+  expect(field('.wizard-review-grid').textContent).not.toContain('Partner works')
+  await submit()
+  expect(calculate.mock.lastCall[0]).toMatchObject({ child_ages: [], partner_wages: 20000, partner_hours: 0 })
+})
+
+test('the review shows each child’s paid childcare hours', async () => {
+  const { child_ages: ages, childcare_hours: hours } = await render('three')
+  for (let i = 0; i < 4; i++) await submit()
+  const summary = field('.wizard-review-grid').textContent
+  expect(hours.filter(Boolean).length).toBeGreaterThan(1)
+  ages.forEach((age, i) => {
+    if (hours[i]) expect(summary).toContain(`${age} (${hours[i]} paid childcare hours/week)`)
+  })
+})
+
 test('Continue stays enabled and explains each problem that stops a step', async () => {
   await render('example')
   await click('Reset')

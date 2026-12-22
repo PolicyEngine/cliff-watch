@@ -6,10 +6,32 @@ const UNAVAILABLE = 'The New Zealand calculator did not respond. Please try agai
 const INVALID_SERIES = 'The New Zealand calculator returned an incomplete chart. Please try again.'
 const RETRYABLE_STATUSES = [500, 502, 503]
 const FALLBACK_STEP = 2500
+// Answers usually take a second or two. A cold start takes a few more.
+const REQUEST_TIMEOUT_MS = 30_000
 
 const cents = value => Math.round(value * 100) / 100
 const sleep = ms => new Promise(resolve => { setTimeout(resolve, ms) })
 const failure = (message, tooSlow) => Object.assign(new Error(message), { tooSlow })
+
+// Gives up on a request that never finishes, even if the browser won't cancel it.
+async function withDeadline(signal, run) {
+  const controller = new AbortController()
+  const cancel = () => controller.abort()
+  signal?.addEventListener('abort', cancel, { once: true })
+  let timer
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      reject(Object.assign(new Error(UNAVAILABLE), { timedOut: true }))
+      cancel()
+    }, REQUEST_TIMEOUT_MS)
+  })
+  try {
+    return await Promise.race([run(controller.signal), deadline])
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', cancel)
+  }
+}
 
 // Retries the same server errors as the US page. A timeout would only time out
 // again, so the caller asks for fewer points instead. The browser can report a
@@ -19,16 +41,18 @@ async function postSeries(baseUrl, body, signal) {
     let response
     let text
     try {
-      response = await fetch(`${baseUrl.replace(/\/+$/, '')}/api/series`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal,
+      [response, text] = await withDeadline(signal, async signal => {
+        const answer = await fetch(`${baseUrl.replace(/\/+$/, '')}/api/series`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal,
+        })
+        return [answer, await answer.text()]
       })
-      text = await response.text()
-    } catch {
+    } catch (error) {
       signal?.throwIfAborted()
-      if (attempt) throw failure(UNAVAILABLE, true)
+      if (attempt || error.timedOut) throw failure(UNAVAILABLE, true)
       await sleep(DEFAULT_RETRY_DELAYS_MS[attempt])
       signal?.throwIfAborted()
       continue

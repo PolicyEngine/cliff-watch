@@ -4,11 +4,15 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { act, cloneElement } from 'react'
 import { createRoot } from 'react-dom/client'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import NewZealandPage from '../app/nz/page'
 import CountrySwitcher from './components/CountrySwitcher'
 import NzApp from './components/nz/NzApp'
-import { TAKE_NZ_HOUSEHOLD_LINK, decodeNzHousehold, encodeNzHousehold, inputsFromProfile } from './utils/nzHousehold'
+import { decodeNzHousehold, encodeNzHousehold, inputsFromProfile } from './utils/nzHousehold'
 import { getNzProfile } from './utils/nzProfiles'
+
+vi.mock('../app/nz/NzClientApp', () => ({ default: () => null }))
 
 vi.mock('recharts', async (load) => ({
   ...(await load()),
@@ -346,7 +350,6 @@ describe('custom New Zealand households', { timeout: 20_000 }, () => {
     expect(window.location.hash).toBe('')
     // The first write is this test opening the link.
     const [, ...writes] = written.mock.calls.map(([, , url]) => String(url))
-    expect(writes.length).toBeGreaterThan(0)
     expect(writes.filter(url => url.includes('household'))).toEqual([])
     expect(pushed).not.toHaveBeenCalled()
   })
@@ -361,7 +364,7 @@ describe('custom New Zealand households', { timeout: 20_000 }, () => {
     await click('Enter your household')
     // A finished household opens on the review step, without a calculation.
     expect(host.querySelector('.wizard-review-grid').textContent).toContain('area 4')
-    expect(host.querySelector('.wizard-review-grid').textContent).toContain('Ages 2, 7')
+    expect(host.querySelector('.wizard-review-grid').textContent).toContain('Ages 2 (20.5 paid childcare hours/week), 7')
     await click('Back to sample')
     await click('Enter your household')
     expect(host.querySelector('.wizard-review-grid').textContent).toContain('area 4')
@@ -408,19 +411,114 @@ describe('custom New Zealand households', { timeout: 20_000 }, () => {
     expect(fetchSpy).toHaveBeenCalledOnce()
   })
 
-  test('a household link leaves the address before the page loads and still opens', async () => {
-    window.history.replaceState(null, '', '/cliffwatch/nz/?profile=two' + fragment)
-    window.eval(TAKE_NZ_HOUSEHOLD_LINK)
-    expect(window.location.href).toBe(window.location.origin + '/cliffwatch/nz/?profile=two')
-    fetchSpy.mockResolvedValueOnce(response())
-    await render('')
-    expect(host.querySelector('.results-panel h3').textContent).toBe('Your household')
-    expect(window.nzHouseholdLink).toBeUndefined()
+  describe('keeping a household link from other scripts', () => {
+    // Stands in for Google Analytics. It loads after the page's own script and
+    // notes every address it can find, whenever the address could have changed.
+    const seen = []
+    const look = event => seen.push(window.location.href, String(event?.oldURL), String(event?.newURL))
+    const events = ['popstate', 'hashchange', 'nzhouseholdlink']
+    const private_ = () => expect(seen.filter(url => /household(=|%3D)/i.test(url))).toEqual([])
 
-    window.history.replaceState(null, '', '#main')
-    window.eval(TAKE_NZ_HOUSEHOLD_LINK)
-    expect(window.location.hash).toBe('#main')
-    expect(window.nzHouseholdLink).toBeUndefined()
+    // The page as the server sends it, so these fail if the script goes missing.
+    function loadPage(address, enabled) {
+      vi.stubEnv('NEXT_PUBLIC_NZ_API_BASE_URL', enabled ? baseUrl : undefined)
+      window.history.replaceState(null, '', '/cliffwatch/nz/' + address)
+      const page = new DOMParser().parseFromString(renderToStaticMarkup(<NewZealandPage />), 'text/html')
+      const scripts = [...page.querySelectorAll('script:not([type])')]
+      expect(scripts).toHaveLength(1)
+      window.eval(scripts[0].textContent)
+      events.forEach(name => window.addEventListener(name, look, true))
+      for (const name of ['pushState', 'replaceState']) {
+        const change = window.history[name]
+        window.history[name] = (...args) => {
+          look()
+          change.apply(window.history, args)
+          look()
+        }
+      }
+      look()
+    }
+
+    beforeEach(() => { seen.length = 0 })
+    afterEach(() => {
+      events.forEach(name => window.removeEventListener(name, look, true))
+      delete window.history.pushState
+      delete window.history.replaceState
+    })
+
+    const settle = () => act(async () => { await new Promise(resolve => { setTimeout(resolve, 30) }) })
+    const mount = async () => {
+      await act(async () => root.render(<NzApp />))
+      await act(async () => { await vi.dynamicImportSettled() })
+    }
+
+    test.each([true, false])('on the first load, with the form on: %s', async enabled => {
+      fetchSpy.mockImplementation(async () => response())
+      loadPage('?profile=two' + fragment, enabled)
+      expect(window.location.href).toBe(window.location.origin + '/cliffwatch/nz/?profile=two')
+      await mount()
+      expect(host.querySelector('.results-panel h3').textContent)
+        .toBe(enabled ? 'Your household' : 'Sole parent, 2 children')
+      expect(window.nzHouseholdLink).toBeUndefined()
+      private_()
+    })
+
+    test.each([true, false])('on a page that is already open, then Back and Forward, with the form on: %s', async enabled => {
+      fetchSpy.mockImplementation(async () => response())
+      loadPage('?profile=two', enabled)
+      await mount()
+      // What the browser does when someone follows a link to the same page.
+      await act(async () => { window.location.hash = fragment })
+      await settle()
+      expect(window.location.hash).toBe('')
+      expect(host.querySelector('.results-panel h3').textContent)
+        .toBe(enabled ? 'Your household' : 'Sole parent, 2 children')
+      expect(window.nzHouseholdLink).toBeUndefined()
+      expect(fetchSpy).toHaveBeenCalledTimes(enabled ? 1 : 0)
+      for (const move of ['back', 'forward']) {
+        await act(async () => window.history[move]())
+        await settle()
+        expect(window.location.hash).toBe('')
+      }
+      private_()
+    })
+
+    test('in a browser that can stop a link first, it never reaches the address', async () => {
+      // jsdom has no Navigation API.
+      delete window.nzHouseholdGuard
+      const navigation = new EventTarget()
+      vi.stubGlobal('navigation', navigation)
+      const heard = vi.fn()
+      fetchSpy.mockImplementation(async () => response())
+      loadPage('?profile=two', true)
+      navigation.addEventListener('navigate', heard)
+      await mount()
+      const go = async (hash, props) => {
+        const event = Object.assign(new Event('navigate', { cancelable: true }), {
+          destination: { url: new URL(hash, window.location).href }, hashChange: true, ...props,
+        })
+        await act(async () => navigation.dispatchEvent(event))
+        return event.defaultPrevented
+      }
+      expect(await go(fragment)).toBe(true)
+      expect(host.querySelector('.results-panel h3').textContent).toBe('Your household')
+      expect(heard).not.toHaveBeenCalled()
+      // Another page cleans its own address, so let the browser go there.
+      expect(await go('/cliffwatch/nz/?profile=single' + fragment, { hashChange: false })).toBe(false)
+      expect(heard).not.toHaveBeenCalled()
+      expect(await go('#main')).toBe(false)
+      expect(heard).toHaveBeenCalledOnce()
+      private_()
+    })
+
+    test('other links on the page still work as usual', async () => {
+      loadPage('', true)
+      await act(async () => { window.location.hash = '#main' })
+      await settle()
+      expect(window.location.hash).toBe('#main')
+      expect(seen.some(url => url.endsWith('#main'))).toBe(true)
+      expect(window.nzHouseholdLink).toBeUndefined()
+    })
   })
 
   test('a wider step says the chart can miss cliffs and offers a retry', async () => {
@@ -431,6 +529,24 @@ describe('custom New Zealand households', { timeout: 20_000 }, () => {
     expect(host.querySelector('[role=alert]').textContent).toContain('checked wages every NZ$2,500 a year. This chart can miss some cliffs.')
     await click('Retry')
     expect(host.querySelector('[role=alert]')).toBeNull()
+  })
+
+  test('a wider chart carries its warning while the finer check is still running', async () => {
+    const wide = { ...JSON.parse(await response(true).text()), step_annual: 2500 }
+    fetchSpy.mockResolvedValueOnce(json({}, { status: 504 })).mockResolvedValueOnce(json(wide))
+      .mockReturnValue(new Promise(() => {}))
+    await render(fragment)
+    expect(host.querySelector('.nz-chart-canvas')).toBeTruthy()
+    expect(host.querySelector('.nz-calculation [role=status]').textContent).toContain('Checking the wages')
+    expect(host.querySelector('[role=alert]').textContent).toContain('This chart can miss some cliffs.')
+    expect(host.querySelector('[role=alert] button').textContent).toBe('Retry')
+  })
+
+  test('the link says what opening it does', async () => {
+    fetchSpy.mockResolvedValueOnce(response())
+    await render(fragment)
+    expect(host.querySelector('#nz-share-privacy').textContent)
+      .toBe('Anyone with the link can see your household details. Opening it sends them to PolicyEngine’s calculator.')
   })
 
   test('editing or calculating clears the message about a broken link', async () => {

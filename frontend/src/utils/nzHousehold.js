@@ -70,12 +70,47 @@ const NUMERIC_FIELDS = [
 // hold household details that must leave the address.
 export const isNzHouseholdHash = hash => typeof hash === 'string' && /^#household(=|%3D)/i.test(hash)
 
-// Runs before the page's own scripts. Until those load, Google Analytics could
-// otherwise read a household from the address when someone leaves and comes back.
-export const TAKE_NZ_HOUSEHOLD_LINK = `if (/^#household(=|%3D)/i.test(location.hash)) {
-  window.nzHouseholdLink = location.hash;
-  history.replaceState(null, '', location.pathname + location.search);
-}`
+// Keeps household links out of the address, in window.nzHouseholdLink instead.
+// The page runs this as an inline script, before Google Analytics loads. Its
+// listeners come first, so when someone opens a link on a page that is already
+// open, no other script finds the household in the address or in an event.
+// It becomes that script's text, so it can't use anything outside itself.
+export function guardNzHouseholdLinks() {
+  const holdsHousehold = url => /#household(=|%3D)/i.test(url)
+  const announce = hash => {
+    window.nzHouseholdLink = hash
+    window.dispatchEvent(new Event('nzhouseholdlink'))
+  }
+  // Analytics can wrap history.replaceState, which would show it the old address.
+  const cleanAddress = () => window.History.prototype.replaceState.call(
+    window.history, window.history.state, '', window.location.pathname + window.location.search)
+
+  if (holdsHousehold(window.location.hash)) {
+    window.nzHouseholdLink = window.location.hash
+    cleanAddress()
+  }
+  if (window.nzHouseholdGuard) return
+  window.nzHouseholdGuard = true
+
+  // Newer browsers can stop the link before it reaches the address.
+  window.navigation?.addEventListener('navigate', event => {
+    if (!holdsHousehold(event.destination.url)) return
+    event.stopImmediatePropagation()
+    if (!event.hashChange || !event.cancelable) return
+    event.preventDefault()
+    announce(new URL(event.destination.url).hash)
+  }, true)
+  const take = event => {
+    const { hash } = window.location
+    if (!holdsHousehold(hash) && !holdsHousehold(event.oldURL) && !holdsHousehold(event.newURL)) return
+    event.stopImmediatePropagation()
+    if (!holdsHousehold(hash)) return
+    cleanAddress()
+    announce(hash)
+  }
+  window.addEventListener('popstate', take, true)
+  window.addEventListener('hashchange', take, true)
+}
 
 export function encodeNzHousehold(inputs) {
   if (!hasCompleteRequiredInputs(inputs)) return ''
@@ -87,6 +122,8 @@ export function encodeNzHousehold(inputs) {
     benefit: inputs.benefit,
   })
   for (const [param, field] of NUMERIC_FIELDS) params.set(param, String(inputs[field]))
+  // Shows that nothing was cut off. A shorter number could still be a valid one.
+  params.set('end', '1')
   return `#${params}`
 }
 
@@ -103,7 +140,9 @@ export function decodeNzHousehold(hash) {
   if (!isNzHouseholdHash(hash) || hash.length > 16_384) return null
   const params = new URLSearchParams(hash.slice(1))
   // All fields are required, including zeroes. Reject duplicates and extras.
-  if (params.get('household') !== '1' || [...params].length !== 5 + NUMERIC_FIELDS.length) return null
+  if (params.get('household') !== '1' || [...params].length !== 6 + NUMERIC_FIELDS.length) return null
+  // Ignore punctuation pasted after the link.
+  if (params.get('end')?.replace(/\W+$/, '') !== '1') return null
   const adults = readList(params.get('adults'))
   const inputs = {
     adult_ages: adults,
@@ -113,7 +152,5 @@ export function decodeNzHousehold(hash) {
     benefit: params.get('benefit'),
   }
   for (const [param, field] of NUMERIC_FIELDS) inputs[field] = readNumber(params.get(param))
-  // Our links end with the chart maximum. Ignore punctuation pasted after it.
-  inputs.maxPay = readNumber(params.get('max')?.replace(/\W+$/, ''))
   return hasCompleteRequiredInputs(inputs) ? inputs : null
 }

@@ -4,7 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import CountrySwitcher from '../CountrySwitcher'
 import NzProfilePicker from './NzProfilePicker'
 import NzResults from './NzResults'
-import { blankInputs, decodeNzHousehold, inputsFromProfile, isNzHouseholdHash } from '../../utils/nzHousehold'
+import { blankInputs, decodeNzHousehold, guardNzHouseholdLinks, inputsFromProfile } from '../../utils/nzHousehold'
 import {
   DEFAULT_NZ_PROFILE_ID,
   NZ_METADATA,
@@ -24,10 +24,12 @@ const NZ_FEEDBACK_MAILTO = 'mailto:hello@policyengine.org?subject=PolicyEngine%2
 function readSelection(enabled, initialProfileId) {
   if (initialProfileId) return { id: getNzProfile(initialProfileId).id }
   if (typeof window === 'undefined') return { id: DEFAULT_NZ_PROFILE_ID }
-  const { search } = window.location
-  const hash = window.nzHouseholdLink || window.location.hash
-  const id = readNzProfileIdFromSearch(search)
-  if (!enabled || !isNzHouseholdHash(hash)) return { id }
+  // The page's inline script has usually run already. It doesn't when someone
+  // arrives without loading a new page.
+  guardNzHouseholdLinks()
+  const hash = window.nzHouseholdLink
+  const id = readNzProfileIdFromSearch(window.location.search)
+  if (!enabled || !hash) return { id }
   const draft = decodeNzHousehold(hash)
   return draft ? { id, draft, restored: true } : { id, invalid: true }
 }
@@ -41,20 +43,19 @@ export default function NzApp({ initialProfileId }) {
   const kept = useRef(selection.draft)
 
   useEffect(() => {
-    // Take a household link out of the address as soon as we have read it, so its
-    // details stay out of browser history and Google Analytics.
     delete window.nzHouseholdLink
+    // An entered household never goes in the address.
     const { href, origin, pathname } = window.location
     if (!selection.draft) syncNzUrlToProfile(selection.id)
     else if (href !== origin + pathname) window.history.replaceState(null, '', pathname)
   }, [selection])
 
   useEffect(() => {
-    if (!apiBaseUrl) return
     // A visitor can reopen the original link after editing its household.
     const restore = () => {
-      if (!isNzHouseholdHash(window.location.hash)) return
-      const next = readSelection(true)
+      const next = readSelection(apiBaseUrl)
+      delete window.nzHouseholdLink
+      if (!apiBaseUrl) return
       if (next.invalid) {
         setSelection(previous => ({ ...previous, invalid: true }))
         return
@@ -62,8 +63,8 @@ export default function NzApp({ initialProfileId }) {
       kept.current = next.draft
       setSelection(previous => ({ ...next, revision: (previous.revision || 0) + 1 }))
     }
-    window.addEventListener('hashchange', restore)
-    return () => window.removeEventListener('hashchange', restore)
+    window.addEventListener('nzhouseholdlink', restore)
+    return () => window.removeEventListener('nzhouseholdlink', restore)
   }, [apiBaseUrl])
 
   function toggleForm() {

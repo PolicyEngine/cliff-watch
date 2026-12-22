@@ -102,6 +102,13 @@ test.each(['.', ',', ')', ';', ').', '”.', '"', '>', ' '])('opens a link paste
   expect(decodeNzHousehold(hash.slice(0, -1))).toEqual(couple)
 })
 
+test('a link with anything cut off its end never opens', () => {
+  // A cut chart maximum, such as 12000 for 120000, can still be a valid number.
+  for (let length = 0; length < fragment.length; length++) {
+    expect(decodeNzHousehold(fragment.slice(0, length)), String(length)).toBeNull()
+  }
+})
+
 test('a cut or escaped link is still a household link, so its address gets cleaned', () => {
   for (const hash of [fragment.slice(0, -12), fragment.replaceAll('=', '%3D').replaceAll('&', '%26')]) {
     expect(isNzHouseholdHash(hash)).toBe(true)

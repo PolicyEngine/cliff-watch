@@ -165,13 +165,14 @@ function Dependents({ draft, change }) {
 function Review({ draft, change, goTo }) {
   const { adult_ages: adults, child_ages: children, partners, weekly_rent: rent } = draft
   const restricted = jobseekerRestricted(draft)
-  const ages = list => `${list.length === 1 ? 'Age' : 'Ages'} ${list.join(', ')}`
+  const ages = (list, hours = []) => `${list.length === 1 ? 'Age' : 'Ages'} ${list.map((age, i) =>
+    hours[i] > 0 ? `${age} (${hours[i]} paid childcare hours/week)` : age).join(', ')}`
   const summary = [
     `Accommodation Supplement area ${draft.area} · ${formatNzdAmount(rent)}/week rent`,
     partners ? `Couple · Partner earns ${formatNzdAmount(draft.partner_wages)}/year` : 'Single adult',
     `${ages(adults)} · Adult 1 earns ${formatNzdAmount(draft.hourly_wage)}/hour`,
     [
-      children.length ? ages(children) : 'No dependents',
+      children.length ? ages(children, draft.childcare_hours) : 'No dependents',
       draft.childcare_hourly_fee > 0 && `Childcare at ${formatNzdAmount(draft.childcare_hourly_fee)}/hour`,
       draft.partner_hours > 0 && `Partner works ${draft.partner_hours} hours/week`,
     ].filter(Boolean).join(' · '),

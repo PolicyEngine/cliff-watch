@@ -61,7 +61,7 @@ export default function NzCustomHousehold({ baseUrl, initial, restored, returnin
   }
 
   const partial = series?.refinement_failed_zone_count > 0
-  const wide = !pending && series?.step_annual > NZ_METADATA.step
+  const wide = series?.step_annual > NZ_METADATA.step
   let status = ''
   if (pending) status = series ? 'Checking the wages around each cliff…' : 'Calculating your household…'
   else if (series) status = 'Your chart is ready.'

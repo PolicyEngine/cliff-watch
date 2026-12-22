@@ -45,6 +45,17 @@ export default function CurrencyField({
     }
   }, [displayValue, unit])
 
+  // A field keeps an edit it can't accept to itself. If its limits then change
+  // and the edit becomes valid, the saved value has to catch up with the screen.
+  useLayoutEffect(() => {
+    const field = inputRef.current
+    if (field.validity.valid && field.value !== displayValue) {
+      setInvalid(false)
+      onChange(field.value === '' ? 0 : field.valueAsNumber)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [min, max, required])
+
   const input = (
     <input
       ref={inputRef}
