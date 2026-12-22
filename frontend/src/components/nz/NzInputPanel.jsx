@@ -214,6 +214,7 @@ function Review({ draft, change, goTo }) {
           <div className="advanced-field-grid advanced-field-grid--two">
             <CurrencyField id="maxPay" label="Chart max wages for Adult 1" value={draft.maxPay}
               min={MIN_MAX_PAY} max={CHART_MAX} step={1}
+              help={`If you leave this blank, the chart goes up to ${formatNzdAmount(DEFAULT_MAX_PAY)}.`}
               errorMessage="Enter a whole amount from $10,000 to $1,000,000."
               onChange={value => change({ maxPay: value || DEFAULT_MAX_PAY })} />
             <CurrencyField id="cash_assets" label="Household cash assets" unit="$" step={0.01} value={draft.cash_assets}

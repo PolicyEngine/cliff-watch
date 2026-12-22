@@ -108,6 +108,7 @@ test('reset starts a fresh household and monthly rent keeps its precision throug
   await click('No dependents')
   field('details').open = true
   await enter('#cash_assets', '1234.56')
+  expect(description(field('#maxPay'))).toContain('If you leave this blank, the chart goes up to NZ$120,000.')
   await enter('#maxPay', 1000001)
   field('details').open = false
   await submit()
