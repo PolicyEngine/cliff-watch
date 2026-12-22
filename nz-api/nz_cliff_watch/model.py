@@ -33,7 +33,7 @@ def tax_system():
     """The New Zealand model, storing amounts in 64 bits.
 
     policyengine-core stores them in 32, about seven digits. That loses cents from ordinary yearly
-    amounts and can move one across a threshold.
+    amounts. policyengine-nz still rounds some Working for Families steps to 32: see the README.
     """
     system = NewZealandTaxBenefitSystem()
     for variable in system.variables.values():

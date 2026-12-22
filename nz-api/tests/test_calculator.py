@@ -332,6 +332,27 @@ def test_familyboost_is_right_to_the_cent():
     assert point["familyboost_tax_credit"] == 545.50
 
 
+def test_family_tax_credit_is_within_a_step():
+    """Off a benefit it's within a cent. On one, income a cent out can cost one 27.5 cent step."""
+    rng = random.Random(1222)
+    family = replace(TWO, childcare_hours=[0, 0], childcare_hourly_fee=0)
+    full = 7_921 + 6_454
+
+    wages = [44_903, *(rng.randrange(44_900, 95_000) for _ in range(200))]
+    alone = replace(family, benefit="none")
+    for pay, point in zip(wages, calculate_points(alone, wages), strict=True):
+        credit = full - Fraction("0.275") * (pay - 44_900)
+        assert abs(point["family_tax_credit"] - credit) < 0.0101, pay
+
+    wages = [rng.randrange(35_000, 49_000) for _ in range(200)]
+    for pay, point in zip(wages, calculate_points(family, wages), strict=True):
+        support = 52 * (Fraction("521.52") - 27) - Fraction("0.7") * (pay - 52 * 250)
+        assert 0 < support < 13_962  # so all the tax on it is at 10.5%
+        income = pay + support * Fraction(1000, 895)
+        credit = full - Fraction("0.275") * max(0, math.floor(income - 44_900))
+        assert abs(point["receiving"]["family_tax_credit"] - credit) < 0.2851, pay
+
+
 def test_benefit_under_a_cent_counts_as_ended():
     """At $49,740 this parent's Sole Parent Support is $0.003 a year. At $49,739 it's $0.70."""
     h = replace(
