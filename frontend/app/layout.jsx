@@ -85,7 +85,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <body className={inter.className}>
-        <PolicyEngineShell country="us">
+        <PolicyEngineShell country="us" headerProps={{ countries: [] }}>
           {children}
         </PolicyEngineShell>
       </body>
