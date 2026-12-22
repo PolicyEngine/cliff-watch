@@ -10,6 +10,7 @@ from .config import (
     MAX_CARE_POINTS,
     MAX_DEPENDENTS,
     MAX_EARNINGS,
+    MAX_HOURLY_WAGE,
     MAX_STEPS,
     STEP,
 )
@@ -19,7 +20,7 @@ class InputError(ValueError):
     """A validation message safe to return to the caller."""
 
 
-def number(value, name, *, minimum=0, integer=False):
+def number(value, name, *, minimum=0, integer=False, places=None):
     try:
         finite = type(value) in (float, int) and math.isfinite(value)
     except OverflowError:
@@ -27,10 +28,19 @@ def number(value, name, *, minimum=0, integer=False):
     if not finite or value < minimum or (integer and type(value) is not int):
         kind = "a whole number" if integer else "a number"
         raise InputError(f"Enter {kind} of at least {minimum} for {name}.")
+    if places == 0 and value != int(value):
+        raise InputError(f"Enter {name} in whole dollars.")
+    if places and round(value, places) != value:
+        raise InputError(f"Enter {name} with no more than two decimal places.")
 
 
 @dataclass(frozen=True)
 class HouseholdInput:
+    """Yearly pay and assets are in whole dollars. Rates, rent and hours have at most two decimals.
+
+    The tax model stores numbers in 32 bits, and finer inputs could round across a threshold.
+    """
+
     adult_ages: list[int]
     child_ages: list[int]
     hourly_wage: float
@@ -106,12 +116,21 @@ class HouseholdInput:
                 "We can't model a main benefit yet for this family, because the "
                 "benefit changes when the baby is born."
             )
-        number(self.hourly_wage, "hourly wage", minimum=0.01)
+        number(self.hourly_wage, "hourly wage", minimum=0.01, places=2)
+        if self.hourly_wage > MAX_HOURLY_WAGE:
+            raise InputError(f"Enter an hourly wage up to ${MAX_HOURLY_WAGE:,}.")
         number(self.area, "Accommodation Supplement area", minimum=1, integer=True)
         if self.area > 4:
             raise InputError("Enter an Accommodation Supplement area from 1 to 4.")
-        for key in ("weekly_rent", "cash_assets", "partner_wages", "partner_hours"):
-            number(getattr(self, key), key.replace("_", " "))
+        for key, places in {
+            "weekly_rent": 2,
+            "cash_assets": 0,
+            "partner_wages": 0,
+            "partner_hours": 2,
+        }.items():
+            number(getattr(self, key), key.replace("_", " "), places=places)
+        if self.partner_wages > CHART_MAX_EARNINGS:
+            raise InputError(f"Enter partner wages up to ${CHART_MAX_EARNINGS:,}.")
         if self.weekly_rent > 100_000:
             raise InputError("Enter no more than $100,000 a week for rent.")
         if self.partner_hours > 168:
@@ -131,7 +150,7 @@ class HouseholdInput:
         ) != len(self.child_ages):
             raise InputError("Enter one number of childcare hours per child.")
         for age, hours in zip(self.child_ages, self.childcare_hours):
-            number(hours, "weekly childcare hours")
+            number(hours, "weekly childcare hours", places=2)
             if hours and not 3 <= hours <= 80:
                 raise InputError("Enter zero or 3 to 80 hours of childcare a week.")
             if hours and age >= 5:
@@ -142,6 +161,7 @@ class HouseholdInput:
             (paid or fee != 0) and not 0.01 <= fee <= 200
         ):
             raise InputError("Enter a childcare fee from $0.01 to $200 an hour.")
+        number(fee, "the childcare fee", places=2)
         if fee and not paid:
             raise InputError("Enter paid childcare hours with the childcare fee.")
 
@@ -150,7 +170,7 @@ def household_costs(h):
     paid_hours = WEEKS_PER_HALF * sum(weekly_hours_by_half(h))
     return {
         "rent": round(h.weekly_rent * 52, 2),
-        "childcare": round(h.childcare_hourly_fee * paid_hours, 2),
+        "childcare": round(float(h.childcare_hourly_fee * paid_hours), 2),
     }
 
 

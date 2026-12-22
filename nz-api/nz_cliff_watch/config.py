@@ -8,6 +8,7 @@ MAX_STEPS = 2_000
 # Pay points times children in paid care. More could pass the 60-second limit.
 MAX_CARE_POINTS = 2_500
 CHART_MAX_EARNINGS = MAX_STEPS * STEP
+MAX_HOURLY_WAGE = 1_000
 HOUSEHOLD_COSTS = [
     {
         "key": "rent",

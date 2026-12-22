@@ -3,14 +3,21 @@ import json
 import math
 import random
 from dataclasses import asdict, replace
+from fractions import Fraction
 
+import numpy as np
 import pytest
 from policyengine_core.simulations import Simulation
 from policyengine_nz import NewZealandTaxBenefitSystem
 
 from api._shared import series
-from nz_cliff_watch.calculator import HouseholdInput, calculate_income_series
+from nz_cliff_watch.calculator import (
+    HouseholdInput,
+    calculate_income_series,
+    calculate_points,
+)
 from nz_cliff_watch.config import BENEFITS, DEDUCTIONS
+from nz_cliff_watch.model import family_work_hours
 from tests.families import COUPLE, FAMILIES, PARTNERS, SINGLE, SOLE
 
 
@@ -139,7 +146,7 @@ def test_every_line_matches_independent_simulations(h):
 
 def test_couple_wages_shares_and_single_claims():
     h = replace(
-        COUPLE, benefit="jobseeker_support", partner_wages=10500.25, partner_hours=12
+        COUPLE, benefit="jobseeker_support", partner_wages=10500, partner_hours=12
     )
     points = calculate_income_series(h, max_earned_income=60000, step=30000)["data"]
     for point in points:
@@ -172,7 +179,7 @@ def test_seeded_households():
         h = HouseholdInput(
             adult_ages=[rng.randrange(25, 60) for _ in range(1 + couple)],
             child_ages=children,
-            hourly_wage=rng.uniform(20, 55),
+            hourly_wage=rng.randrange(2000, 5500) / 100,
             weekly_rent=rng.randrange(850),
             area=rng.randint(1, 4),
             cash_assets=rng.randrange(12000),
@@ -195,6 +202,71 @@ def test_seeded_households():
                         == row["minimum_family_tax_credit"]
                         == 0
                     )
+
+
+def test_minimum_family_tax_credit_starts_at_exactly_30_hours():
+    """10.2 and 19.8 hours are 30, but add up to 29.9999990 in 32 bits."""
+    h = replace(
+        PARTNERS,
+        adult_ages=[35, 33],
+        child_ages=[2, 7],
+        hourly_wage=25,
+        weekly_rent=450,
+        cash_assets=2000,
+        benefit="none",
+        partner_wages=25_740,
+        childcare_hours=[0, 0],
+        childcare_hourly_fee=0,
+    )
+    credits = [
+        calculate_points(replace(h, partner_hours=hours), [13_260])[0][
+            "minimum_family_tax_credit"
+        ]
+        for hours in (19.79, 19.8, 19.81)
+    ]
+    assert credits == [0, 2408.80, 2408.80]
+
+
+def test_work_hours_stay_on_the_right_side_of_the_minimum():
+    rng = random.Random(1222)
+    at_minimum = 0
+    for _ in range(20_000):
+        cents = rng.randrange(1, 100_001)
+        family, hours = rng.choice([(SINGLE, 0), (PARTNERS, rng.randrange(1, 3000))])
+        # Pay for exactly 20 or 30 hours together, or a dollar either side
+        gap = Fraction(rng.choice([2000, 3000]) - hours, 100)
+        pay = math.floor(gap * 52 * cents / 100) + rng.randrange(-1, 3)
+        if pay < 0:
+            continue
+        h = replace(family, hourly_wage=cents / 100, partner_hours=hours / 100)
+        total = Fraction(100 * pay, 52 * cents) + Fraction(hours, 100)
+        stored = np.float32(family_work_hours(h, pay))
+        at_minimum += total in (20, 30)
+        for minimum in (20, 30):
+            assert (stored >= minimum) == (total >= minimum), (h, pay)
+    assert at_minimum > 100
+
+
+@pytest.mark.parametrize(
+    "field,good,bad,message",
+    [
+        ("partner_wages", [23_999, 24_000.0], [23_999.9991, 0.5], "whole dollars"),
+        ("cash_assets", [8100], [8100.01], "whole dollars"),
+        ("weekly_rent", [450.01, 0.1], [450.001], "two decimal places"),
+        ("hourly_wage", [23.37, 1000], [23.371, 0.011], "two decimal places"),
+        ("partner_hours", [19.8, 0.01], [19.80001], "two decimal places"),
+        ("childcare_hours", [[10.25], [20.1]], [[10.000000001]], "two decimal places"),
+        ("childcare_hourly_fee", [6.82], [6.825], "two decimal places"),
+        ("hourly_wage", [], [1000.01], "1,000"),
+        ("partner_wages", [1_000_000], [1_000_001], "1,000,000"),
+    ],
+)
+def test_input_precision(field, good, bad, message):
+    for value in good:
+        replace(PARTNERS, **{field: value})
+    for value in bad:
+        with pytest.raises(ValueError, match=message):
+            replace(PARTNERS, **{field: value})
 
 
 def test_no_benefit_matches_both_paths_and_switch_is_whole_row():

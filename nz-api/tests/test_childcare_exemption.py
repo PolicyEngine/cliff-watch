@@ -13,7 +13,6 @@ from dataclasses import replace
 from fractions import Fraction
 from types import SimpleNamespace
 
-import numpy as np
 import pytest
 
 from nz_cliff_watch import model
@@ -33,12 +32,10 @@ def benefit_by_hand(pay, exempt, benefit="sole_parent_support"):
 
 
 def weeks(h, hours=HOURS):
-    pays = [x * h.hourly_wage for x in hours]
-    for pay, point in zip(
-        pays, calculate_points(h, [x * 52 for x in pays]), strict=True
-    ):
+    pays = [round(x * h.hourly_wage * 52) for x in hours]
+    for pay, point in zip(pays, calculate_points(h, pays), strict=True):
         yield (
-            pay,
+            pay / 52,
             {
                 k: v / 52
                 for k, v in point["receiving"].items()
@@ -84,7 +81,7 @@ def test_full_exemption_when_the_subsidy_pays_nothing():
     """No household here reaches this: care starts at three hours, and the subsidy covers some of it."""
     half = SimpleNamespace(payment=0)
     year = SimpleNamespace(first_half=half, second_half=half)
-    assert model.childcare_exemption(EXAMPLE, [27_300], [year]).tolist() == [[20], [20]]
+    assert model.childcare_exemption(EXAMPLE, [27_300], [year]) == ([20], [20])
 
 
 def test_no_childcare_no_exemption():
@@ -186,11 +183,11 @@ def test_jobseeker_counts_whole_dollars_exactly():
 
 
 def test_whole_dollars():
-    assert model.whole_dollars(609.99998269) == 609
-    # 0.1 + 0.2 style errors just below a whole dollar
-    assert model.whole_dollars(np.nextafter(610, 0)) == 610
-    for cents in range(0, 5_200_000, 997):
-        assert model.whole_dollars(cents / 100 / 52) == cents // 5200
+    assert model.whole_dollars(Fraction("609.99998269")) == 609
+    # The subsidy can carry a rounding error of about 0.00000000000001.
+    assert model.whole_dollars(610 - Fraction(1, 10**13)) == 610
+    # The closest that accepted inputs can come to a whole dollar: see whole_dollars.
+    assert model.whole_dollars(610 - Fraction(1, 52 * 100_000 * 2_500)) == 609
 
 
 def test_benefit_that_crosses_the_first_threshold_in_one_half():

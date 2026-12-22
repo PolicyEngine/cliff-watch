@@ -9,6 +9,7 @@ import subprocess
 import time
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -77,12 +78,23 @@ except EngineUnverified as error:
     logging.getLogger(__name__).warning("%s", error)
 
 
+def exact(value):
+    """The decimal someone entered, such as 10.2, without binary rounding."""
+    return Fraction(str(value))
+
+
+def work_hours(h, pay):
+    """Adult 1's weekly hours at this pay."""
+    return Fraction(pay, 52) / exact(h.hourly_wage)
+
+
 def facts(h, pay, income, age, paid, dependents):
     couple = len(h.adult_ages) == 2
-    work = pay / 52 / h.hourly_wage
+    work = work_hours(h, pay)
     if couple:
-        work = min(work, h.partner_hours)
+        work = min(work, exact(h.partner_hours))
     active = work >= 9
+    work = float(work)
     assistance = {
         "household_income_before_tax": income,
         "dependent_children_count": dependents,
@@ -293,10 +305,9 @@ def annual_payments(h, wages, incomes):
 
 def weekly_hours_by_half(h):
     """Babies enter care in October, half way through the tax year."""
-    older_hours = sum(
-        hours for age, hours in zip(h.child_ages, h.childcare_hours) if age > 0
-    )
-    return older_hours, sum(h.childcare_hours)
+    hours = [exact(each) for each in h.childcare_hours]
+    older = [each for age, each in zip(h.child_ages, hours) if age > 0]
+    return sum(older), sum(hours)
 
 
 def quarterly_fees(h, payments):

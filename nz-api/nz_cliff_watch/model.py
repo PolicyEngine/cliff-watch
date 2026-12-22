@@ -1,13 +1,22 @@
 """Calculate tax and benefits for both scenarios in one household request."""
 
+import math
 from dataclasses import dataclass, replace
+from fractions import Fraction
 from typing import TYPE_CHECKING
 
 import numpy as np
 from policyengine_core.simulations import Simulation
 from policyengine_nz import NewZealandTaxBenefitSystem
 
-from .childcare import CareYear, annual_payments, quarterly_fees, weekly_hours_by_half
+from .childcare import (
+    CareYear,
+    annual_payments,
+    exact,
+    quarterly_fees,
+    weekly_hours_by_half,
+    work_hours,
+)
 from .config import BENEFITS, CHILDCARE_EXEMPTION, PERIOD
 
 if TYPE_CHECKING:
@@ -24,9 +33,21 @@ def whole_dollars(income):
     """Weekly income for Jobseeker Support, which counts whole dollars.
 
     The model stores numbers in 32 bits, which can turn $609.99998 into $610, so round down first.
-    Rounding to nine decimals stops a float just under a whole dollar from losing one.
+    `income` is an exact fraction, except that the engine rounds a subsidy after about 15 digits.
+    Rounding to 11 decimals removes that error. It can't reach the next dollar: with the inputs
+    HouseholdInput accepts, an income short of a whole dollar is short by at least $0.00000000007.
     """
-    return float(np.floor(np.round(income, 9)))
+    return math.floor(round(income, 11))
+
+
+def family_work_hours(h, pay):
+    """Both adults' weekly hours, for the 20 or 30 hours the Minimum Family Tax Credit needs.
+
+    Adding them in 32 bits can turn 30 hours into 29.9999990. Rounding the exact total down to
+    1/1024 of an hour keeps it on the same side of a whole number, and 32 bits store it exactly.
+    """
+    total = work_hours(h, pay) + exact(h.partner_hours)
+    return math.floor(min(total, 168) * 1024) / 1024
 
 
 def situation(household, wages, benefit, fees=None, exempt=None, grant=None):
@@ -39,7 +60,7 @@ def situation(household, wages, benefit, fees=None, exempt=None, grant=None):
     couple = len(h.adult_ages) == 2
     jobseeker = benefit == "jobseeker_support"
     sole = benefit == "sole_parent_support"
-    exempt = np.zeros(len(wages)) if exempt is None else exempt
+    exempt = [0] * len(wages) if exempt is None else exempt
 
     for i, pay in enumerate(wages):
         group = f"unit{i}"
@@ -51,12 +72,11 @@ def situation(household, wages, benefit, fees=None, exempt=None, grant=None):
                 "age": h.adult_ages[j],
                 "has_partner": couple,
                 "employment_income": pay if first else h.partner_wages,
-                "work_hours_per_week": pay / 52 / h.hourly_wage
-                if first
-                else h.partner_hours,
+                # The credit adds up the adults' hours, so adult 1 carries the total.
+                "mftc_paye_hours_per_week": family_work_hours(h, pay) if first else 0,
                 "receiving_jobseeker_support": first and jobseeker,
                 "receiving_sole_parent_support": first and sole,
-                "sole_parent_support_childcare_earnings_weekly": exempt[i]
+                "sole_parent_support_childcare_earnings_weekly": float(exempt[i])
                 if first and sole
                 else 0,
                 "is_sole_parent": first
@@ -90,7 +110,8 @@ def situation(household, wages, benefit, fees=None, exempt=None, grant=None):
             "children": children,
             "jobseeker_weekly_assessable_income": {
                 PERIOD: whole_dollars(
-                    (pay + h.partner_wages) / 52 - (exempt[i] if jobseeker else 0)
+                    Fraction(pay + int(h.partner_wages), 52)
+                    - (exempt[i] if jobseeker else 0)
                 )
             },
         }
@@ -188,19 +209,12 @@ def childcare_exemption(h, wages, payments):
     def half(hours, care, pay):
         if care is None:  # No child is in care in this half
             return 0
-        uncovered = hours * h.childcare_hourly_fee - float(care.payment)
-        return max(0, min(CHILDCARE_EXEMPTION, uncovered, pay / 52))
+        uncovered = hours * exact(h.childcare_hourly_fee) - Fraction(care.payment)
+        return max(0, min(CHILDCARE_EXEMPTION, uncovered, Fraction(pay, 52)))
 
-    return np.array(
-        [
-            (
-                half(older_hours, year.first_half, pay),
-                half(all_hours, year.second_half, pay),
-            )
-            for pay, year in zip(wages, payments, strict=True)
-        ],
-        dtype=float,
-    ).T
+    first = [half(older_hours, y.first_half, pay) for pay, y in zip(wages, payments)]
+    second = [half(all_hours, y.second_half, pay) for pay, y in zip(wages, payments)]
+    return first, second
 
 
 def claim_for_year(system, h, wages, benefit, exempt):
@@ -213,7 +227,7 @@ def claim_for_year(system, h, wages, benefit, exempt):
     Credit for those weeks, which is far more, so the household counts as off the benefit all year.
     """
     first, second = exempt
-    if np.array_equal(first, second):
+    if first == second:
         return {"exempt": first}
     halves = [
         _simulate(system, h, wages, benefit, exempt=pay)[0][benefit] for pay in exempt

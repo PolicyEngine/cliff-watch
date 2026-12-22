@@ -94,7 +94,7 @@ def test_schedule_2_every_step_and_either_side_of_limits(h, monkeypatch):
 
 def test_caps_minimum_and_nine_hour_transition():
     h = replace(EXAMPLE, hourly_wage=10, childcare_hours=[80], benefit="none")
-    wages = [0, 8 * 520, 9 * 520 - 1, 9 * 520, 10 * 520, 20.5 * 520, 60 * 520]
+    wages = [0, 8 * 520, 9 * 520 - 1, 9 * 520, 10 * 520, 10_660, 60 * 520]
     payments = childcare.annual_payments(h, wages, {"none": [w / 52 for w in wages]})[
         "none"
     ]

@@ -38,6 +38,11 @@ KiwiSaver and student loans.
 `weekly_rent` is rent only. The Accommodation Supplement counts 62% of board,
 so entering board here would overstate it.
 
+Send `partner_wages` and `cash_assets` in whole dollars. `hourly_wage`,
+`weekly_rent`, `childcare_hourly_fee`, `partner_hours` and `childcare_hours` can
+have two decimal places. The tax model stores numbers in 32 bits, and finer
+inputs could round across a threshold.
+
 The service refuses these households with a 400 and a plain sentence:
 
 - anyone aged 65 or over, because NZ Super isn't included
@@ -45,6 +50,8 @@ The service refuses these households with a 400 and a plain sentence:
 - Sole Parent Support if the parent is under 20, or the youngest child is 14 or older
 - a main benefit if a birth in the year would change it, for a couple's first child or a
   single parent with no child aged 1 to 13
+- any figure with more decimal places than those above, an hourly wage over $1,000, or
+  partner wages over $1,000,000
 - more than 2,500 pay points times children in paid care
 
 ## Refresh Axiom

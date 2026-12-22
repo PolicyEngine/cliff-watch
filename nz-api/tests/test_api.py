@@ -215,9 +215,9 @@ def test_birth_that_changes_the_benefit(benefit, adults, children, status):
 
 def test_costs_use_paid_hours_even_above_the_subsidy_cap():
     h = replace(
-        EXAMPLE, weekly_rent=1500 * 12 / 52, child_ages=[0, 2], childcare_hours=[80, 60]
+        EXAMPLE, weekly_rent=346.15, child_ages=[0, 2], childcare_hours=[80, 60]
     )
-    assert household_costs(h) == {"rent": 18000, "childcare": 46800}
+    assert household_costs(h) == {"rent": 17999.8, "childcare": 46800}
 
 
 def test_input_limits():
