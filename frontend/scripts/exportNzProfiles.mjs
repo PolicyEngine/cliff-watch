@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
  * Export 9 canonical precomputed New Zealand household profiles from the
- * verified 789e139 checkpoint fixture into a compact, deterministic static JSON
+ * calculator’s checkpoint fixture into a compact, deterministic static JSON
  * (`frontend/src/data/nzProfiles.json`) for the zero-API `/cliffwatch/nz` preview.
  *
  * Usage:
- *   node frontend/scripts/exportNzProfiles.mjs [path/to/789e139.json.gz]
+ *   node frontend/scripts/exportNzProfiles.mjs [path/to/checkpoint.json.gz]
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { gunzipSync } from 'node:zlib'
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url))
-const defaultInput = '/Users/maxghenis/reviews/nz-hub/jobs/cliffwatch-nz-1215/app-childcare/tests/789e139.json.gz'
+const defaultInput = '/Users/maxghenis/reviews/nz-hub/jobs/cliffwatch-nz-1215/app-childcare/tests/checkpoint.json.gz'
 const outputPath = path.resolve(scriptDir, '../src/data/nzProfiles.json')
 
 const round = (value) => Math.round((Number(value) || 0) * 100) / 100
