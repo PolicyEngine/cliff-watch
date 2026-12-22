@@ -140,7 +140,14 @@ function NzChartNotes({ profile }) {
         For a sole parent on a main benefit who pays for childcare, we assume Work and Income ignores up to NZ$20 a week of the pay that goes on fees the Childcare Subsidy doesn’t cover (Social Security Act 2018, Schedule 4). Work and Income decides whether to do this.
       </p>
       <p>
-        Hours rise with pay at Adult 1’s hourly wage ({formatNzd(profile.household.hourly_wage)}/h). We divide annual pay by 52 and by this wage for the hours tests. For family credits, children are assumed born on 1 October in the year implied by their age; for an infant aged 0 on 31 March 2027, we count 26 weeks of that child’s fees, Childcare Subsidy, and FamilyBoost (October–March).
+        Hours rise with pay at Adult 1’s hourly wage ({formatNzd(profile.household.hourly_wage)}/h). We divide annual pay by 52 and by this wage for the hours tests. For family credits, children are assumed born on 1 October in the year implied by their age; for an infant aged 0 on 31 March 2027, we count 26 weeks of that child’s fees, Childcare Subsidy, and FamilyBoost (October–March), and count the child for the Accommodation Supplement for the same half of the year.
+      </p>
+      <p>
+        <strong>What we assume:</strong>{' '}
+        The children live with the household all year. Nobody receives child support or paid parental leave, and the home isn’t public housing. When a parent works under 9 hours a week, we count up to 9 hours of Childcare Subsidy; a child in 20 Hours ECE usually can’t get it. Work and Income can round weekly childcare hours up to a whole hour and count lunch breaks as work, which we don’t do. It also rounds the rent threshold for the Accommodation Supplement, so some amounts here are NZ$1 a week low.
+      </p>
+      <p>
+        The In-Work Tax Credit includes a temporary NZ$50 a week. It ends on 31 March 2027, or earlier if the price of 91 petrol stays below NZ$3 a litre for four weeks in a row.
       </p>
       <p>
         Under Schedule 2 of the Social Security Regulations 2018, the weekly pre-tax income limits for the Childcare Subsidy are NZ$1,131, NZ$2,060, NZ$2,232, and NZ$2,404 for one child; NZ$1,301, NZ$2,370, NZ$2,557, and NZ$2,748 for two; and NZ$1,457, NZ$2,644, NZ$2,868, and NZ$3,091 for three or more. The hourly rate starts at NZ$6.72 and steps down to NZ$5.36, NZ$3.75, NZ$2.09, and zero at those limits, capped at the hourly fee.

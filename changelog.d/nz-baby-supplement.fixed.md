@@ -1,0 +1,1 @@
+Count a baby for the Accommodation Supplement from 1 October, when the page assumes the baby is born, not from 1 April. This changes two New Zealand sample households: one showed up to NZ$34 a week too much and the other up to NZ$10.50 too little. The notes now list more of what the figures assume. The cliff report now says what the smaller falls in net income add up to.

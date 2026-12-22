@@ -164,6 +164,16 @@ describe('New Zealand CliffWatch preview (/nz)', () => {
     expect(host.textContent).toContain('NZ$67,650 to NZ$67,750/yr')
     expect(host.textContent).toContain('NZ$829/yr')
 
+    // A household with no reported cliff still says how much it loses gradually
+    const soleCard = [...host.querySelectorAll('.nz-profile-card')].find((btn) =>
+      btn.textContent.includes('Sole parent, no paid childcare'),
+    )
+    await act(async () => {
+      soleCard.click()
+    })
+    expect(host.textContent).toContain('No cliff is large enough to report.')
+    expect(host.textContent).toContain('from NZ$79,000 to NZ$88,000 of wages, net income falls by NZ$729 a year in all')
+
     // Switch to smooth profile (single) and confirm no-cliffs message & coarse increment label
     const singleCard = [...host.querySelectorAll('.nz-profile-card')].find((btn) =>
       btn.textContent.includes('Single adult, no children'),
@@ -172,7 +182,7 @@ describe('New Zealand CliffWatch preview (/nz)', () => {
       singleCard.click()
     })
     expect(window.location.search).toBe('?profile=single')
-    expect(host.textContent).toContain('No cliffs detected at this resolution.')
+    expect(host.textContent).toContain('No drops at the wages we checked.')
     expect(host.textContent).toContain('Calculated in NZ$500/year increments.')
 
     // Still zero fetch calls across all switches and no NZ-only breakdown/comparison UI
