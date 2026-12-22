@@ -1,0 +1,1 @@
+Count the NZ$20 a week of pay that Work and Income can ignore when a sole parent on a main benefit spends it on childcare. The three New Zealand sample households it covers showed up to NZ$14 a week too little Sole Parent Support.

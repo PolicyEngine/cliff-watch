@@ -116,6 +116,29 @@ export function hydrateNzProfileSeries(profileOrId) {
   return hydrated
 }
 
+/**
+ * The run of consecutive pay steps, none of them a reported cliff, over which net income falls the most.
+ * Each step's fall is small, but together they can cost more than a cliff.
+ */
+export function largestGradualFall(points = [], cliffs = []) {
+  const reported = new Set(cliffs.map((cliff) => cliff.endIncomeAnnual))
+  let run = null
+  let largest = null
+  for (let i = 1; i < points.length; i += 1) {
+    const drop = points[i - 1].net_resources - points[i].net_resources
+    if (drop <= 0 || reported.has(points[i].earned_income)) {
+      run = null
+    } else {
+      run = run || { startIncomeAnnual: points[i - 1].earned_income, dropAnnual: 0, steps: 0 }
+      run.endIncomeAnnual = points[i].earned_income
+      run.dropAnnual += drop
+      run.steps += 1
+      if (!largest || run.dropAnnual > largest.dropAnnual) largest = { ...run }
+    }
+  }
+  return largest
+}
+
 export function readNzProfileIdFromSearch(search = '') {
   const params = new URLSearchParams(search || '')
   const raw = params.get('profile')
