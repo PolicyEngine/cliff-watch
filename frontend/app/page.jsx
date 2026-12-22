@@ -1,4 +1,5 @@
 import ClientApp from "./ClientApp";
+import { moveHouseholdOutOfQuery } from "../src/utils/urlState.js";
 
 const CANONICAL_URL = "https://policyengine.org/cliffwatch";
 const OG_IMAGE = "https://policyengine.org/cliffwatch/cliffwatch-og.png";
@@ -106,6 +107,7 @@ const usJsonLd = {
 export default function Page() {
   return (
     <>
+      <script dangerouslySetInnerHTML={{ __html: `(${moveHouseholdOutOfQuery})()` }} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(usJsonLd) }}

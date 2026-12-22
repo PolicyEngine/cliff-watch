@@ -1,0 +1,1 @@
+Stop sending the household you enter on the US page to Google Analytics. The page kept it in the part of its address that Analytics records. It now goes after the `#`, which Analytics leaves out. Older share links still open.

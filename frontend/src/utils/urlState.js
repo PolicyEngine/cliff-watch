@@ -211,18 +211,44 @@ export function decodeInputs(search) {
   return Object.keys(decoded).length ? decoded : null
 }
 
+// The household goes after the # in the address. Browsers never send that part to
+// a server or to the next page, and Google Analytics leaves it out. It does
+// record the ? part, where older links keep the household.
+//
+// Moves an older link's household after the #. Campaign tags stay, because
+// Analytics needs them. The page runs this as an inline script before Analytics
+// loads, so it can't use anything outside itself.
+export function moveHouseholdOutOfQuery() {
+  const { search, pathname, hash } = window.location
+  const campaign = new URLSearchParams()
+  const household = new URLSearchParams()
+  new URLSearchParams(search).forEach((value, key) => {
+    const kept = /^(utm_\w+|gclid|gbraid|wbraid|dclid|fbclid|_gl)$/.test(key) ? campaign : household
+    kept.append(key, value)
+  })
+  if (!household.toString()) return
+  // A newer link already has its household after the #. Anything else in the
+  // query, such as a newsletter's own tag, must not replace it.
+  const current = new URLSearchParams(hash.slice(1))
+  const moved = current.has('s') || current.has('p') ? current : household
+  const query = campaign.toString()
+  // Analytics can wrap history.replaceState, which would show it the old address.
+  window.History.prototype.replaceState.call(
+    window.history, window.history.state, '', `${pathname}${query && `?${query}`}#${moved}`)
+}
+
+export const readHouseholdParams = () => window.location.hash.replace(/^#/, '')
+
 export function buildShareUrl(inputs, sample) {
   const encoded = encodeInputs(inputs, sample)
   const { origin, pathname } = window.location
-  return encoded ? `${origin}${pathname}?${encoded}` : `${origin}${pathname}`
+  return encoded ? `${origin}${pathname}#${encoded}` : `${origin}${pathname}`
 }
 
 export function syncUrlToInputs(inputs, sample) {
   if (typeof window === 'undefined') return
   const encoded = encodeInputs(inputs, sample)
-  const next = encoded ? `${window.location.pathname}?${encoded}` : window.location.pathname
-  const current = `${window.location.pathname}${window.location.search}`
-  if (next !== current) {
-    window.history.replaceState(null, '', next)
-  }
+  if (encoded === readHouseholdParams()) return
+  const { pathname, search } = window.location
+  window.history.replaceState(null, '', pathname + search + (encoded && `#${encoded}`))
 }
