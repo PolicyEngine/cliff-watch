@@ -20,8 +20,11 @@ class Scenario:
     childcare: list[CareYear] | None
 
 
-def situation(household, wages, benefit, fees=None, exempt=None, status=None):
-    """Core preserves insertion order. Each block is adults first, then children."""
+def situation(household, wages, benefit, fees=None, exempt=None, grant=None):
+    """Core preserves insertion order. Each block is adults first, then children.
+
+    `grant` sets the year's main benefit, for when the two halves of the year pay different amounts.
+    """
     h = household
     data = {entity.plural: {} for entity in NewZealandTaxBenefitSystem.entities}
     couple = len(h.adult_ages) == 2
@@ -63,9 +66,12 @@ def situation(household, wages, benefit, fees=None, exempt=None, status=None):
                     accommodation_supplement_area=h.area,
                     accommodation_supplement_weekly_costs=h.weekly_rent,
                     accommodation_supplement_cash_assets=h.cash_assets,
-                    accommodation_supplement_beneficiary_status=status
-                    or ("BENEFICIARY" if sole else "AUTOMATIC"),
+                    accommodation_supplement_beneficiary_status="BENEFICIARY"
+                    if sole
+                    else "AUTOMATIC",
                 )
+                if grant is not None:
+                    inputs[benefit] = grant[i]
             data["people"][person] = {key: {PERIOD: val} for key, val in inputs.items()}
         for person, age in zip(children, h.child_ages):
             data["people"][person] = {"age": {PERIOD: age}}
@@ -105,11 +111,11 @@ def weekly_income(wages, partner_wages, lines, benefit_tax):
     ) / 52
 
 
-def _simulate(system, household, wages, benefit, exempt=None, status=None):
+def _simulate(system, household, wages, benefit, **claim):
     h = household
     sim = Simulation(
         tax_benefit_system=system,
-        situation=situation(h, wages, benefit, exempt=exempt, status=status),
+        situation=situation(h, wages, benefit, **claim),
     )
     n = len(wages)
 
@@ -144,9 +150,10 @@ def _simulate(system, household, wages, benefit, exempt=None, status=None):
     return lines, income
 
 
-def _familyboost(system, h, wages, benefit, fees, exempt):
+def _familyboost(system, h, wages, benefit, fees, claim):
     sim = Simulation(
-        tax_benefit_system=system, situation=situation(h, wages, benefit, fees, exempt)
+        tax_benefit_system=system,
+        situation=situation(h, wages, benefit, fees, **claim),
     )
     credit = np.asarray(
         sim.calculate("familyboost_tax_credit", PERIOD), dtype=np.float64
@@ -162,10 +169,8 @@ def childcare_exemption(h, wages, payments):
     the parent works:
     https://map.workandincome.govt.nz/map/income-support/main-benefits/sole-parent-support/childcare-cost-income-exemption-01.html
     A baby starts care half way through the year, so April to September and October to March
-    come back separately. The model takes one weekly amount, so callers average the two for the
-    year, which puts the benefit within $3.50 a week of doing each half on its own. The higher
-    benefit can't change the subsidy: Sole Parent Support ends at $977 of
-    weekly pay, below the subsidy's first income limit of $1,131.
+    come back separately. The higher benefit can't change the subsidy: Sole Parent Support ends
+    at $977 of weekly pay, below the subsidy's first income limit of $1,131.
     """
     older_hours, all_hours = weekly_hours_by_half(h)
 
@@ -187,6 +192,25 @@ def childcare_exemption(h, wages, payments):
     ).T
 
 
+def claim_for_year(system, h, wages, benefit, exempt):
+    """The main benefit for the year, from the pay ignored for childcare in each half.
+
+    The income test runs on each half, since an average can fall on the wrong side of a threshold. The
+    year's tax and credits then use what both halves pay.
+
+    If only one half pays, that's at most $14 a week for 26 weeks. Claiming it would cost the In-Work Tax
+    Credit for those weeks, which is far more, so the household counts as off the benefit all year.
+    """
+    first, second = exempt
+    if np.array_equal(first, second):
+        return {"exempt": first}
+    halves = [
+        _simulate(system, h, wages, benefit, exempt=pay)[0][benefit] for pay in exempt
+    ]
+    both = np.minimum(*halves) > 0
+    return {"grant": np.where(both, np.mean(halves, axis=0), 0)}
+
+
 def before_birth(h, benefit):
     """The same household from April to September, without its baby or the baby's care."""
     older = [
@@ -202,23 +226,19 @@ def before_birth(h, benefit):
     )
 
 
-def baby_from_october(system, h, wages, benefit, lines, exempt=None):
+def baby_from_october(system, h, wages, benefit, lines, **claim):
     """Count a baby for the Accommodation Supplement only from birth, as the tax credits do.
 
     A birth changes the supplement from the day it happens:
     https://map.workandincome.govt.nz/map/income-support/extra-help/accommodation-supplement/changes-and-reviews-accommodation-supplement/change-in-family-circumstances-01.html
-    A first child also changes the main benefit, so HouseholdInput refuses a benefit when every
-    child is a baby.
+    HouseholdInput refuses a main benefit if the birth would change it.
 
-    `exempt` is the pay ignored for childcare from April to September. It can keep a parent on
+    `claim` holds the pay ignored for childcare from April to September. It can keep a parent on
     the benefit at pay that would otherwise end it, and the supplement ignores a beneficiary's pay.
-    Where the benefit has ended in that half, AUTOMATIC gives the supplement for someone off a benefit.
     """
     if 0 not in h.child_ages:
         return
-    before, _ = _simulate(
-        system, before_birth(h, benefit), wages, benefit, exempt, status="AUTOMATIC"
-    )
+    before, _ = _simulate(system, before_birth(h, benefit), wages, benefit, **claim)
     lines["accommodation_supplement"] = (
         lines["accommodation_supplement"] + before["accommodation_supplement"]
     ) / 2
@@ -235,16 +255,15 @@ def calculate_benefits(
     }
     payments = {}
     benefit = household.benefit
-    exempt = before_october = None
+    claim, before_october = {}, {}
     if any(household.childcare_hours):
         incomes = {name: income for name, (_, income) in scenarios.items()}
         payments = annual_payments(household, wages, incomes)
         if benefit != "none" and len(household.adult_ages) == 1:
-            before_october, after = childcare_exemption(
-                household, wages, payments[benefit]
-            )
-            exempt = (before_october + after) / 2
-            scenarios[benefit] = _simulate(system, household, wages, benefit, exempt)
+            exempt = childcare_exemption(household, wages, payments[benefit])
+            claim = claim_for_year(system, household, wages, benefit, exempt)
+            before_october = {"exempt": exempt[0]}
+            scenarios[benefit] = _simulate(system, household, wages, benefit, **claim)
 
     results = {}
     for name, (lines, _) in scenarios.items():
@@ -254,7 +273,7 @@ def calculate_benefits(
             wages,
             name,
             lines,
-            before_october if name == benefit else None,
+            **(before_october if name == benefit else {}),
         )
         years = payments.get(name)
         if years is not None:
@@ -266,7 +285,7 @@ def calculate_benefits(
                 wages,
                 name,
                 remaining,
-                exempt if name == benefit else None,
+                claim if name == benefit else {},
             )
         else:
             lines["childcare_subsidy"] = np.zeros(len(wages))

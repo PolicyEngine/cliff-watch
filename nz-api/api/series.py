@@ -4,6 +4,7 @@ from api._shared import JsonErrors, handle_options, read_json_body, respond, ser
 
 
 class handler(JsonErrors, BaseHTTPRequestHandler):
+    allowed = "POST"
     do_OPTIONS = handle_options
 
     def do_POST(self) -> None:

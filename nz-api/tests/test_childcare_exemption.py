@@ -131,19 +131,83 @@ def gross(net):
     return net / 0.895 if net <= 15_600 * 0.895 else 15_600 + (net - 13_962) / 0.825
 
 
-def test_baby_starts_care_half_way_through_the_year():
-    h = HouseholdInput(
-        [30],
-        [0, 7],
-        35,
-        600,
-        1,
-        0,
-        "sole_parent_support",
-        childcare_hours=[30, 0],
-        childcare_hourly_fee=9,
-    )
-    ((pay, week),) = weeks(h, [15])
-    assert week["sole_parent_support"] == pytest.approx(
-        (benefit_by_hand(pay, 0) + benefit_by_hand(pay, 20)) / 2, abs=0.02
-    )
+# A sole parent with a baby in care from October and a 7-year-old who isn't in care, so only the
+# second half of the year has childcare costs.
+BABY_IN_CARE = HouseholdInput(
+    [30],
+    [0, 7],
+    35,
+    600,
+    1,
+    0,
+    "sole_parent_support",
+    childcare_hours=[30, 0],
+    childcare_hourly_fee=9,
+)
+# Either side of $160, $250 and the end of the benefit in each half, with and without the $20
+EDGES = [150, 160, 165, 170, 180, 185, 249, 251, 265, 270, 275, 525, 940, 954, 956]
+
+
+@pytest.mark.parametrize("benefit", ["sole_parent_support", "jobseeker_support"])
+def test_each_half_has_its_own_income_test(benefit):
+    h = replace(BABY_IN_CARE, benefit=benefit)
+    for pay, week in weeks(h, [edge / h.hourly_wage for edge in EDGES]):
+        first, second = (benefit_by_hand(pay, exempt, benefit) for exempt in (0, 20))
+        assert first > 0
+        assert week[benefit] == pytest.approx((first + second) / 2, abs=0.02), pay
+
+
+def test_benefit_that_crosses_the_first_threshold_in_one_half():
+    """$170 a week: $518.52 for 26 weeks, then $521.52. Averaging the $20 first would give $521.52 all year."""
+    (point,) = calculate_points(BABY_IN_CARE, [8_840])
+    assert point["on_benefit"]
+    assert point["sole_parent_support"] == pytest.approx(27_041.04, abs=0.01)
+
+
+def test_nobody_claims_a_benefit_that_ends_for_half_the_year():
+    """From about $956 to $977 a week, only October to March pays any benefit: $14 a week at most.
+
+    Claiming it would cost the In-Work Tax Credit for those 26 weeks, which is worth more than
+    that $14 and the larger Accommodation Supplement together.
+    """
+    for pay in (49_750, 50_440, 50_750):
+        assert benefit_by_hand(pay / 52, 0) == 0 < benefit_by_hand(pay / 52, 20) <= 14
+        (point,) = calculate_points(BABY_IN_CARE, [pay])
+        off = point["without_benefit"]
+        assert point["receiving"] == off
+        assert off["sole_parent_support"] == 0 and not point["on_benefit"]
+        # On a benefit, the supplement ignores pay. Off it, 25c goes for each dollar over $906.
+        supplement = math.ceil(0.25 * (pay / 52 - 906))
+        assert off["in_work_tax_credit"] / 2 > 26 * (14 + supplement)
+
+
+def test_a_supplied_benefit_changes_nothing_else():
+    """Setting the benefit's amount gives the lines that the model gets when it works out the same amount."""
+    from policyengine_nz import NewZealandTaxBenefitSystem
+
+    system, wages = NewZealandTaxBenefitSystem(), [0, 8_840, 20_000, 45_000]
+    for benefit in ("sole_parent_support", "jobseeker_support"):
+        for h in (
+            replace(BABY_IN_CARE, benefit=benefit),
+            replace(TWO, benefit=benefit),
+        ):
+            lines, income = model._simulate(system, h, wages, benefit)
+            again, same = model._simulate(
+                system, h, wages, benefit, grant=lines[benefit]
+            )
+            assert {k: v.tolist() for k, v in again.items()} == {
+                k: v.tolist() for k, v in lines.items()
+            }
+            assert same.tolist() == income.tolist()
+
+
+def test_receiving_line_ends_with_the_benefit():
+    """No winter payment or on-benefit supplement outlasts the benefit, with or without a baby."""
+    for h in (EXAMPLE, TWO, BABY_IN_CARE):
+        for point in calculate_points(h, [30_000, 60_000]):
+            on = point["receiving"]
+            if point["earned_income"] == 30_000:
+                assert on["sole_parent_support"] > 0 and on["winter_energy_payment"] > 0
+            else:
+                assert on == point["without_benefit"]
+                assert on["winter_energy_payment"] == 0

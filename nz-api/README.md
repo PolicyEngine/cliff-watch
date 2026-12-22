@@ -22,6 +22,7 @@ Use `GET /api/metadata` and `POST /api/series` at `http://127.0.0.1:8000`.
 Send a JSON object with `household` and optional `min_earned_income`,
 `max_earned_income` and `step`. Only the first adult’s wages vary. Each point
 shows the better of the two scenarios, keeping a paid benefit on a tie.
+Once the benefit ends, `receiving` is the same as `without_benefit`.
 Subtract `household_costs` from `net_resources` once for income after costs.
 
 Enter paid `childcare_hours` in the same order as `child_ages`, excluding
@@ -29,7 +30,9 @@ Enter paid `childcare_hours` in the same order as `child_ages`, excluding
 under five at year end. It assumes work and paid care overlap, uses the shorter
 working week for couples, and counts 26 weeks for a baby. For sole parents,
 up to $20 per week in childcare fees after subsidy can be exempt from the
-main benefit income test. The calculator omits travel,
+main benefit income test. That test runs separately for each half of the
+year when a baby's care starts in October. A benefit that would last only
+half the year counts as not claimed. The calculator omits travel,
 KiwiSaver and student loans.
 
 `weekly_rent` is rent only. The Accommodation Supplement counts 62% of board,
@@ -40,7 +43,8 @@ The service refuses these households with a 400 and a plain sentence:
 - anyone aged 65 or over, because NZ Super isn't included
 - Jobseeker Support if either adult is 18 or 19
 - Sole Parent Support if the youngest child is 14 or older
-- a main benefit if the only children are babies
+- a main benefit if a birth in the year would change it, for a couple's first child or a
+  single parent with no child aged 1 to 13
 - more than 2,500 pay points times children in paid care
 
 ## Refresh Axiom
@@ -74,5 +78,6 @@ Rebuild the saved results, and explain every difference before you commit them.
 OMP_NUM_THREADS=1 uv run --no-sync python -m tests.make_checkpoint
 ```
 
-The older `789e139.json.gz` fixture predates two corrections: the childcare
-exemption, and counting a baby for the Accommodation Supplement only from birth.
+The older `789e139.json.gz` fixture predates three corrections: the childcare
+exemption, counting a baby for the Accommodation Supplement only from birth, and
+ending a benefit's other effects on the `receiving` line when the benefit ends.

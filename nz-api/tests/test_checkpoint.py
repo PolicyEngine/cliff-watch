@@ -38,6 +38,29 @@ def test_checkpoint_households():
     ]
 
 
+# Adult 1's pay at the start of each saved cliff window, which has 11 points.
+WINDOWS = {
+    "example": [58250, 106750, 115750],
+    "two": [67250],
+    "three": [75250],
+    "partners": [38250, 86750, 95750, 104750],
+    "review": [67250],
+    "baby": [26750, 35750, 44750],
+    "sibling": [58250, 67250, 106750, 115750],
+    "capped": [106750, 115750],
+}
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_checkpoint_covers_the_grid_and_every_cliff_window(name):
+    pays = [point["earned_income"] for point in CASES[name]["series"]["data"]]
+    assert pays == list(range(0, 120_001, 500))
+    extra = [point["earned_income"] for point in CASES[name]["extra"]]
+    assert extra == [
+        start + 100 * i for start in WINDOWS.get(name, []) for i in range(11)
+    ]
+
+
 def as_wire(result):
     # JSON represents each scenario independently even when the model reuses
     # one dict for both keys in the absence of a named benefit.
@@ -80,6 +103,10 @@ def test_matches_checkpoint(name, monkeypatch):
         check_points(extra, case["extra"], h)
 
 
+def paid(row):
+    return row["jobseeker_support"] > 0 or row["sole_parent_support"] > 0
+
+
 def without_costs(points):
     return [
         {
@@ -109,13 +136,17 @@ def test_exemption_changes_only_sole_parents_who_pay_for_childcare(name):
     if name in BABIES:
         return
     if name not in EXEMPT:
-        # The older file's main row doesn't switch when the benefit stops paying.
-        for line in ("receiving", "without_benefit"):
-            assert [p[line] for p in after] == [p[line] for p in before]
+        for old, new in zip(before, after, strict=True):
+            assert new["without_benefit"] == old["without_benefit"]
+            # The older file kept a benefit's other effects after the benefit ended.
+            line = "receiving" if paid(new["receiving"]) else "without_benefit"
+            assert new["receiving"] == old[line]
         return
     changed = 0
     for old, new in zip(before, after, strict=True):
         assert new["without_benefit"] == old["without_benefit"]
+        if not paid(new["receiving"]):
+            assert new["receiving"] == new["without_benefit"]
         gain = (
             new["receiving"]["sole_parent_support"]
             - old["receiving"]["sole_parent_support"]

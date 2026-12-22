@@ -16,6 +16,7 @@ ARTIFACT = HERE / "childcare.compiled.json"
 RECEIPT = HERE / "childcare.receipt.json"
 DEFAULT_ENGINE = HERE / "bin" / "axiom-rules-engine"
 REVISION = "7ec7e7c85572564649d4687dd6e8df6f09af5474"
+# When the last batch must finish, which leaves the rest of the 60 seconds for tax.
 ENGINE_SECONDS = 45
 BATCH = 1_000  # Each case returns about 12 kB, most of it explanation
 MODULE = "nz/regulations/social_security/childcare_assistance/core.yaml"
@@ -132,7 +133,7 @@ def scalar(value):
     return {"kind": "decimal", "value": format(Decimal(repr(float(value))), "f")}
 
 
-def run_cases(cases, seconds=ENGINE_SECONDS):
+def run_cases(cases, deadline):
     engine = verified_engine()
     inputs, queries = [], []
     for key, case in cases.items():
@@ -158,12 +159,16 @@ def run_cases(cases, seconds=ENGINE_SECONDS):
         "dataset": {"inputs": inputs, "relations": []},
         "queries": queries,
     }
+    body = json.dumps(request, allow_nan=False).encode()
+    seconds = deadline - time.monotonic()
+    if seconds <= 0:
+        raise ChildcareTimeout("The Childcare Subsidy engine timed out.")
     try:
         raw = subprocess.check_output(
             [engine, "run-compiled", "--artifact", ARTIFACT],
-            input=json.dumps(request, allow_nan=False).encode(),
+            input=body,
             stderr=subprocess.PIPE,
-            timeout=max(seconds, 0.001),
+            timeout=seconds,
             env={"RAYON_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"},
         )
         return json.loads(raw)
@@ -219,7 +224,7 @@ def weekly_care(cases):
     keys = list(cases)
     for start in range(0, len(keys), BATCH):
         batch = {key: cases[key] for key in keys[start : start + BATCH]}
-        response = run_cases(batch, deadline - time.monotonic())
+        response = run_cases(batch, deadline)
         try:
             if response["metadata"]["actual_mode"] != "explain":
                 raise ValueError("Wrong mode")

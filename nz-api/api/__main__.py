@@ -4,17 +4,35 @@ from http.server import ThreadingHTTPServer
 
 from api import metadata, series
 
+ROUTES = {"/api/metadata": metadata.handler, "/api/series": series.handler}
+
 
 class LocalHandler(metadata.handler, series.handler):
+    """Answer each path as its own handler does on Vercel."""
+
+    @property
+    def allowed(self):
+        return ROUTES[self.path].allowed
+
+    def send_error(self, code, message=None, explain=None):
+        if code == 501 and self.path not in ROUTES:
+            code, message = 404, None
+        super().send_error(code, message, explain)
+
     def do_GET(self):
-        if self.path == "/api/metadata":
-            return super().do_GET()
-        self.send_error(404)
+        self.answer("GET")
 
     def do_POST(self):
-        if self.path == "/api/series":
-            return super().do_POST()
-        self.send_error(404)
+        self.answer("POST")
+
+    def answer(self, method):
+        route = ROUTES.get(self.path)
+        if route is None:
+            self.send_error(404)
+        elif route.allowed != method:
+            self.send_error(405)
+        else:
+            getattr(route, f"do_{method}")(self)
 
 
 if __name__ == "__main__":

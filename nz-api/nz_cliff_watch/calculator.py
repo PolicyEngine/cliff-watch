@@ -90,12 +90,18 @@ class HouseholdInput:
                 "Sole Parent Support ends when the youngest child turns 14. "
                 "Choose Jobseeker Support instead."
             )
-        # The birth changes which benefit a single parent gets, or a couple's
-        # rate. The benefits here count every child all year.
-        if self.benefit != "none" and self.child_ages and not any(self.child_ages):
+        # A first child changes a couple's rate. A baby changes which benefit a single
+        # parent gets, unless they already have a child under 14. The benefits here
+        # count every child all year.
+        older = [age for age in self.child_ages if age > 0]
+        if (
+            self.benefit != "none"
+            and 0 in self.child_ages
+            and (not older or (not couple and min(older) >= 14))
+        ):
             raise InputError(
-                "We can't model a main benefit yet when the only children are "
-                "babies, because the benefit changes when they are born."
+                "We can't model a main benefit yet for this family, because the "
+                "benefit changes when the baby is born."
             )
         number(self.hourly_wage, "hourly wage", minimum=0.01)
         number(self.area, "Accommodation Supplement area", minimum=1, integer=True)
@@ -222,10 +228,12 @@ def calculate_points(household, wages):
         )
     points = []
     for receiving, without in zip(on, off):
-        # The exporter's primary row is already off when the grant is zero.
+        # Once the benefit has ended, nothing that depends on it is paid either.
+        if not receiving.get(benefit):
+            receiving = without
         # Compare pre-cost balances. A tie keeps the original primary row.
         paid = (
-            receiving.get(benefit, 0) > 0
+            receiving is not without
             and receiving["net_resources"] >= without["net_resources"]
         )
         chosen = receiving if paid else without

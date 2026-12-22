@@ -177,9 +177,9 @@ def test_older_sibling_rate_changes_at_birth_in_one_request(monkeypatch):
     calls = []
     run = childcare.run_cases
 
-    def record(cases, seconds):
+    def record(cases, deadline):
         calls.append(len(cases))
-        return run(cases, seconds)
+        return run(cases, deadline)
 
     monkeypatch.setattr(childcare, "run_cases", record)
     wages = [58811, 58812, 60000, 67651, 67652]
@@ -221,23 +221,43 @@ def test_small_batches_give_the_same_answer(monkeypatch):
     calls = []
     run = childcare.run_cases
 
-    def record(cases, seconds):
-        calls.append((len(cases), seconds))
-        return run(cases, seconds)
+    def record(cases, deadline):
+        calls.append((len(cases), deadline))
+        return run(cases, deadline)
 
     monkeypatch.setattr(childcare, "run_cases", record)
     monkeypatch.setattr(childcare, "BATCH", 5)
     assert calculate_points(h, wages) == expected
-    sizes, seconds = zip(*calls, strict=True)
+    sizes, deadlines = zip(*calls, strict=True)
     assert len(sizes) > 2 and set(sizes[:-1]) == {5}
     # The batches share one time limit.
-    assert childcare.ENGINE_SECONDS >= seconds[0] > seconds[1] > seconds[-1] > 0
+    assert len(set(deadlines)) == 1
 
 
-def test_no_time_left_is_a_timeout():
-    case = childcare.facts(EXAMPLE, 0, 0, 2, 30, 1)
+def test_no_batch_starts_after_the_deadline(monkeypatch):
+    clock = [100.0]
+    left = []
+
+    def slow_engine(*args, timeout, **kwargs):
+        left.append(timeout)
+        clock[0] += 30
+        return b"{}"
+
+    def slow_json(value, **kwargs):
+        clock[0] += 10
+        return "{}"
+
+    monkeypatch.setattr(childcare.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(childcare.subprocess, "check_output", slow_engine)
+    monkeypatch.setattr(childcare.json, "dumps", slow_json)
+    case = {"case": childcare.facts(EXAMPLE, 0, 0, 2, 30, 1)}
+    deadline = clock[0] + childcare.ENGINE_SECONDS
+    childcare.run_cases(case, deadline)
+    # Preparing the request counts against the limit too.
+    assert left == [35]
     with pytest.raises(childcare.ChildcareTimeout):
-        childcare.run_cases({"case": case}, seconds=-1)
+        childcare.run_cases(case, deadline)
+    assert left == [35]
 
 
 def test_childcare_hours_follow_input_order():

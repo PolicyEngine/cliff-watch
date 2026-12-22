@@ -12,7 +12,7 @@ from dataclasses import replace
 import pytest
 
 from nz_cliff_watch import model
-from nz_cliff_watch.calculator import HouseholdInput, calculate_points
+from nz_cliff_watch.calculator import calculate_points
 from tests.families import BABY, SIBLING
 
 CASES = {"baby": BABY, "sibling": SIBLING}
@@ -100,26 +100,3 @@ def test_childcare_exemption_counts_before_birth_too():
     for point in calculate_points(h, [50_000, 50_500]):
         assert point["receiving"]["sole_parent_support"] > 0
         assert point["receiving"]["accommodation_supplement"] == 269 * 52
-
-
-def test_supplement_before_birth_when_the_benefit_ends_first():
-    """Without the baby's care, the benefit ends sooner from April to September.
-
-    A parent off the benefit in that half gets the supplement for someone off a benefit, which falls with
-    pay. One flag for the whole year would pay the full amount until the benefit ended in both halves.
-    """
-    h = HouseholdInput(
-        [40],
-        [7, 0, 7, 0],
-        60,
-        500,
-        4,
-        0,
-        "sole_parent_support",
-        childcare_hours=[0, 50, 0, 9],
-        childcare_hourly_fee=9,
-    )
-    below, above = (p["receiving"] for p in calculate_points(h, [49_700, 49_800]))
-    assert below["sole_parent_support"] > above["sole_parent_support"] > 0
-    lost = below["accommodation_supplement"] - above["accommodation_supplement"]
-    assert 0 < lost < 60 * 26

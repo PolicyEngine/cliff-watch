@@ -125,6 +125,8 @@ def test_every_line_matches_independent_simulations(h):
         wage = point["earned_income"]
         on = direct(h, wage, h.benefit)
         off = direct(h, wage, "none") if h.benefit != "none" else on
+        if not on.get(h.benefit):  # Nothing that depends on the benefit outlasts it.
+            on = off
         active = (
             on.get(h.benefit, 0) > 0 and on["net_resources"] >= off["net_resources"]
         )
@@ -142,6 +144,8 @@ def test_couple_wages_shares_and_single_claims():
     points = calculate_income_series(h, max_earned_income=60000, step=30000)["data"]
     for point in points:
         expected = direct(h, point["earned_income"], h.benefit)
+        if not expected["jobseeker_support"]:
+            expected = direct(h, point["earned_income"], "none")
         assert point["receiving"] == expected
     assert (
         points[0]["receiving"]["jobseeker_support"]
@@ -162,7 +166,8 @@ def test_seeded_households():
             benefit = "sole_parent_support"
         if benefit == "sole_parent_support" and min(children) >= 14:
             benefit = "jobseeker_support"
-        if children and not any(children):
+        older = [age for age in children if age]
+        if 0 in children and (not older or (not couple and min(older) >= 14)):
             benefit = "none"
         h = HouseholdInput(
             adult_ages=[rng.randrange(25, 60) for _ in range(1 + couple)],
@@ -287,7 +292,7 @@ def test_no_main_benefit_when_every_child_is_a_baby(h, benefit):
         family = replace(
             h, child_ages=babies, childcare_hours=[0] * len(babies), benefit="none"
         )
-        with pytest.raises(ValueError, match="babies"):
+        with pytest.raises(ValueError, match="when the baby is born"):
             replace(family, benefit=benefit)
     replace(h, child_ages=[0, 1], benefit=benefit)
 

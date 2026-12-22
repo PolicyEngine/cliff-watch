@@ -31,6 +31,7 @@ def http_response(request: bytes, handler=None):
     (handler or endpoint.handler)(sock, ("127.0.0.1", 0), None)
     headers, body = sock.output.getvalue().split(b"\r\n\r\n", 1)
     status = int(headers.split()[1])
+    assert (b"Allow: " in headers) == (status == 405)
     assert b"Access-Control-Allow-Origin: *" in headers
     if status == 204:
         assert b"Access-Control-Allow-Headers: Content-Type" in headers
@@ -125,8 +126,20 @@ def test_misspelled_options_are_refused(field):
     ],
 )
 def test_other_methods_get_the_usual_error(request_line):
-    status, _ = http_response(f"{request_line} HTTP/1.0\r\n\r\n".encode())
-    assert status == 405
+    from api.__main__ import LocalHandler
+
+    request = f"{request_line} HTTP/1.0\r\n\r\n".encode()
+    assert http_response(request) == http_response(request, LocalHandler)
+    assert http_response(request)[0] == 405
+
+
+def test_no_access_log(capfd):
+    for path in ("series", "metadata", "other"):
+        for method in ("GET", "POST", "PUT"):
+            http_response(f"{method} /api/{path}?rent=731 HTTP/1.0\r\n\r\n".encode())
+    malformed = b"GET /api/series?rent=731 a week HTTP/1.0\r\n\r\n"
+    assert http_response(malformed)[0] == 400
+    assert capfd.readouterr() == ("", "")
 
 
 def test_log_names_the_place_but_no_household_details(monkeypatch, caplog):
@@ -144,8 +157,45 @@ def test_log_names_the_place_but_no_household_details(monkeypatch, caplog):
 def test_local_server_refuses_other_paths():
     from api.__main__ import LocalHandler
 
-    for request in (b"GET /api/other", b"POST /other", b"GET /api/series"):
+    for request in (b"GET /api/other", b"POST /other", b"PUT /api/other"):
         assert http_response(request + b" HTTP/1.0\r\n\r\n", LocalHandler)[0] == 404
+
+
+def test_local_server_answers_both_routes():
+    from api.__main__ import LocalHandler
+
+    request = b"GET /api/metadata HTTP/1.0\r\n\r\n"
+    assert http_response(request, LocalHandler) == http_response(request)
+    body = json.dumps({"household": asdict(SINGLE), "max_earned_income": 0}).encode()
+    request = b"POST /api/series HTTP/1.0\r\nContent-Length: %d\r\n\r\n" % len(body)
+    assert http_response(request + body, LocalHandler)[0] == 200
+
+
+@pytest.mark.parametrize(
+    "benefit,adults,children,status",
+    [
+        ("sole_parent_support", [40], [0, 13], 200),
+        ("sole_parent_support", [40], [0, 14], 400),
+        ("jobseeker_support", [40], [0, 14], 400),
+        ("jobseeker_support", [40, 40], [0, 14], 200),
+        ("jobseeker_support", [40, 40], [0], 400),
+        ("none", [40], [0, 14], 200),
+    ],
+)
+def test_birth_that_changes_the_benefit(benefit, adults, children, status):
+    household = dict(
+        asdict(SINGLE),
+        adult_ages=adults,
+        partners=len(adults) == 2,
+        child_ages=children,
+        childcare_hours=[0] * len(children),
+        benefit=benefit,
+    )
+    body = json.dumps({"household": household, "max_earned_income": 0}).encode()
+    actual, response = post(body)
+    assert actual == status
+    if status == 400:
+        assert "when the baby is born" in response["error"]
 
 
 def test_costs_use_paid_hours_even_above_the_subsidy_cap():

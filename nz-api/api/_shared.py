@@ -78,6 +78,8 @@ def send(handler: BaseHTTPRequestHandler, status, body):
     handler.send_header("Cache-Control", "no-store")
     handler.send_header("X-Robots-Tag", "noindex")
     handler.send_header("Access-Control-Allow-Origin", "*")
+    if status == 405:
+        handler.send_header("Allow", f"{handler.allowed}, OPTIONS")
     handler.end_headers()
     if handler.command != "HEAD":
         handler.wfile.write(body)
@@ -86,9 +88,14 @@ def send(handler: BaseHTTPRequestHandler, status, body):
 class JsonErrors:
     """Answer methods a route doesn't have in the same form as every other error."""
 
+    def log_message(self, *args):
+        """Keep no access log. The first line of a request can hold what someone typed."""
+
     def send_error(self, code, message=None, explain=None):
         if code == 501:
-            code, message = 405, "Use GET for metadata and POST for series"
+            code = 405
+        if code == 405:
+            message = "Use GET for metadata and POST for series"
         body = json.dumps({"error": f"{message or 'Check the request'}."}).encode()
         send(self, code, body)
 
