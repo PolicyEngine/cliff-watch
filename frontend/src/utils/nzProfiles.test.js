@@ -11,6 +11,7 @@ import {
   NZ_PROFILES,
   getNzProfile,
   hydrateNzProfileSeries,
+  largestGradualFall,
   readNzProfileIdFromSearch,
 } from './nzProfiles.js'
 
@@ -18,6 +19,7 @@ const expectedByProfile = {
   example: {
     points: 274,
     hidden: 38,
+    gradual: [79000, 96000, 1416.50],
     zones: [
       [58750, 58850, 1284.22],
       [107050, 107150, 1441.70],
@@ -27,16 +29,19 @@ const expectedByProfile = {
   two: {
     points: 252,
     hidden: 55,
+    gradual: [79000, 88000, 728.50],
     zones: [[67650, 67750, 829.09]],
   },
   three: {
     points: 252,
     hidden: 38,
+    gradual: [31500, 43000, 201.25],
     zones: [[75750, 75850, 1156.93]],
   },
   partners: {
     points: 285,
     hidden: 30,
+    gradual: [79000, 93500, 776.25],
     zones: [
       [58750, 58850, 592.81],
       [107050, 107150, 637.99],
@@ -47,6 +52,7 @@ const expectedByProfile = {
   baby: {
     points: 274,
     hidden: 0,
+    gradual: null,
     zones: [
       [107050, 107150, 536.04],
       [116050, 116150, 771.15],
@@ -55,17 +61,18 @@ const expectedByProfile = {
   },
   sibling: {
     points: 285,
-    hidden: 51,
+    hidden: 43,
+    gradual: [79000, 96000, 1390.49],
     zones: [
       [58750, 58850, 647.74],
-      [67650, 67750, 595.72],
-      [107050, 107150, 753.94],
+      [67650, 67750, 621.72],
+      [107050, 107150, 727.94],
       [116050, 116150, 725.34],
     ],
   },
-  sole: { points: 241, hidden: 52, zones: [] },
-  single: { points: 241, hidden: 0, zones: [] },
-  couple: { points: 241, hidden: 37, zones: [] },
+  sole: { points: 241, hidden: 52, gradual: [79000, 88000, 728.50], zones: [] },
+  single: { points: 241, hidden: 0, gradual: null, zones: [] },
+  couple: { points: 241, hidden: 37, gradual: [79000, 93500, 1211.25], zones: [] },
 }
 
 describe('precomputed NZ profiles', () => {
@@ -107,6 +114,10 @@ describe('precomputed NZ profiles', () => {
       expect(
         report.zones.map((z) => [z.startIncomeAnnual, z.endIncomeAnnual, z.totalDropAnnual]),
       ).toEqual(expected.zones)
+      const gradual = largestGradualFall(points, report.cliffs)
+      expect(gradual && [
+        gradual.startIncomeAnnual, gradual.endIncomeAnnual, Math.round(gradual.dropAnnual * 100) / 100,
+      ]).toEqual(expected.gradual)
       for (const cliff of report.cliffs) {
         expect(cliff.material_cliff_drivers[0].label).toBe('Childcare Subsidy')
       }
@@ -143,7 +154,9 @@ describe('precomputed NZ profiles', () => {
     const ex36k = exampleChart.find((p) => p.earnings === 36000)
     const ex36500 = exampleChart.find((p) => p.earnings === 36500)
     const ex49500 = exampleChart.find((p) => p.earnings === 49500)
-    expect(ex36k).toMatchObject({ net: 27923.4, on_benefit: true, sole_parent_support: 9615.04, in_work_tax_credit: 0 })
+    // Pay is $692.31 a week. Work and Income ignores $20 of it for childcare, so Sole Parent Support is
+    // $521.52 - 30% of $90 - 70% of ($672.31 - $250) = $198.90 a week.
+    expect(ex36k).toMatchObject({ net: 28370.89, on_benefit: true, sole_parent_support: 10343.04, in_work_tax_credit: 0 })
     expect(ex36500).toMatchObject({ net: 32398.05, on_benefit: false, sole_parent_support: 0, in_work_tax_credit: 7670, minimum_family_tax_credit: 5399.5 })
     expect(ex49500).toMatchObject({ net: 37156.65, on_benefit: false, sole_parent_support: 0, in_work_tax_credit: 7670 })
     expect(exampleChart.find((p) => p.earnings === 50000)?.net).toBe(37376.5)
