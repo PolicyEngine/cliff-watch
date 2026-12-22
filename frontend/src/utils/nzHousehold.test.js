@@ -1,6 +1,7 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import {
+  benefitProblem,
   blankInputs,
   decodeNzHousehold,
   encodeNzHousehold,
@@ -37,7 +38,7 @@ test('shared households preserve ages, ordered childcare hours, cents and fracti
     adult_ages: fc.array(fc.integer({ min: 18, max: 64 }), { minLength: 1, maxLength: 2 }),
     children: fc.array(child, { maxLength: 6 }),
     hourly_wage: hundredths(1, 50_000),
-    weekly_rent: fc.integer({ min: 0, max: 400_000 }).map(monthly => monthly * 12 / 52),
+    weekly_rent: fc.oneof(hundredths(0, 10_000_000), hundredths(0, 43_333_333).map(monthly => monthly * 12 / 52)),
     area: fc.integer({ min: 1, max: 4 }),
     cash_assets: hundredths(0, 10_000_000),
     partner_wages: hundredths(0, 20_000_000),
@@ -74,6 +75,20 @@ test('drafts and inconsistent ages, hours or benefit choices cannot be shared', 
   const single = inputsFromProfile(getNzProfile('single'))
   expect(hasCompleteRequiredInputs({ ...single, benefit: 'sole_parent_support' })).toBe(false)
   expect(hasCompleteRequiredInputs({ ...single, childcare_hourly_fee: 9 })).toBe(false)
+})
+
+// The same families as test_birth_that_changes_the_benefit in the service's tests.
+test.each([
+  ['sole_parent_support', false, [0, 13], true],
+  ['sole_parent_support', false, [0, 14], false],
+  ['jobseeker_support', false, [0, 14], false],
+  ['jobseeker_support', true, [0, 14], true],
+  ['jobseeker_support', true, [0], false],
+  ['none', false, [0, 14], true],
+])('%s with partners %s and children %s can be modelled: %s', (benefit, partners, children, allowed) => {
+  const problem = benefitProblem({ partners, adult_ages: partners ? [40, 40] : [40], child_ages: children }, benefit)
+  if (allowed) expect(problem).toBeNull()
+  else expect(problem).toContain('changes when the baby is born')
 })
 
 test('a family at the supported limits can be shared', () => {
@@ -125,7 +140,7 @@ test.each([
   ['care', '80.1'], ['care', 'NaN'], ['fee', '0'], ['fee', '200.01'],
   ['benefit', 'sole_parent_support'], ['benefit', 'unknown'], ['partner', '0'],
   ['partner', '-20'], ['hours', '0'], ['hours', '0.001'], ['hours', '168.01'], ['area', '1.5'], ['area', '5'],
-  ['wage', '0.001'], ['wage', '25.001'], ['fee', '9.999'], ['partner', '20000.001'], ['assets', '0.005'], ['children', '0'], ['wage', 'Infinity'], ['rent', '100000.01'], ['rent', ''],
+  ['wage', '0.001'], ['rent', '450.005'], ['rent', '207.7315'], ['wage', '25.001'], ['fee', '9.999'], ['partner', '20000.001'], ['assets', '0.005'], ['children', '0'], ['wage', 'Infinity'], ['rent', '100000.01'], ['rent', ''],
   ['assets', '-1'], ['assets', '0x10'], ['max', '9999'], ['max', '1000001'], ['max', '20000.5'], ['max', '20000x'],
 ])('rejects a link with %s set to "%s"', (key, value) => {
   const params = new URLSearchParams(fragment.slice(1))

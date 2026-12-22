@@ -5,7 +5,7 @@ import { formatNzdAmount } from '../../utils/nzCurrency'
 import {
   CHART_MAX, DEFAULT_MAX_PAY, JOBSEEKER_MESSAGE, MAX_ADULT_AGE, MAX_DEPENDENTS, MAX_WEEKLY_RENT,
   MIN_ADULT_AGE, MIN_MAX_PAY, SENIOR_MESSAGE, benefitProblem, blankInputs, jobseekerRestricted,
-  needsPartnerHours,
+  monthlyFromWeekly, needsPartnerHours, weeklyFromMonthly,
 } from '../../utils/nzHousehold'
 import { AGE_FIVE_NOTE } from '../../utils/nzProfiles'
 
@@ -59,7 +59,7 @@ function AgeField({ person, adult, value, onChange }) {
           }} />
       </label>
       {invalid && <small id={`${id}-error`} className="form-field-error" role="alert">
-        {adult && value > max ? SENIOR_MESSAGE : `Enter a whole age from ${min} to ${max}.`}
+        {adult && value >= max + 1 ? SENIOR_MESSAGE : `Enter a whole age from ${min} to ${max}.`}
       </small>}
     </div>
   )
@@ -317,8 +317,8 @@ export default function NzInputPanel({ draft, onDraftChange, onCalculate, loadin
             </div>
             <CurrencyField id="weekly_rent" label="Household rent" unit={monthly ? '$/month' : '$/week'}
               step={0.01} max={monthly ? MAX_WEEKLY_RENT * 52 / 12 : MAX_WEEKLY_RENT}
-              value={cents(monthly ? draft.weekly_rent * 52 / 12 : draft.weekly_rent)}
-              onChange={n => change({ weekly_rent: monthly ? n * 12 / 52 : n })}
+              value={monthly ? monthlyFromWeekly(draft.weekly_rent) : cents(draft.weekly_rent)}
+              onChange={n => change({ weekly_rent: monthly ? weeklyFromMonthly(n) : n })}
               help="Used for the Accommodation Supplement. If you pay board, we can’t model it yet, because Work and Income counts only part of it."
               errorMessage={`Enter rent from zero to $100,000 a week or its monthly equivalent, ${TWO_DECIMALS}`} />
           </div>}

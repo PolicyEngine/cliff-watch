@@ -38,8 +38,11 @@ export function benefitProblem(inputs, benefit) {
     if (partners || !children.length) return 'Sole Parent Support is for single parents.'
     if (Math.min(...children) >= 14) return 'Sole Parent Support ends when the youngest child turns 14.'
   }
-  return children.length && children.every(age => age === 0)
-    ? "We can't model a main benefit yet when the only children are babies, because the benefit changes when they are born."
+  // A first child changes a couple's rate. A baby changes which benefit a single
+  // parent gets, unless they already have a child under 14.
+  const older = children.filter(age => age > 0)
+  return children.includes(0) && (!older.length || (!partners && Math.min(...older) >= 14))
+    ? "We can't model a main benefit yet for this family, because the benefit changes when the baby is born."
     : null
 }
 
@@ -47,8 +50,13 @@ export const needsPartnerHours = inputs => inputs.partners && inputs.child_ages.
 
 const inRange = (n, min, max = Infinity) => Number.isFinite(n) && n >= min && n <= max
 // The form shows cents, so an amount with more decimals would look different from
-// the one we send. Rent can have more, because we convert it from months to weeks.
-const inCents = n => Math.round(n * 100) / 100 === n
+// the one we send. Weekly rent can have more only if it came from a monthly amount
+// in cents. We keep those decimals so the form can show the same monthly amount.
+const cents = n => Math.round(n * 100) / 100
+const inCents = n => cents(n) === n
+export const weeklyFromMonthly = monthly => monthly * 12 / 52
+export const monthlyFromWeekly = weekly => cents(weekly * 52 / 12)
+const isWeeklyRent = n => inCents(n) || weeklyFromMonthly(monthlyFromWeekly(n)) === n
 const integerInRange = (n, min, max) => Number.isInteger(n) && inRange(n, min, max)
 
 // Form submissions and shared households must pass the same checks.
@@ -65,7 +73,7 @@ export function hasCompleteRequiredInputs(inputs) {
       || !integerInRange(inputs.maxPay, MIN_MAX_PAY, CHART_MAX)
       || !inRange(inputs.hourly_wage, 0.01)
       || ![inputs.hourly_wage, inputs.cash_assets, partner_wages, fee].every(inCents)
-      || !inRange(inputs.weekly_rent, 0, MAX_WEEKLY_RENT)
+      || !inRange(inputs.weekly_rent, 0, MAX_WEEKLY_RENT) || !isWeeklyRent(inputs.weekly_rent)
       || !inRange(inputs.cash_assets, 0)) return false
   if (!['none', 'jobseeker_support', 'sole_parent_support'].includes(benefit)
       || benefitProblem(inputs, benefit)) return false

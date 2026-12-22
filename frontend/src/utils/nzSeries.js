@@ -6,8 +6,10 @@ const UNAVAILABLE = 'The New Zealand calculator did not respond. Please try agai
 const INVALID_SERIES = 'The New Zealand calculator returned an incomplete chart. Please try again.'
 const RETRYABLE_STATUSES = [500, 502, 503]
 const FALLBACK_STEP = 2500
-// The service's limit on pay points times children in paid care.
+// The service's limits on pay points, and on pay points times children in paid care.
+const MAX_POINTS = 2001
 const MAX_CARE_POINTS = 2500
+const mostPoints = hours => Math.min(MAX_POINTS, Math.floor(MAX_CARE_POINTS / (hours.filter(Boolean).length || 1)))
 // Answers usually take a second or two. A cold start takes a few more.
 const REQUEST_TIMEOUT_MS = 30_000
 
@@ -107,12 +109,14 @@ async function requestSeries(baseUrl, body, signal) {
 
 // Large families with a very high chart maximum have to start with wider steps.
 export function needsWiderStep({ maxPay, childcare_hours: hours }) {
-  const points = Math.ceil(maxPay / NZ_METADATA.step) + 1
-  return points * hours.filter(Boolean).length > MAX_CARE_POINTS
+  return Math.ceil(maxPay / NZ_METADATA.step) + 1 > mostPoints(hours)
 }
 
 export async function calculateNzSeries(baseUrl, inputs, { signal, onCoarse } = {}) {
   const { maxPay, ...household } = inputs
+  // The page shows weekly rent in cents, so send that and not the longer number
+  // that a monthly rent converts to.
+  household.weekly_rent = cents(household.weekly_rent)
   const request = ({ minEarnedIncome, maxEarnedIncome = maxPay, step = NZ_METADATA.step } = {}) =>
     requestSeries(baseUrl, {
       household,
@@ -120,6 +124,18 @@ export async function calculateNzSeries(baseUrl, inputs, { signal, onCoarse } = 
       max_earned_income: maxEarnedIncome,
       step,
     }, signal)
+
+  // Cliffs close together share one window, which can be too long for one request.
+  const refineWindow = async ({ minEarnedIncome, maxEarnedIncome, step }) => {
+    const span = (mostPoints(household.childcare_hours) - 1) * step
+    const parts = []
+    for (let start = minEarnedIncome; start < maxEarnedIncome; start += span) {
+      parts.push(request({
+        minEarnedIncome: start, maxEarnedIncome: Math.min(start + span, maxEarnedIncome), step,
+      }))
+    }
+    return { data: (await Promise.all(parts)).flatMap(part => part.data) }
+  }
 
   let initial
   try {
@@ -143,7 +159,7 @@ export async function calculateNzSeries(baseUrl, inputs, { signal, onCoarse } = 
   const refined = await refineCliffZones({
     coarseSeries,
     refineStep: cliffRefinementStep(coarseSeries.step_annual),
-    calculateSeriesFn: (_inputs, _metadata, options) => request(options),
+    calculateSeriesFn: (_inputs, _metadata, options) => refineWindow(options),
     recomputeDeltasFn: recomputeNzDeltas,
     isCancelled: () => signal?.aborted,
     onRefinementError: (error) => { refinementError ??= error.message },

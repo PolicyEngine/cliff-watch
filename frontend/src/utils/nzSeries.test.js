@@ -311,3 +311,50 @@ test('a large family with a very high chart maximum starts with wider steps', as
   // Asking for the same step again would only time out again.
   expect(stepsOf(fetch)).toEqual([2500])
 })
+
+test('sends the weekly rent people see, even when they entered it by the month', async () => {
+  const fetch = vi.fn(replay)
+  vi.stubGlobal('fetch', fetch)
+  await calculateNzSeries(baseUrl, { ...inputs, weekly_rent: 900.17 * 12 / 52 })
+  const rents = fetch.mock.calls.map(([, options]) => JSON.parse(options.body).household.weekly_rent)
+  expect(rents.length).toBeGreaterThan(1)
+  expect(new Set(rents)).toEqual(new Set([207.73]))
+})
+
+// A made-up service where every NZ$500 of pay loses NZ$1,000, so every cliff joins
+// one zone as long as the chart. It refuses the requests the real service refuses.
+test.each([
+  [6, 207_500, 500, 100], [6, 1_000_000, 2500, 500], [2, 600_000, 500, 100], [0, 1_000_000, 500, 100],
+])('a cliff zone as long as the chart stays within the service’s limits: %i in care, up to $%i', async (
+  inCare, maxPay, step, refined,
+) => {
+  const refused = []
+  const fetch = vi.fn(async (_url, options) => {
+    const { min_earned_income: min = 0, max_earned_income: max, step } = JSON.parse(options.body)
+    const points = Math.ceil((max - min) / step) + 1
+    if (points > 2001 || points * inCare > 2500) {
+      refused.push([min, max, step])
+      return failed(400)
+    }
+    const data = []
+    for (let wages = min; ; wages = Math.min(wages + step, max)) {
+      data.push({
+        earned_income: wages, partner_wages: 0, net_resources: 5_000_000 - 2 * wages,
+        household_costs: { rent: 0, childcare: 0 },
+      })
+      if (wages === max) return Response.json({ data, step_annual: step })
+    }
+  })
+  vi.stubGlobal('fetch', fetch)
+  const result = await calculateNzSeries(baseUrl, {
+    ...inputs, partner_wages: 0, maxPay,
+    child_ages: Array(6).fill(3), childcare_hours: Array.from({ length: 6 }, (_, i) => i < inCare ? 10 : 0),
+  })
+  expect(refused).toEqual([])
+  expect(result).toMatchObject({
+    step_annual: step, refined_step_annual: refined, refinement_zone_count: 1, refinement_failed_zone_count: 0,
+  })
+  const wages = result.data.map(point => point.earned_income)
+  expect(new Set(wages).size).toBe(wages.length)
+  expect(wages.at(-1)).toBe(maxPay)
+})

@@ -396,6 +396,9 @@ test('nobody aged 65 or over can continue, and the form says why', async () => {
   await enter('[aria-label="Adult 2 age"]', 65)
   await submit()
   expectError('[aria-label="Adult 2 age"]', "We can't model anyone aged 65 or over yet")
+  await enter('[aria-label="Adult 2 age"]', 64.5)
+  await submit()
+  expectError('[aria-label="Adult 2 age"]', 'Enter a whole age from 18 to 64.')
   await enter('[aria-label="Adult 2 age"]', 64)
   await submit()
   expect(field('[role=progressbar]').getAttribute('aria-valuetext')).toBe('Dependents')
@@ -403,8 +406,8 @@ test('nobody aged 65 or over can continue, and the form says why', async () => {
 
 test.each([
   ['the youngest child is 14', 'example', 14, ['sole_parent_support'], 'when the youngest child turns 14'],
-  ['the only child is a baby', 'example', 0, ['jobseeker_support', 'sole_parent_support'], 'only children are babies'],
-  ['a couple’s only child is a baby', 'partners', 0, ['jobseeker_support'], 'only children are babies'],
+  ['the only child is a baby', 'example', 0, ['jobseeker_support', 'sole_parent_support'], 'changes when the baby is born'],
+  ['a couple’s only child is a baby', 'partners', 0, ['jobseeker_support'], 'changes when the baby is born'],
 ])('a benefit we can’t model is dropped and explained when %s', async (_label, sample, age, benefits, reason) => {
   const { benefit } = await render(sample)
   expect(benefits).toContain(benefit)
