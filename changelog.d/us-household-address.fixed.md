@@ -1,1 +1,1 @@
-Keep the household you enter on the US page after the `#` in the page's address. Browsers don't send that part to servers, and Google Analytics leaves it out of the page address it records. Older share links still open.
+Keep the household you enter on the US page after the `#` in the page's address. Browsers don't send that part to servers. Older share links still open.

@@ -212,8 +212,10 @@ export function decodeInputs(search) {
 }
 
 // The household goes after the # in the address. Browsers never send that part to
-// a server or to the next page. Google Analytics leaves it out of the page
-// address, but records the ? part, where older links keep the household.
+// a server or to the next page. The ? part, where older links keep the household,
+// goes to both, and Google Analytics records it. Analytics can still read the
+// whole address when someone comes Back to a page the browser kept in memory, so
+// test that before turning Analytics on here.
 
 // Every form needs this as its action. Analytics also records where a form goes,
 // and a form with no action goes to the full address, # part included.
@@ -274,6 +276,9 @@ export function syncUrlToInputs(inputs, sample) {
   const encoded = encodeInputs(inputs, sample)
   const { pathname, search, hash } = window.location
   if (encoded === hash.slice(1)) return
-  window.history.replaceState(null, '', pathname + search + (encoded && `#${encoded}`))
+  // Next's own replaceState writes the address again a few milliseconds later,
+  // which would undo a link opened in between.
+  window.History.prototype.replaceState.call(
+    window.history, window.history.state, '', pathname + search + (encoded && `#${encoded}`))
   readHouseholdParams()
 }

@@ -124,6 +124,16 @@ test('edits and share links keep the household out of the ? part', () => {
   expect(decodeInputs(share.hash.slice(1))).toEqual(inputs)
 })
 
+test('an edit writes the address without the router, so a link opened straight after it wins', () => {
+  window.history.replaceState({ router: 'kept' }, '', '/us/cliffwatch')
+  // Next replaces this method and writes the same address again soon after.
+  const wrapped = vi.spyOn(window.history, 'replaceState')
+  syncUrlToInputs(decodeInputs(HOUSEHOLD))
+  expect(decodeInputs(window.location.hash.slice(1))).toEqual(decodeInputs(HOUSEHOLD))
+  expect(wrapped).not.toHaveBeenCalled()
+  expect(window.history.state).toEqual({ router: 'kept' })
+})
+
 test('opening another household link in the same tab loads it, and Back returns to the first', async () => {
   open(`/us/cliffwatch#${HOUSEHOLD}`)
   await mountApp()
