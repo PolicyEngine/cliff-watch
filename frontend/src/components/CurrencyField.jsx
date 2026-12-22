@@ -22,6 +22,7 @@ export default function CurrencyField({
   required = false,
   tooltip,
   help,
+  describedBy,
   errorMessage,
 }) {
   const inputRef = useRef(null)
@@ -29,7 +30,7 @@ export default function CurrencyField({
   const [invalid, setInvalid] = useState(false)
   const displayValue = value ? String(value) : ''
   const error = invalid && errorMessage
-  const description = [help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(' ')
+  const description = [describedBy, help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(' ')
 
   useLayoutEffect(() => {
     const field = inputRef.current
@@ -37,12 +38,12 @@ export default function CurrencyField({
     lastUnit.current = unit
     // On a unit change, convert the last valid amount even if the value
     // currently on screen exceeds the new unit's maximum.
-    if (invalid && (!changedUnit || field.validity.badInput || field.validity.rangeUnderflow)) return
+    if (changedUnit && (field.validity.badInput || field.validity.rangeUnderflow)) return
     if (changedUnit || field !== field.ownerDocument.activeElement) {
       field.value = displayValue
-      if (changedUnit) setInvalid(false)
+      setInvalid(false)
     }
-  }, [displayValue, unit, invalid])
+  }, [displayValue, unit])
 
   const input = (
     <input
@@ -62,24 +63,28 @@ export default function CurrencyField({
       onChange={({ currentTarget: field }) => {
         // The browser owns incomplete number tokens, which can expose an
         // empty .value while validity.badInput distinguishes them from a clear.
-        setInvalid(!field.validity.valid)
-        if (field.validity.valid) onChange(field.value === '' ? 0 : field.valueAsNumber)
+        if (!field.validity.valid) return
+        setInvalid(false)
+        onChange(field.value === '' ? 0 : field.valueAsNumber)
       }}
       onBlur={({ currentTarget: field }) => {
+        // Wait until people leave the field, so the "3" in "30" isn't an error.
         if (field.validity.valid) field.value = displayValue
+        else if (!field.validity.valueMissing) setInvalid(true)
       }}
     />
   )
-  const message = error && <small className="form-field-error" id={`${id}-error`}>{error}</small>
+  const message = error && <small className="form-field-error" id={`${id}-error`} role="alert">{error}</small>
 
   if (compact) {
-    return (
+    const field = (
       <label className="compact-field">
         <span>{label} ({unit})</span>
         {input}
-        {message}
       </label>
     )
+    // Text inside the label would become part of the field's name.
+    return errorMessage ? <div>{field}{message}</div> : field
   }
 
   return (

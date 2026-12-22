@@ -2,17 +2,18 @@
 import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { blankInputs, inputsFromProfile } from '../../utils/nzHousehold'
+import { blankInputs, hasCompleteRequiredInputs, inputsFromProfile } from '../../utils/nzHousehold'
 import { getNzProfile } from '../../utils/nzProfiles'
 import NzInputPanel from './NzInputPanel'
 
-let root, host, calculate
+let root, host, calculate, edited
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   host = document.body.appendChild(document.createElement('div'))
   root = createRoot(host)
   calculate = vi.fn()
+  edited = vi.fn()
 })
 
 afterEach(async () => {
@@ -25,7 +26,7 @@ async function render(sample) {
   const initial = inputsFromProfile(getNzProfile(sample))
   function Form() {
     const [draft, setDraft] = useState(initial)
-    return <NzInputPanel draft={draft} onDraftChange={setDraft} onCalculate={calculate} />
+    return <NzInputPanel draft={draft} onDraftChange={next => { edited(); setDraft(next) }} onCalculate={calculate} />
   }
   await act(async () => root.render(<Form />))
   return initial
@@ -54,6 +55,15 @@ const enter = (selector, value) => act(async () => {
 })
 const description = control => (control.getAttribute('aria-describedby') || '').split(/\s+/)
   .map(id => document.getElementById(id)?.textContent).join(' ')
+const blur = selector => act(async () => field(selector).blur())
+function expectError(selector, text) {
+  const control = field(selector)
+  expect(control.getAttribute('aria-invalid'), selector).toBe('true')
+  expect(description(control)).toContain(text)
+  expect([...host.querySelectorAll('[role=alert]')].map(alert => alert.textContent).join(' ')).toContain(text)
+  // An error inside the label would become part of the field's name.
+  for (const label of control.labels) expect(label.textContent).not.toContain(text)
+}
 
 test('all five steps label their fields and submit the selected sample unchanged', async () => {
   const sample = await render('partners')
@@ -68,6 +78,8 @@ test('all five steps label their fields and submit the selected sample unchanged
     await submit()
   }
   expect(calculate).toHaveBeenCalledExactlyOnceWith(sample)
+  // Reading through the steps isn't an edit, so it can't clear a chart.
+  expect(edited).not.toHaveBeenCalled()
 })
 
 test('reset starts a fresh household and monthly rent keeps its precision through review', async () => {
@@ -115,6 +127,7 @@ test.each([[1, 18], [2, 19]])('adult %i aged %i rules out an existing Jobseeker 
   await submit()
   const selector = `[aria-label="Adult ${adult} age"]`
   await enter(selector, 17)
+  await submit()
   expect(field(selector).getAttribute('aria-invalid')).toBe('true')
   expect(description(field(selector))).toContain('18')
   await enter(selector, age)
@@ -177,6 +190,7 @@ test('care follows each child through edits and removal, and unused fees drop ou
   expect(field('#childcare_hourly_fee')).toBeNull()
   await submit()
   await submit()
+  expect(host.textContent).not.toContain('Childcare at')
   expect(calculate.mock.lastCall[0]).toMatchObject({
     child_ages: [5, 9], childcare_hours: [0, 0], childcare_hourly_fee: 0,
   })
@@ -196,4 +210,127 @@ test('a household can include up to six children, including an infant', async ()
   expect(calculate.mock.lastCall[0]).toMatchObject({
     child_ages: [1, 4, 9, 17, 17, 0], childcare_hours: [15, 12, 0, 0, 0, 3], childcare_hourly_fee: 9.75,
   })
+})
+
+test('clearing childcare hours to retype them keeps the fee', async () => {
+  await render('two')
+  for (let i = 0; i < 3; i++) await submit()
+  const hours = [...host.querySelectorAll('[id^=childcare_hours_]')].map(input => '#' + input.id)
+  await enter('#childcare_hourly_fee', 8.75)
+  for (const selector of hours) await enter(selector, '')
+  expect(field('#childcare_hourly_fee')).toBeNull()
+  await enter(hours[0], 20)
+  expect(field('#childcare_hourly_fee').value).toBe('8.75')
+  // Retyping an age can pass through an age that has no childcare.
+  const age = field('.dependent-card input[id$=-age]').value
+  await enter('.dependent-card input[id$=-age]', 14)
+  expect(field(hours[0])).toBeNull()
+  await enter('.dependent-card input[id$=-age]', age)
+  expect(field(hours[0]).value).toBe('20')
+  await enter(hours[0], '')
+  await submit()
+  await submit()
+  expect(calculate.mock.lastCall[0]).toMatchObject({ childcare_hourly_fee: 0 })
+  expect(calculate.mock.lastCall[0].childcare_hours.some(Boolean)).toBe(false)
+  expect(hasCompleteRequiredInputs(calculate.mock.lastCall[0])).toBe(true)
+})
+
+test('clearing the partner’s pay to retype it keeps their hours', async () => {
+  await render('partners')
+  await submit()
+  await submit()
+  await enter('#partner_wages', '')
+  await enter('#partner_wages', 26000)
+  await submit()
+  expect(field('#partner_hours').value).toBe(String(getNzProfile('partners').household.partner_hours))
+  await click('Back')
+  await enter('#partner_wages', '')
+  for (let i = 0; i < 3; i++) await submit()
+  expect(calculate.mock.lastCall[0]).toMatchObject({ partner_wages: 0, partner_hours: 0 })
+  expect(hasCompleteRequiredInputs(calculate.mock.lastCall[0])).toBe(true)
+})
+
+test('Continue stays enabled and explains each problem that stops a step', async () => {
+  await render('example')
+  await click('Reset')
+  const continues = () => expect(field('[type=submit]').disabled).toBe(false)
+  continues()
+  await submit()
+  expect(field('#area').validity.valueMissing).toBe(true)
+  await enter('#area', 2)
+  await submit()
+
+  continues()
+  expect(field('[role=alert]')).toBeNull()
+  await submit()
+  expect(field('[role=alert]').textContent).toContain('Choose single adult or couple')
+  await click('Couple')
+  expect(field('[role=alert]')).toBeNull()
+
+  continues()
+  await submit()
+  expectError('[aria-label="Adult 1 age"]', 'Enter a whole age from 18 to 120.')
+  expectError('[aria-label="Adult 2 age"]', 'Enter a whole age from 18 to 120.')
+  expectError('#hourly_wage', 'Enter an hourly wage')
+  await enter('[aria-label="Adult 1 age"]', 30)
+  await enter('[aria-label="Adult 2 age"]', 31)
+  await enter('#hourly_wage', 30)
+  await enter('#partner_wages', 20000)
+  expect(field('[role=alert]')).toBeNull()
+  await submit()
+
+  await click('Add a dependent')
+  await enter('[aria-label="Dependent 1 age"]', 2)
+  await enter('#childcare_hours_0', 2)
+  continues()
+  await submit()
+  expectError('#childcare_hours_0', 'Enter 3 to 80 hours')
+  expectError('#partner_hours', 'weekly hours, from 0.01 to 168')
+  await enter('#childcare_hours_0', '')
+  await enter('#partner_hours', 20)
+  await submit()
+  expect(field('[role=progressbar]').getAttribute('aria-valuetext')).toBe('Review')
+})
+
+test('errors wait until people leave a field, and go when it shows a valid value', async () => {
+  await openDependents()
+  for (const [selector, value] of [['[aria-label="Dependent 1 age"]', 18], ['#childcare_hours_0', 2]]) {
+    await enter(selector, value)
+    expect(field('[role=alert]')).toBeNull()
+    await blur(selector)
+    expect(field(selector).getAttribute('aria-invalid')).toBe('true')
+    await enter(selector, selector.startsWith('#') ? 20 : 3)
+    expect(field('[role=alert]')).toBeNull()
+  }
+  await enter('#childcare_hours_0', 2)
+  await blur('#childcare_hours_0')
+  // The next child takes this card and brings their own hours.
+  await click('Remove')
+  expect(field('#childcare_hours_0').value).toBe('12')
+  expect(field('#childcare_hours_0').hasAttribute('aria-invalid')).toBe(false)
+  expect(field('[role=alert]')).toBeNull()
+})
+
+test('each person’s fields sit in a group named after them', async () => {
+  await render('partners')
+  await submit()
+  await submit()
+  const groupName = selector => {
+    const group = field(selector).closest('[role=group]')
+    return group.getAttribute('aria-label') || document.getElementById(group.getAttribute('aria-labelledby')).textContent
+  }
+  expect(groupName('#hourly_wage')).toBe('Adult 1')
+  expect(groupName('#partner_wages')).toBe('Adult 2 (partner)')
+  await submit()
+  expect(groupName('.dependent-card input')).toBe('Dependent 1')
+})
+
+test('only the review step says that Find cliffs sends the details', async () => {
+  await render('single')
+  const note = 'Pressing Find cliffs sends these details to PolicyEngine’s calculator.'
+  for (let i = 0; i < 4; i++) {
+    expect(host.textContent).not.toContain(note)
+    await submit()
+  }
+  expect(description(field('[type=submit]'))).toContain(note)
 })

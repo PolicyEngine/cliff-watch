@@ -7,7 +7,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import CountrySwitcher from './components/CountrySwitcher'
 import NzApp from './components/nz/NzApp'
-import { decodeNzHousehold, encodeNzHousehold, inputsFromProfile } from './utils/nzHousehold'
+import { TAKE_NZ_HOUSEHOLD_LINK, decodeNzHousehold, encodeNzHousehold, inputsFromProfile } from './utils/nzHousehold'
 import { getNzProfile } from './utils/nzProfiles'
 
 vi.mock('recharts', async (load) => ({
@@ -37,6 +37,7 @@ afterEach(async () => {
   await act(async () => root.unmount())
   document.body.replaceChildren()
   vi.useRealTimers()
+  vi.restoreAllMocks()
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
   fetchSpy.mockRestore()
@@ -216,15 +217,18 @@ describe('custom New Zealand households', { timeout: 20_000 }, () => {
   const baseUrl = 'http://127.0.0.1:8000'
   const partners = inputsFromProfile(getNzProfile('partners'))
   const fragment = encodeNzHousehold(partners)
-  const json = (payload, { status = 200 } = {}) => ({ ok: status === 200, status, json: async () => payload })
+  const json = (payload, { status = 200 } = {}) => ({
+    ok: status === 200, status, text: async () => JSON.stringify(payload),
+  })
   const response = (cliff = false) => json({
     step_annual: 500,
     data: [0, 500, 1000].map((earned_income, i) => ({
       earned_income,
       partner_wages: 20000,
       childcare_subsidy: cliff && i === 0 ? 1500 : 0,
-      net_resources: 20000 + earned_income + (cliff && i === 0 ? 1500 : 0),
-      household_costs: { rent: 0, childcare: 0 },
+      // The service sends its balance before both costs.
+      net_resources: 60000 + earned_income + (cliff && i === 0 ? 1500 : 0),
+      household_costs: { rent: 23400, childcare: 7800 },
       on_benefit: false,
     })),
   })
@@ -240,6 +244,11 @@ describe('custom New Zealand households', { timeout: 20_000 }, () => {
     const button = [...host.querySelectorAll('button')].find(b => b.textContent.includes(label))
     expect(button, label).toBeDefined()
     button.click()
+  })
+
+  const openLink = hash => act(async () => {
+    window.history.replaceState(null, '', hash)
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
   })
 
   const select = (id, value) => act(async () => {
@@ -282,9 +291,11 @@ describe('custom New Zealand households', { timeout: 20_000 }, () => {
     expect(host.querySelector('.results-panel h3').textContent).toBe('Your household')
     expect(host.querySelector('.nz-chart-canvas')).toBeTruthy()
     expect(host.querySelector('.cliff-insights')).toBeTruthy()
+    expect(window.location.href).toBe(window.location.origin + '/cliffwatch/nz/')
     await click('Copy share link')
     const link = new URL(writeText.mock.calls[0][0])
-    expect(link.href).toBe(window.location.href)
+    expect(window.location.hash).toBe('')
+    expect(link.origin).toBe(window.location.origin)
     expect(link.pathname).toBe('/cliffwatch/nz/')
     expect(link.search).toBe('')
     expect(decodeNzHousehold(link.hash)).toEqual({ ...partners, area: 3 })
@@ -298,12 +309,176 @@ describe('custom New Zealand households', { timeout: 20_000 }, () => {
     expect(fetchSpy).toHaveBeenCalledOnce()
   })
 
-  test('inconsistent custom links cannot trigger requests or change the selected sample', async () => {
-    await render('?profile=two' + fragment.replace('35%2C33', '35%2C19'))
+  test('the share box shows the household link when copying fails', async () => {
+    vi.stubGlobal('navigator', { userAgent: window.navigator.userAgent })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    fetchSpy.mockResolvedValueOnce(response())
+    await render(fragment)
+    await click('Copy share link')
+    const link = new URL(host.querySelector('.share-link-fallback').value)
+    expect(decodeNzHousehold(link.hash)).toEqual(partners)
+    expect(window.location.hash).toBe('')
+  })
+
+  test.each([
+    ['inconsistent', fragment.replace('35%2C33', '35%2C19')],
+    ['cut short', fragment.slice(0, -12)],
+    ['escaped', fragment.replaceAll('=', '%3D').replaceAll('&', '%26')],
+  ])('a household link that is %s says how to fix it, sends nothing and leaves the address', async (_name, hash) => {
+    await render('?profile=two' + hash)
     expect(fetchSpy).not.toHaveBeenCalled()
-    expect(host.querySelector('[role=alert]').textContent).toContain('invalid')
+    const alert = host.querySelector('[role=alert]').textContent
+    expect(alert).toContain('Open the original link again and check that you copied all of it.')
     expect(host.querySelector('.results-panel h3').textContent).toBe('Sole parent, 2 children')
     expect(window.location.hash).toBe('')
+  })
+
+  test('a household link leaves the address at once, before the calculator answers', async () => {
+    const written = vi.spyOn(window.history, 'replaceState')
+    const pushed = vi.spyOn(window.history, 'pushState')
+    const request = Promise.withResolvers()
+    fetchSpy.mockReturnValueOnce(request.promise)
+    await render(fragment + ').')
+    expect(host.querySelector('#benefit').value).toBe('jobseeker_support')
+    expect(window.location.href).toBe(window.location.origin + '/cliffwatch/nz/')
+    await act(async () => request.resolve(response()))
+    expect(host.querySelector('.nz-chart-canvas')).toBeTruthy()
+    expect(window.location.hash).toBe('')
+    // The first write is this test opening the link.
+    const [, ...writes] = written.mock.calls.map(([, , url]) => String(url))
+    expect(writes.length).toBeGreaterThan(0)
+    expect(writes.filter(url => url.includes('household'))).toEqual([])
+    expect(pushed).not.toHaveBeenCalled()
+  })
+
+  test('a typed household comes back after a look at a sample', async () => {
+    await render('?profile=two')
+    await click('Enter your household')
+    await act(async () => { await vi.dynamicImportSettled() })
+    await select('area', '4')
+    await click('Single adult, no children')
+    expect(host.querySelector('.results-panel h3').textContent).toBe('Single adult, no children')
+    await click('Enter your household')
+    // A finished household opens on the review step, without a calculation.
+    expect(host.querySelector('.wizard-review-grid').textContent).toContain('area 4')
+    expect(host.querySelector('.wizard-review-grid').textContent).toContain('Ages 2, 7')
+    await click('Back to sample')
+    await click('Enter your household')
+    expect(host.querySelector('.wizard-review-grid').textContent).toContain('area 4')
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(window.location.hash).toBe('')
+  })
+
+  test('the next sample fills in the form when nothing was typed or the form was reset', async () => {
+    await render('?profile=two')
+    await click('Enter your household')
+    await act(async () => { await vi.dynamicImportSettled() })
+    await click('Couple, 1 preschooler')
+    await click('Enter your household')
+    expect(host.querySelector('#weekly_rent').value).toBe('450')
+    await select('area', '4')
+    await click('Reset')
+    await click('Couple, 1 preschooler')
+    await click('Enter your household')
+    expect(host.querySelector('#weekly_rent').value).toBe('450')
+    expect(host.querySelector('#area').value).toBe(String(partners.area))
+  })
+
+  test('only a household link replaces the open form', async () => {
+    fetchSpy.mockImplementation(async () => response())
+    await render('')
+    await click('Enter your household')
+    await act(async () => { await vi.dynamicImportSettled() })
+    await select('area', '4')
+    await openLink('#main')
+    expect(host.querySelector('#area').value).toBe('4')
+    await openLink(fragment.slice(0, -12))
+    expect(host.querySelector('[role=alert]').textContent).toContain('Open the original link again')
+    expect(host.querySelector('#area').value).toBe('4')
+    expect(window.location.hash).toBe('')
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    await openLink(fragment)
+    expect(host.querySelector('[role=alert]')).toBeNull()
+    expect(host.querySelector('.wizard-review-grid').textContent).toContain(`area ${partners.area}`)
+    expect(fetchSpy).toHaveBeenCalledOnce()
+    await click('Single adult, no children')
+    await click('Enter your household')
+    expect(host.querySelector('.wizard-review-grid').textContent).toContain(`area ${partners.area}`)
+    expect(fetchSpy).toHaveBeenCalledOnce()
+  })
+
+  test('a household link leaves the address before the page loads and still opens', async () => {
+    window.history.replaceState(null, '', '/cliffwatch/nz/?profile=two' + fragment)
+    window.eval(TAKE_NZ_HOUSEHOLD_LINK)
+    expect(window.location.href).toBe(window.location.origin + '/cliffwatch/nz/?profile=two')
+    fetchSpy.mockResolvedValueOnce(response())
+    await render('')
+    expect(host.querySelector('.results-panel h3').textContent).toBe('Your household')
+    expect(window.nzHouseholdLink).toBeUndefined()
+
+    window.history.replaceState(null, '', '#main')
+    window.eval(TAKE_NZ_HOUSEHOLD_LINK)
+    expect(window.location.hash).toBe('#main')
+    expect(window.nzHouseholdLink).toBeUndefined()
+  })
+
+  test('a wider step says the chart can miss cliffs and offers a retry', async () => {
+    const wide = { ...JSON.parse(await response().text()), step_annual: 2500 }
+    fetchSpy.mockResolvedValueOnce(json({}, { status: 504 })).mockResolvedValueOnce(json(wide))
+      .mockResolvedValueOnce(response())
+    await render(fragment)
+    expect(host.querySelector('[role=alert]').textContent).toContain('checked wages every NZ$2,500 a year. This chart can miss some cliffs.')
+    await click('Retry')
+    expect(host.querySelector('[role=alert]')).toBeNull()
+  })
+
+  test('editing or calculating clears the message about a broken link', async () => {
+    fetchSpy.mockImplementation(async () => response())
+    await render(fragment)
+    const broken = fragment.slice(0, -12)
+    await openLink(broken)
+    expect(host.querySelector('[role=alert]').textContent).toContain('Open the original link again')
+    await click('Find cliffs')
+    expect(host.querySelector('[role=alert]')).toBeNull()
+    await openLink(broken)
+    await select('benefit', 'none')
+    expect(host.querySelector('[role=alert]')).toBeNull()
+  })
+
+  test('an unfinished household comes back without the note about the sample', async () => {
+    await render('')
+    await click('Enter your household')
+    await act(async () => { await vi.dynamicImportSettled() })
+    expect(host.textContent).toContain('We filled in the sample you chose')
+    await click('Reset')
+    await select('area', '3')
+    await click('Single adult, no children')
+    await click('Enter your household')
+    expect(host.querySelector('#area').value).toBe('3')
+    expect(host.textContent).not.toContain('We filled in the sample you chose')
+  })
+
+  test('one status stays on the page and announces each stage', async () => {
+    const coarse = Promise.withResolvers()
+    const refinement = Promise.withResolvers()
+    fetchSpy.mockReturnValueOnce(coarse.promise).mockReturnValueOnce(refinement.promise)
+    await render('?profile=partners')
+    await click('Enter your household')
+    await act(async () => { await vi.dynamicImportSettled() })
+    const status = host.querySelector('.nz-calculation [role=status]')
+    expect(status.textContent).toBe('')
+    for (let i = 0; i < 4; i++) await click('Continue')
+    await click('Find cliffs')
+    expect(status.textContent).toBe('Calculating your household…')
+    await act(async () => coarse.resolve(response(true)))
+    expect(status.textContent).toBe('Checking the wages around each cliff…')
+    await act(async () => refinement.resolve(response(true)))
+    expect(status.textContent).toBe('Your chart is ready.')
+    expect(status.isConnected).toBe(true)
+    await select('benefit', 'none')
+    expect(status.textContent).toBe('')
+    expect(status.isConnected).toBe(true)
   })
 
   test('a shared household calculates on load, explains a slow start, and retries a service error', async () => {
@@ -335,10 +510,11 @@ describe('custom New Zealand households', { timeout: 20_000 }, () => {
     expect(fetchSpy.mock.calls[0][1].signal.aborted).toBe(true)
     expect(window.location.hash).toBe('')
     await click('Find cliffs')
+    expect(JSON.parse(fetchSpy.mock.calls[1][1].body).household.benefit).toBe('none')
     await act(async () => old.resolve(json({ error: 'Stale result.' }, { status: 504 })))
     expect(host.textContent).not.toContain('Stale result.')
     expect(host.querySelector('.chart-subtitle').textContent).toContain('No main benefit')
-    expect(decodeNzHousehold(window.location.hash).benefit).toBe('none')
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
   })
 
   test('opening a share link in the same tab restores the original household after edits', async () => {
@@ -346,10 +522,7 @@ describe('custom New Zealand households', { timeout: 20_000 }, () => {
     fetchSpy.mockImplementation(async () => response())
     await render(link)
     await select('benefit', 'none')
-    await act(async () => {
-      window.history.replaceState(null, '', link)
-      window.dispatchEvent(new HashChangeEvent('hashchange'))
-    })
+    await openLink(link)
     expect(fetchSpy).toHaveBeenCalledTimes(2)
     expect(host.querySelector('#benefit').value).toBe('jobseeker_support')
     expect(host.querySelector('.chart-subtitle').textContent).toContain('NZ$9.75/h')
@@ -376,6 +549,7 @@ describe('custom New Zealand households', { timeout: 20_000 }, () => {
       .mockResolvedValueOnce(json({ error }, { status: 504 }))
     await render(fragment)
     expect(host.querySelector('.nz-chart-canvas')).toBeTruthy()
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
     expect(host.querySelector('[role=alert]').textContent).toContain(error)
     expect(host.querySelector('[role=alert] button').textContent).toBe('Retry')
   })

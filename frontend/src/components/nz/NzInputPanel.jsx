@@ -4,7 +4,7 @@ import CurrencyField from '../CurrencyField'
 import { formatNzdAmount } from '../../utils/nzCurrency'
 import {
   CHART_MAX, DEFAULT_MAX_PAY, JOBSEEKER_MESSAGE, MAX_DEPENDENTS, MAX_WEEKLY_RENT, MIN_MAX_PAY,
-  blankInputs, hasCompleteRequiredInputs, jobseekerRestricted, needsPartnerHours,
+  blankInputs, jobseekerRestricted, needsPartnerHours,
 } from '../../utils/nzHousehold'
 import { AGE_FIVE_NOTE } from '../../utils/nzProfiles'
 
@@ -13,6 +13,22 @@ const cents = value => Math.round(value * 100) / 100
 const replaceAt = (list, index, value) => list.map((item, i) => i === index ? value : item)
 const underFive = age => Number.isInteger(age) && age >= 0 && age < 5
 const validAge = (age, min, max) => Number.isInteger(age) && age >= min && age <= max
+
+// Call this only when people continue to the next step. While they type, a
+// number they clear to retype must not erase another field.
+function withoutUnused(draft) {
+  const { child_ages: children, partners, benefit } = draft
+  const childcare_hours = draft.childcare_hours.map((hours, i) => underFive(children[i]) ? hours : 0)
+  const unavailable = (benefit === 'sole_parent_support' && (partners || !children.length))
+    || (benefit === 'jobseeker_support' && jobseekerRestricted(draft))
+  return {
+    ...draft,
+    childcare_hours,
+    childcare_hourly_fee: childcare_hours.some(Boolean) ? draft.childcare_hourly_fee : 0,
+    partner_hours: draft.partner_wages ? draft.partner_hours : 0,
+    benefit: unavailable ? 'none' : benefit,
+  }
+}
 
 // These choices advance the wizard immediately, like actions in a button group.
 function StepChoice({ selected, ...props }) {
@@ -23,29 +39,38 @@ function StepChoice({ selected, ...props }) {
 function AgeField({ person, adult, value, onChange }) {
   const min = adult ? 18 : 0
   const max = adult ? 120 : 17
-  const invalid = value !== '' && !validAge(value, min, max)
+  const [checked, setChecked] = useState(false)
+  const invalid = checked && !validAge(value, min, max)
   const id = person.replace(' ', '-') + '-age'
   return (
-    <label className="compact-field" htmlFor={id}>
-      <span>Age</span>
-      <input type="number" inputMode="numeric" id={id} aria-label={`${person} age`}
-        required min={min} max={max} value={value}
-        aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-error` : undefined}
-        onChange={({ target }) => onChange(target.value === '' ? '' : target.valueAsNumber)} />
-      {invalid && <small id={`${id}-error`} className="form-field-error">
+    <div>
+      <label className="compact-field" htmlFor={id}>
+        <span>Age</span>
+        <input type="number" inputMode="numeric" id={id} aria-label={`${person} age`}
+          required min={min} max={max} value={value}
+          aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-error` : undefined}
+          onInvalid={() => setChecked(true)}
+          onBlur={({ target }) => {
+            if (!target.validity.valid && !target.validity.valueMissing) setChecked(true)
+          }}
+          onChange={({ target }) => {
+            if (target.validity.valid) setChecked(false)
+            onChange(target.value === '' ? '' : target.valueAsNumber)
+          }} />
+      </label>
+      {invalid && <small id={`${id}-error`} className="form-field-error" role="alert">
         Enter a whole age from {min} to {max}.
       </small>}
-    </label>
+    </div>
   )
 }
 
 function Dependents({ draft, change }) {
-  const { child_ages: children, childcare_hours: hours, partner_hours: partnerHours } = draft
+  const { child_ages: children, childcare_hours: hours } = draft
   const hasUnderFive = children.some(underFive)
   const hasFiveYearOld = children.includes(5)
   const requiredHours = needsPartnerHours(draft)
   const minHours = requiredHours ? 0.01 : 0
-  const invalidHours = partnerHours < minHours || partnerHours > 168
   const pendingFocus = useRef(null)
 
   useEffect(() => {
@@ -91,27 +116,20 @@ function Dependents({ draft, change }) {
           <div className="dependent-card-grid">
             {children.map((age, i) => {
               const name = `Dependent ${i + 1}`
-              const invalid = hours[i] !== 0 && (hours[i] < 3 || hours[i] > 80)
               return (
-                <div className="dependent-card" key={i}>
+                <div className="dependent-card" key={i} role="group" aria-label={name}>
                   <div className="adult-card-header">
                     <div className="adult-card-title">{name}</div>
                     <button type="button" className="member-chip-remove" aria-label={`Remove dependent ${i + 1}`}
                       onClick={() => removeChild(i)}>Remove</button>
                   </div>
                   <div className="person-card-fields person-card-fields--dependent">
-                    <AgeField person={name} value={age} onChange={next => change({
-                      child_ages: replaceAt(children, i, next),
-                      childcare_hours: validAge(next, 5, 17) ? replaceAt(hours, i, 0) : hours,
-                    })} />
-                    {underFive(age) && <label className="compact-field">
-                      <span>Childcare hours you pay for each week</span>
-                      <input type="number" inputMode="decimal" id={`childcare_hours_${i}`}
-                        aria-label={`${name} childcare hours you pay for each week`}
-                        aria-describedby="childcare-help" aria-invalid={invalid || undefined}
-                        min={hours[i] > 0 ? 3 : 0} max="80" step="any" value={hours[i] || ''} placeholder="0"
-                        onChange={e => change({ childcare_hours: replaceAt(hours, i, Number(e.target.value)) })} />
-                    </label>}
+                    <AgeField person={name} value={age} onChange={next => change({ child_ages: replaceAt(children, i, next) })} />
+                    {underFive(age) && <CurrencyField id={`childcare_hours_${i}`} compact
+                      label="Childcare you pay for" unit="hours/week" min={3} max={80} value={hours[i]}
+                      describedBy="childcare-help"
+                      errorMessage="Enter 3 to 80 hours, or leave this blank for none."
+                      onChange={value => change({ childcare_hours: replaceAt(hours, i, value) })} />}
                   </div>
                 </div>
               )
@@ -119,17 +137,11 @@ function Dependents({ draft, change }) {
           </div>
         </div>
       )}
-      {draft.partner_wages > 0 && <div className="form-group">
-        <label htmlFor="partner_hours">Partner's fixed hours per week</label>
-        <input type="number" inputMode="decimal" id="partner_hours" step="any"
-          min={minHours} max="168" required={requiredHours}
-          value={partnerHours || ''} aria-describedby="partner-hours-help" aria-invalid={invalidHours || undefined}
-          onChange={e => change({ partner_hours: Number(e.target.value) })} />
-        <small id="partner-hours-help">
-          {requiredHours ? 'Enter your partner’s weekly hours for the childcare and tax credit rules.' : 'Optional without children.'}
-          {' '}Enter {minHours} to 168 hours.
-        </small>
-      </div>}
+      {draft.partner_wages > 0 && <CurrencyField id="partner_hours" label="Partner’s paid work" unit="hours/week"
+        min={minHours} max={168} required={requiredHours} value={draft.partner_hours}
+        help={requiredHours ? 'We use your partner’s fixed weekly hours for the childcare and tax credit rules.' : 'Optional without children.'}
+        errorMessage={`Enter your partner’s weekly hours, from ${minHours} to 168.`}
+        onChange={value => change({ partner_hours: value })} />}
       {(hasUnderFive || hasFiveYearOld) && <p className="chart-note" id="childcare-help">
         {hasUnderFive && <>
           Leave out hours covered by 20 Hours ECE. Enter 3 to 80 hours, or leave blank for none.
@@ -139,7 +151,7 @@ function Dependents({ draft, change }) {
         {hasUnderFive && hasFiveYearOld && ' '}
         {hasFiveYearOld && AGE_FIVE_NOTE}
       </p>}
-      {hours.some(h => h > 0) && (
+      {hours.some((h, i) => h > 0 && underFive(children[i])) && (
         <CurrencyField id="childcare_hourly_fee" label="Childcare fee" unit="$/hour"
           min={0.01} max={200} required value={draft.childcare_hourly_fee}
           help="Enter the fee before the Childcare Subsidy. We use the same fee for each child."
@@ -204,35 +216,21 @@ function Review({ draft, change, goTo }) {
   )
 }
 
-export default function NzInputPanel({ draft, onDraftChange, onCalculate, loading, startOnReview = false }) {
+export default function NzInputPanel({ draft, onDraftChange, onCalculate, loading, returning, startOnReview = false }) {
   const [index, goTo] = useState(startOnReview ? 4 : 0)
   const [monthly, setMonthly] = useState(false)
   const [resetCount, setResetCount] = useState(0)
+  const [partnerMissing, setPartnerMissing] = useState(false)
   const heading = useRef(null)
-  const { adult_ages: adults, child_ages: children, partners } = draft
+  const { adult_ages: adults, partners } = draft
   const last = index === steps.length - 1
-  const complete = [
-    Boolean(draft.area),
-    typeof partners === 'boolean',
-    adults.every(age => validAge(age, 18, 120)) && draft.hourly_wage >= 0.01,
-    children.every(age => validAge(age, 0, 17))
-      && (!needsPartnerHours(draft) || (draft.partner_hours >= 0.01 && draft.partner_hours <= 168))
-      && (!draft.childcare_hours.some(Boolean) || draft.childcare_hourly_fee > 0),
-    hasCompleteRequiredInputs(draft),
-  ][index]
 
   useEffect(() => {
     heading.current.focus()
+    setPartnerMissing(false)
   }, [index, resetCount])
 
-  function change(partial) {
-    const next = { ...draft, ...partial }
-    if (!next.partner_wages || (children.length && !next.child_ages.length)) next.partner_hours = 0
-    if (!next.childcare_hours.some(Boolean)) next.childcare_hourly_fee = 0
-    if (next.benefit === 'sole_parent_support' && (next.partners || !next.child_ages.length)) next.benefit = 'none'
-    if (next.benefit === 'jobseeker_support' && jobseekerRestricted(next)) next.benefit = 'none'
-    onDraftChange(next)
-  }
+  const change = partial => onDraftChange({ ...draft, ...partial })
 
   function chooseAdults(two) {
     change({
@@ -243,11 +241,17 @@ export default function NzInputPanel({ draft, onDraftChange, onCalculate, loadin
     goTo(2)
   }
 
+  // The browser checks every field in the step before it submits. The partner
+  // step has only buttons, so check that choice here.
   function submit(event) {
     event.preventDefault()
-    if (!complete) return
-    if (!last) goTo(index + 1)
-    else if (!loading) onCalculate(draft)
+    if (index === 1 && partners === null) setPartnerMissing(true)
+    else if (!last) {
+      const next = withoutUnused(draft)
+      // Any change to the draft clears the chart, so skip it if nothing was dropped.
+      if (JSON.stringify(next) !== JSON.stringify(draft)) onDraftChange(next)
+      goTo(index + 1)
+    } else if (!loading) onCalculate(draft)
   }
 
   const [title, hint] = [
@@ -274,7 +278,7 @@ export default function NzInputPanel({ draft, onDraftChange, onCalculate, loadin
         <section className="wizard-step">
           <div className="wizard-step-heading">
             <h3 ref={heading} tabIndex={-1}>{title}</h3>
-            {index === 0 && !resetCount && !startOnReview &&
+            {index === 0 && !resetCount && !startOnReview && !returning &&
               <p>We filled in the sample you chose. Select Reset to start with a blank form.</p>}
             <p>{hint}</p>
           </div>
@@ -305,15 +309,19 @@ export default function NzInputPanel({ draft, onDraftChange, onCalculate, loadin
               help="Rent or board you pay. Used for the Accommodation Supplement."
               errorMessage="Enter rent from zero to $100,000 a week or its monthly equivalent." />
           </div>}
-          {index === 1 && <div className="wizard-option-grid" role="group" aria-label="Partner">
+          {index === 1 && <div className="wizard-option-grid" role="group" aria-label="Partner"
+            aria-describedby={partnerMissing ? 'partner-error' : undefined}>
             <StepChoice selected={partners === false} title="Single adult"
               description="One adult. The chart shows how their wages change." onSelect={() => chooseAdults(false)} />
             <StepChoice selected={partners === true} title="Couple"
               description="Adds a partner. Their pay and hours stay fixed." onSelect={() => chooseAdults(true)} />
           </div>}
+          {partnerMissing && <small id="partner-error" className="form-field-error" role="alert">
+            Choose single adult or couple to continue.
+          </small>}
           {index === 2 && <div className="adult-card-grid">
-            {adults.map((age, i) => <div key={i} className="adult-card">
-              <div className="adult-card-title">Adult {i + 1}{i ? ' (partner)' : ''}</div>
+            {adults.map((age, i) => <div key={i} className="adult-card" role="group" aria-labelledby={`adult-${i + 1}-title`}>
+              <div className="adult-card-title" id={`adult-${i + 1}-title`}>Adult {i + 1}{i ? ' (partner)' : ''}</div>
               <div className="person-card-fields">
                 <AgeField adult person={`Adult ${i + 1}`} value={age}
                   onChange={next => change({ adult_ages: replaceAt(adults, i, next) })} />
@@ -329,6 +337,9 @@ export default function NzInputPanel({ draft, onDraftChange, onCalculate, loadin
           {index === 3 && <Dependents draft={draft} change={change} />}
           {last && <Review draft={draft} change={change} goTo={goTo} />}
         </section>
+        {last && <p className="nz-send-note" id="send-note">
+          Pressing Find cliffs sends these details to PolicyEngine’s calculator.
+        </p>}
         <div className="form-actions">
           <button type="button" className="reset-btn" onClick={() => {
             onDraftChange(blankInputs())
@@ -337,8 +348,8 @@ export default function NzInputPanel({ draft, onDraftChange, onCalculate, loadin
             goTo(0)
           }}>Reset</button>
           <button type="button" className="reset-btn" onClick={() => goTo(index - 1)} disabled={!index}>Back</button>
-          <button type="submit" className="calculate-btn" disabled={!complete || (last && loading)}
-            title={!complete ? 'Complete this step to continue.' : undefined}>
+          <button type="submit" className="calculate-btn" disabled={last && loading}
+            aria-describedby={last ? 'send-note' : undefined}>
             {last ? loading ? 'Calculating…' : 'Find cliffs' : 'Continue'}
           </button>
         </div>

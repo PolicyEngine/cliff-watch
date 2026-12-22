@@ -1,45 +1,78 @@
+import { DEFAULT_RETRY_DELAYS_MS } from '../dataLookup.js'
 import { NZ_METADATA, hydrateNzPoint, recomputeNzDeltas } from './nzProfiles.js'
 import { cliffRefinementStep, refineCliffZones } from './seriesRefine.js'
 
 const UNAVAILABLE = 'The New Zealand calculator did not respond. Please try again.'
 const INVALID_SERIES = 'The New Zealand calculator returned an incomplete chart. Please try again.'
+const RETRYABLE_STATUSES = [500, 502, 503]
+const FALLBACK_STEP = 2500
+
+const cents = value => Math.round(value * 100) / 100
+const sleep = ms => new Promise(resolve => { setTimeout(resolve, ms) })
+const failure = (message, tooSlow) => Object.assign(new Error(message), { tooSlow })
+
+// Retries the same server errors as the US page. A timeout would only time out
+// again, so the caller asks for fewer points instead. The browser can report a
+// timeout as a lost connection, so that gets one retry before fewer points.
+async function postSeries(baseUrl, body, signal) {
+  for (let attempt = 0; ; attempt += 1) {
+    let response
+    let text
+    try {
+      response = await fetch(`${baseUrl.replace(/\/+$/, '')}/api/series`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal,
+      })
+      text = await response.text()
+    } catch {
+      signal?.throwIfAborted()
+      if (attempt) throw failure(UNAVAILABLE, true)
+      await sleep(DEFAULT_RETRY_DELAYS_MS[attempt])
+      signal?.throwIfAborted()
+      continue
+    }
+    signal?.throwIfAborted()
+
+    if (!RETRYABLE_STATUSES.includes(response.status) || attempt >= DEFAULT_RETRY_DELAYS_MS.length) {
+      let series
+      try {
+        series = JSON.parse(text)
+      } catch {
+        throw failure(UNAVAILABLE, response.status === 504)
+      }
+      if (response.ok) return series
+      const sentence = typeof series?.error === 'string' && series.error.trim()
+      throw failure(sentence || UNAVAILABLE, response.status === 504)
+    }
+    await sleep(DEFAULT_RETRY_DELAYS_MS[attempt])
+    signal?.throwIfAborted()
+  }
+}
 
 async function requestSeries(baseUrl, body, signal) {
-  let response
-  let series
-  try {
-    response = await fetch(`${baseUrl.replace(/\/+$/, '')}/api/series`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal,
-    })
-    series = await response.json()
-  } catch {
-    signal?.throwIfAborted()
-    throw new Error(UNAVAILABLE)
-  }
-  signal?.throwIfAborted()
-  if (!response.ok) {
-    const sentence = typeof series?.error === 'string' && series.error.trim()
-    throw new Error(sentence || UNAVAILABLE)
-  }
+  const series = await postSeries(baseUrl, body, signal)
   if (!Array.isArray(series?.data) || series.data.length < 2
     || !Number.isInteger(series.step_annual) || series.step_annual <= 0) {
     throw new Error(INVALID_SERIES)
   }
 
-  // The service has already selected the better benefit scenario and deducted
-  // rent and childcare. Only the wage axis needs converting to household pay.
+  // The service has already selected the better benefit scenario. Its balance is
+  // before rent and childcare fees, and its wages are Adult 1's. The chart shows
+  // income after both costs against household pay, like the samples.
   const data = series.data.map((point, index) => {
     const partner = point?.partner_wages ?? body.household.partner_wages
+    const { rent, childcare } = point?.household_costs ?? {}
     if (!Number.isFinite(point?.earned_income) || !Number.isFinite(point.net_resources)
+      || !Number.isFinite(rent) || !Number.isFinite(childcare)
       || !Number.isFinite(partner) || (index && point.earned_income <= series.data[index - 1].earned_income)) {
       throw new Error(INVALID_SERIES)
     }
     return hydrateNzPoint({
       ...point,
-      earned_income: Math.round((point.earned_income + partner) * 100) / 100,
+      earned_income: cents(point.earned_income + partner),
+      net_resources: cents(point.net_resources - rent - childcare),
     })
   })
 
@@ -56,7 +89,13 @@ export async function calculateNzSeries(baseUrl, inputs, { signal, onCoarse } = 
       step,
     }, signal)
 
-  const initial = await request()
+  let initial
+  try {
+    initial = await request()
+  } catch (error) {
+    if (!error.tooSlow) throw error
+    initial = await request({ step: FALLBACK_STEP })
+  }
   signal?.throwIfAborted()
   const coarseSeries = {
     data: recomputeNzDeltas(initial.data),

@@ -1,10 +1,10 @@
 'use client'
 
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import CountrySwitcher from '../CountrySwitcher'
 import NzProfilePicker from './NzProfilePicker'
 import NzResults from './NzResults'
-import { decodeNzHousehold, inputsFromProfile, isNzHouseholdHash } from '../../utils/nzHousehold'
+import { blankInputs, decodeNzHousehold, inputsFromProfile, isNzHouseholdHash } from '../../utils/nzHousehold'
 import {
   DEFAULT_NZ_PROFILE_ID,
   NZ_METADATA,
@@ -24,7 +24,8 @@ const NZ_FEEDBACK_MAILTO = 'mailto:hello@policyengine.org?subject=PolicyEngine%2
 function readSelection(enabled, initialProfileId) {
   if (initialProfileId) return { id: getNzProfile(initialProfileId).id }
   if (typeof window === 'undefined') return { id: DEFAULT_NZ_PROFILE_ID }
-  const { search, hash } = window.location
+  const { search } = window.location
+  const hash = window.nzHouseholdLink || window.location.hash
   const id = readNzProfileIdFromSearch(search)
   if (!enabled || !isNzHouseholdHash(hash)) return { id }
   const draft = decodeNzHousehold(hash)
@@ -35,21 +36,53 @@ export default function NzApp({ initialProfileId }) {
   const apiBaseUrl = process.env.NEXT_PUBLIC_NZ_API_BASE_URL?.trim()
   const [selection, setSelection] = useState(() => readSelection(apiBaseUrl, initialProfileId))
   const profile = getNzProfile(selection.id)
+  // Someone who looks at a sample can come back to the household they typed or
+  // opened from a link. It stays in memory only.
+  const kept = useRef(selection.draft)
 
   useEffect(() => {
+    // Take a household link out of the address as soon as we have read it, so its
+    // details stay out of browser history and Google Analytics.
+    delete window.nzHouseholdLink
+    const { href, origin, pathname } = window.location
     if (!selection.draft) syncNzUrlToProfile(selection.id)
+    else if (href !== origin + pathname) window.history.replaceState(null, '', pathname)
   }, [selection])
 
   useEffect(() => {
     if (!apiBaseUrl) return
     // A visitor can reopen the original link after editing its household.
     const restore = () => {
+      if (!isNzHouseholdHash(window.location.hash)) return
       const next = readSelection(true)
+      if (next.invalid) {
+        setSelection(previous => ({ ...previous, invalid: true }))
+        return
+      }
+      kept.current = next.draft
       setSelection(previous => ({ ...next, revision: (previous.revision || 0) + 1 }))
     }
     window.addEventListener('hashchange', restore)
     return () => window.removeEventListener('hashchange', restore)
   }, [apiBaseUrl])
+
+  function toggleForm() {
+    setSelection({
+      id: profile.id,
+      draft: selection.draft ? null : kept.current || inputsFromProfile(profile),
+      returning: Boolean(kept.current),
+    })
+  }
+
+  function clearInvalid() {
+    setSelection(previous => previous.invalid ? { ...previous, invalid: false } : previous)
+  }
+
+  function keepDraft(draft) {
+    clearInvalid()
+    // Reset throws the household away, so the next sample fills in the form.
+    kept.current = JSON.stringify(draft) === JSON.stringify(blankInputs()) ? null : draft
+  }
 
   return (
     <div className="app-shell nz-app">
@@ -123,21 +156,20 @@ export default function NzApp({ initialProfileId }) {
           profiles={NZ_PROFILES}
           selectedId={selection.draft ? null : profile.id}
           onSelect={id => setSelection({ id })}
-          onEnter={apiBaseUrl ? () => setSelection({
-            id: profile.id,
-            draft: selection.draft ? null : inputsFromProfile(profile),
-          }) : undefined}
+          onEnter={apiBaseUrl ? toggleForm : undefined}
         />
 
         {selection.invalid && (
           <p role="alert" className="chart-note warning">
-            This household link is incomplete or invalid. Choose a sample or enter your household.
+            We couldn’t open this household link. Open the original link again and check that you copied all of it.
+            You can also choose a sample or enter your household.
           </p>
         )}
         {selection.draft ? (
           <Suspense fallback={<p role="status">Loading household form…</p>}>
             <NzCustomHousehold key={selection.revision} baseUrl={apiBaseUrl}
-              initial={selection.draft} restored={selection.restored} />
+              initial={selection.draft} restored={selection.restored}
+              returning={selection.returning} onDraftChange={keepDraft} onCalculate={clearInvalid} />
           </Suspense>
         ) : (
           <NzResults profile={profile} seriesData={hydrateNzProfileSeries(profile)}

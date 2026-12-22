@@ -66,7 +66,16 @@ const NUMERIC_FIELDS = [
   ['max', 'maxPay'],
 ]
 
-export const isNzHouseholdHash = hash => typeof hash === 'string' && hash.startsWith('#household=')
+// Some apps escape the whole fragment. Those links can't open, but they still
+// hold household details that must leave the address.
+export const isNzHouseholdHash = hash => typeof hash === 'string' && /^#household(=|%3D)/i.test(hash)
+
+// Runs before the page's own scripts. Until those load, Google Analytics could
+// otherwise read a household from the address when someone leaves and comes back.
+export const TAKE_NZ_HOUSEHOLD_LINK = `if (/^#household(=|%3D)/i.test(location.hash)) {
+  window.nzHouseholdLink = location.hash;
+  history.replaceState(null, '', location.pathname + location.search);
+}`
 
 export function encodeNzHousehold(inputs) {
   if (!hasCompleteRequiredInputs(inputs)) return ''
@@ -104,5 +113,7 @@ export function decodeNzHousehold(hash) {
     benefit: params.get('benefit'),
   }
   for (const [param, field] of NUMERIC_FIELDS) inputs[field] = readNumber(params.get(param))
+  // Our links end with the chart maximum. Ignore punctuation pasted after it.
+  inputs.maxPay = readNumber(params.get('max')?.replace(/\W+$/, ''))
   return hasCompleteRequiredInputs(inputs) ? inputs : null
 }

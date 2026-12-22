@@ -1,4 +1,5 @@
 import NzClientApp from "./NzClientApp";
+import { TAKE_NZ_HOUSEHOLD_LINK } from "../../src/utils/nzHousehold.js";
 
 const NZ_CANONICAL_URL = "https://policyengine.org/cliffwatch/nz";
 const OG_IMAGE = "https://policyengine.org/cliffwatch/cliffwatch-og.png";
@@ -96,6 +97,9 @@ const nzJsonLd = {
 export default function NewZealandPage() {
   return (
     <>
+      {process.env.NEXT_PUBLIC_NZ_API_BASE_URL?.trim() && (
+        <script dangerouslySetInnerHTML={{ __html: TAKE_NZ_HOUSEHOLD_LINK }} />
+      )}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(nzJsonLd) }}

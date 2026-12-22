@@ -7,26 +7,49 @@ const baseUrl = 'https://nz.example/calculator/'
 const profile = getNzProfile('partners')
 const inputs = inputsFromProfile(profile)
 
-// Replay the partner profile in service coordinates. The wire's top-level
-// balance is after costs, even when a nested scenario shows a larger amount.
+// Replay the partner profile in service coordinates. The service sends Adult 1's
+// wages and balances before rent and childcare fees. The top level repeats the
+// better of the two scenarios.
 function profileResponse({ min_earned_income: min = 0, max_earned_income: max, step }) {
   const { partner_wages } = profile.household
+  const { rent, childcare } = profile.household_costs
   const data = profile.rows.flatMap(row => {
     const earned_income = row[0] - partner_wages
     if (earned_income < min || earned_income > max || (earned_income - min) % step) return []
-    return [{
+    const { on_benefit, ...chosen } = {
       ...Object.fromEntries(NZ_COLUMNS.map((column, i) => [column, row[i]])),
       earned_income,
       partner_wages,
-      household_costs: profile.household_costs,
-      receiving: { net_resources: row[1] + 35000 },
-      without_benefit: { net_resources: row[1] + 35100 },
+      net_resources: Math.round((row[1] + rent + childcare) * 100) / 100,
+      household_costs: { rent, childcare },
+    }
+    const other = { ...chosen, net_resources: chosen.net_resources - 100 }
+    return [{
+      ...chosen,
+      receiving: on_benefit ? chosen : other,
+      without_benefit: on_benefit ? other : chosen,
+      on_benefit: Boolean(on_benefit),
     }]
   })
   return Response.json({ data, step_annual: step })
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+const failed = (status, error = 'The calculator could not calculate this case.') =>
+  Response.json({ error }, { status })
+const replay = async (_url, options) => profileResponse(JSON.parse(options.body))
+const stepsOf = fetch => fetch.mock.calls.map(([, options]) => JSON.parse(options.body).step)
+
+// Runs the retry delays at once.
+async function settle(promise) {
+  promise.catch(() => {})
+  await vi.runAllTimersAsync()
+  return promise
+}
 
 test('reproduces the partner sample, including taxes, support and cliff drivers, from live windows', async () => {
   const requests = []
@@ -83,25 +106,146 @@ test('a failed refinement keeps coarse points and the service error for that zon
   expect(result.data.find(point => point.earned_income === 59000).step_annual).toBe(500)
 })
 
-test.each([400, 422, 500, 504])('surfaces a %i sentence without retrying', async status => {
+test.each([400, 422])('shows a %i sentence at once, with no retry', async status => {
   const message = 'The calculator could not calculate this case.'
-  const fetch = vi.fn(async () => Response.json({ error: message }, { status }))
+  const fetch = vi.fn(async () => failed(status, message))
   vi.stubGlobal('fetch', fetch)
   await expect(calculateNzSeries(baseUrl, inputs)).rejects.toThrow(message)
   expect(fetch).toHaveBeenCalledOnce()
 })
 
-test('a network error, HTML or unusable data gives a plain error and no partial chart', async () => {
-  const onCoarse = vi.fn()
-  const fetch = vi.fn()
-    .mockRejectedValueOnce(new TypeError('fetch failed'))
-    .mockResolvedValueOnce(new Response('<html>Unavailable</html>', { status: 502 }))
-    .mockResolvedValueOnce(Response.json({ data: [null, null], step_annual: 500 }))
+test.each([500, 502, 503])('recovers from a brief %i, including while refining, without a coarser step', async status => {
+  vi.useFakeTimers()
+  const failedOnce = new Set()
+  const fetch = vi.fn(async (url, options) => {
+    const { step } = JSON.parse(options.body)
+    if (failedOnce.has(step)) return replay(url, options)
+    failedOnce.add(step)
+    return failed(status)
+  })
   vi.stubGlobal('fetch', fetch)
-  for (let i = 0; i < 3; i++) {
-    await expect(calculateNzSeries(baseUrl, inputs, { onCoarse })).rejects.toThrow('Please try again.')
+  const result = await settle(calculateNzSeries(baseUrl, inputs))
+  expect(result).toMatchObject(hydrateNzProfileSeries(profile))
+  expect(stepsOf(fetch)).toEqual([500, 500, 100, 100, 100, 100, 100])
+})
+
+test('gives up on a server error after two retries and shows its sentence', async () => {
+  vi.useFakeTimers()
+  const fetch = vi.fn(async () => failed(500, 'The NZ model could not calculate this case.'))
+  vi.stubGlobal('fetch', fetch)
+  await expect(settle(calculateNzSeries(baseUrl, inputs))).rejects.toThrow('The NZ model could not')
+  expect(stepsOf(fetch)).toEqual([500, 500, 500])
+})
+
+// The sample only has points every NZ$500, so a coarser grid needs its own.
+const cliffAt40100 = async (_url, options) => {
+  const { min_earned_income: min = 0, max_earned_income: max, step } = JSON.parse(options.body)
+  const data = []
+  for (let earned_income = min; earned_income <= max; earned_income += step) {
+    data.push({
+      earned_income,
+      partner_wages: 0,
+      net_resources: 60000 + earned_income - (earned_income >= 40100 ? 5000 : 0),
+      household_costs: profile.household_costs,
+    })
   }
+  return Response.json({ data, step_annual: step })
+}
+
+test.each([
+  ['a timeout', async () => failed(504), [500]],
+  ['a timeout page from the host', async () => new Response('<html>Timed out</html>', { status: 504 }), [500]],
+  ['two lost connections', async () => { throw new TypeError('Failed to fetch') }, [500, 500]],
+  ['two connections lost mid-answer', async () => new Response(new ReadableStream({
+    start: controller => controller.error(new TypeError('network error')),
+  })), [500, 500]],
+])('after %s, asks once more with a wider step and still refines the cliffs', async (_name, fail, failedSteps) => {
+  const fetch = vi.fn(cliffAt40100)
+  failedSteps.forEach(() => fetch.mockImplementationOnce(fail))
+  vi.stubGlobal('fetch', fetch)
+  const result = await calculateNzSeries(baseUrl, inputs)
+  expect(stepsOf(fetch)).toEqual([...failedSteps, 2500, 500])
+  expect(result).toMatchObject({ step_annual: 2500, refined_zone_count: 1, refined_step_annual: 500 })
+  const cliffs = result.data.filter(point => point.is_cliff)
+  expect(cliffs).toHaveLength(1)
+  expect(cliffs[0].earned_income - 40100).toBeGreaterThanOrEqual(0)
+  expect(cliffs[0].earned_income - 40100).toBeLessThan(500)
+  expect(result.refinement_error).toBeUndefined()
+})
+
+test.each([
+  ['timeouts', async () => failed(504, 'The childcare calculation timed out.'), 'The childcare calculation timed out.', [500, 2500]],
+  ['lost connections', async () => { throw new TypeError('Failed to fetch') }, 'did not respond', [500, 500, 2500, 2500]],
+])('stops when a wider step meets %s too', async (_name, fail, message, steps) => {
+  const fetch = vi.fn(fail)
+  vi.stubGlobal('fetch', fetch)
+  await expect(calculateNzSeries(baseUrl, inputs)).rejects.toThrow(message)
+  expect(stepsOf(fetch)).toEqual(steps)
+})
+
+test('one lost connection keeps the usual step', async () => {
+  const fetch = vi.fn(cliffAt40100).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  vi.stubGlobal('fetch', fetch)
+  const result = await calculateNzSeries(baseUrl, inputs)
+  expect(stepsOf(fetch).slice(0, 2)).toEqual([500, 500])
+  expect(result.step_annual).toBe(500)
+})
+
+const oneBadPoint = change => async (url, options) => {
+  const series = await (await replay(url, options)).json()
+  change(series.data[3])
+  return Response.json(series)
+}
+
+test.each([
+  ['HTML', async () => new Response('<html>Unavailable</html>')],
+  ['no points', async () => Response.json({ data: [null, null], step_annual: 500 })],
+  ['a point with no costs', oneBadPoint(point => { delete point.household_costs })],
+  ['a point with no rent', oneBadPoint(point => { delete point.household_costs.rent })],
+  ['a point with no childcare fees', oneBadPoint(point => { point.household_costs.childcare = null })],
+])('refuses %s with a plain error and no partial chart', async (_name, answer) => {
+  const onCoarse = vi.fn()
+  const fetch = vi.fn(answer)
+  vi.stubGlobal('fetch', fetch)
+  await expect(calculateNzSeries(baseUrl, inputs, { onCoarse })).rejects.toThrow('Please try again.')
   expect(onCoarse).not.toHaveBeenCalled()
+  expect(fetch).toHaveBeenCalledOnce()
+})
+
+test('takes rent and childcare fees off once, to the cent', async () => {
+  vi.stubGlobal('fetch', async () => Response.json({
+    step_annual: 500,
+    data: [0, 500].map(earned_income => ({
+      earned_income, partner_wages: 0, net_resources: 59504.02 + earned_income,
+      household_costs: { rent: 23400.1, childcare: 21840.2 },
+    })),
+  }))
+  const { data } = await calculateNzSeries(baseUrl, inputs)
+  expect(data.map(point => point.net_resources)).toEqual([14263.72, 14763.72])
+})
+
+test('cancelling between retries sends nothing more', async () => {
+  vi.useFakeTimers()
+  const controller = new AbortController()
+  const fetch = vi.fn(async () => failed(503))
+  vi.stubGlobal('fetch', fetch)
+  const result = calculateNzSeries(baseUrl, inputs, { signal: controller.signal })
+  await vi.advanceTimersByTimeAsync(100)
+  controller.abort()
+  await expect(settle(result)).rejects.toMatchObject({ name: 'AbortError' })
+  expect(fetch).toHaveBeenCalledOnce()
+})
+
+test('cancelling a request does not count as a lost connection', async () => {
+  const controller = new AbortController()
+  const fetch = vi.fn(async () => {
+    controller.abort()
+    throw controller.signal.reason
+  })
+  vi.stubGlobal('fetch', fetch)
+  await expect(calculateNzSeries(baseUrl, inputs, { signal: controller.signal }))
+    .rejects.toMatchObject({ name: 'AbortError' })
+  expect(fetch).toHaveBeenCalledOnce()
 })
 
 test('cancelling while the initial response is in flight skips the coarse update and refinements', async () => {

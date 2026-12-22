@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { encodeNzHousehold } from '../../utils/nzHousehold'
+import { encodeNzHousehold, hasCompleteRequiredInputs } from '../../utils/nzHousehold'
 import { calculateNzSeries } from '../../utils/nzSeries'
 import { formatNzd } from '../../utils/nzCurrency'
 import { NZ_METADATA } from '../../utils/nzProfiles'
@@ -21,18 +21,11 @@ function customProfile(household) {
   }
 }
 
-export default function NzCustomHousehold({ baseUrl, initial, restored }) {
+export default function NzCustomHousehold({ baseUrl, initial, restored, returning, onDraftChange, onCalculate }) {
   const [draft, setDraft] = useState(initial)
   const [calculation, setCalculation] = useState(restored ? { inputs: initial, pending: true } : {})
   const { inputs, pending, slow, series, error } = calculation
   const results = useRef(null)
-  const shareUrl = window.location.origin + window.location.pathname + encodeNzHousehold(inputs)
-
-  useEffect(() => {
-    // Only submitted households appear in links. A draft never triggers a
-    // calculation on reload. Fragments stay out of HTTP requests.
-    if (window.location.href !== shareUrl) window.history.replaceState(null, '', shareUrl)
-  }, [shareUrl])
 
   useEffect(() => {
     if (!inputs) return
@@ -62,33 +55,41 @@ export default function NzCustomHousehold({ baseUrl, initial, restored }) {
   }, [baseUrl, inputs])
 
   function calculate(inputs) {
+    onCalculate()
     // A retry needs its own request even when the inputs are unchanged.
     setCalculation({ inputs: { ...inputs }, pending: true })
   }
 
   const partial = series?.refinement_failed_zone_count > 0
+  const wide = !pending && series?.step_annual > NZ_METADATA.step
+  let status = ''
+  if (pending) status = series ? 'Checking the wages around each cliff…' : 'Calculating your household…'
+  else if (series) status = 'Your chart is ready.'
+  if (slow) status += ' The calculator can take a few seconds to start. We’re still working on your chart.'
   return (
     <>
-      <NzInputPanel draft={draft} loading={pending} startOnReview={restored}
+      <NzInputPanel draft={draft} loading={pending}
+        returning={returning}
+        startOnReview={restored || (returning && hasCompleteRequiredInputs(initial))}
         onDraftChange={next => {
           setDraft(next)
+          onDraftChange(next)
           setCalculation({})
         }}
         onCalculate={calculate} />
-      {inputs && (
-        <div ref={results} className="nz-calculation" tabIndex={-1} role="region" aria-label="Household results">
-          {pending && <p role="status" className="chart-note">
-            {series ? 'Checking the wages around each cliff…' : 'Calculating your household…'}
-            {slow && ' The calculator can take a few seconds to start. We’re still working on your chart.'}
-          </p>}
-          {(error || partial) && <div className="chart-note warning" role="alert">
-            <p>{error || series.refinement_error}</p>
-            {partial && <p>Some cliff locations are only accurate to within {formatNzd(series.step_annual)} a year.</p>}
-            <button type="button" className="reset-btn" onClick={() => calculate(inputs)}>Retry</button>
-          </div>}
-          {series && <NzResults profile={customProfile(inputs)} seriesData={series} shareUrl={shareUrl} />}
-        </div>
-      )}
+      <div ref={results} className="nz-calculation" tabIndex={-1} role="region" aria-label="Household results">
+        {/* Screen readers only announce changes to a status that is already on the page. */}
+        <p role="status" className="chart-note">{status}</p>
+        {(error || partial || wide) && <div className="chart-note warning" role="alert">
+          {(error || partial) && <p>{error || series.refinement_error}</p>}
+          {partial && <p>Some cliff locations are only accurate to within {formatNzd(series.step_annual)} a year.</p>}
+          {wide && <p>The calculator was slow, so we checked wages every {formatNzd(series.step_annual)} a year. This chart can miss some cliffs.</p>}
+          <button type="button" className="reset-btn" onClick={() => calculate(inputs)}>Retry</button>
+        </div>}
+        {/* The household goes in the link the Copy button shares, never in the address. */}
+        {series && <NzResults profile={customProfile(inputs)} seriesData={series}
+          shareUrl={window.location.origin + window.location.pathname + encodeNzHousehold(inputs)} />}
+      </div>
     </>
   )
 }

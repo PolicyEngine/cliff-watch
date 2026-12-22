@@ -97,6 +97,19 @@ test('only complete household fragments are restored', () => {
   }
 })
 
+test.each(['.', ',', ')', ';', ').', '”.', '"', '>', ' '])('opens a link pasted with "%s" after it', end => {
+  const { hash } = new URL(`https://example.org/cliffwatch/nz/${fragment}${end}x`)
+  expect(decodeNzHousehold(hash.slice(0, -1))).toEqual(couple)
+})
+
+test('a cut or escaped link is still a household link, so its address gets cleaned', () => {
+  for (const hash of [fragment.slice(0, -12), fragment.replaceAll('=', '%3D').replaceAll('&', '%26')]) {
+    expect(isNzHouseholdHash(hash)).toBe(true)
+    expect(decodeNzHousehold(hash)).toBeNull()
+  }
+  expect(isNzHouseholdHash('#households')).toBe(false)
+})
+
 test.each([
   ['household', '2'], ['adults', '30,'], ['adults', '18,25'], ['adults', '35,19'],
   ['adults', '17,30'], ['adults', '30,121'], ['adults', '30,32,34'], ['adults', '30.5,31'],
@@ -106,7 +119,7 @@ test.each([
   ['benefit', 'sole_parent_support'], ['benefit', 'unknown'], ['partner', '0'],
   ['partner', '-20'], ['hours', '0'], ['hours', '0.001'], ['hours', '168.01'], ['area', '1.5'], ['area', '5'],
   ['wage', '0.001'], ['wage', 'Infinity'], ['rent', '100000.01'], ['rent', ''],
-  ['assets', '-1'], ['assets', '0x10'], ['max', '9999'], ['max', '1000001'], ['max', '20000.5'],
+  ['assets', '-1'], ['assets', '0x10'], ['max', '9999'], ['max', '1000001'], ['max', '20000.5'], ['max', '20000x'],
 ])('rejects a link with %s set to "%s"', (key, value) => {
   const params = new URLSearchParams(fragment.slice(1))
   params.set(key, value)
