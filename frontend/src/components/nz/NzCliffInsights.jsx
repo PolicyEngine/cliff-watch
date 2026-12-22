@@ -4,6 +4,7 @@ import {
   buildCliffReport,
   describeDrivers,
 } from '../../utils/cliffReport'
+import { largestGradualFall } from '../../utils/nzProfiles'
 
 const MAX_ZONE_CARDS = 4
 
@@ -37,6 +38,11 @@ function NzCliffInsights({ data, stepAnnual, refinedStepAnnual, refinedZoneCount
       : `Calculated in ${formatNzd(stepAnnual)}/year increments.`)
     : null
 
+  const gradual = largestGradualFall(data, report.cliffs)
+  const gradualCopy = gradual?.steps > 1
+    ? ` The largest unbroken fall costs ${formatNzd(gradual.dropAnnual)} a year, as wages rise from ${formatNzd(gradual.startIncomeAnnual)} to ${formatNzd(gradual.endIncomeAnnual)}.`
+    : ''
+
   if (report.cliffs.length === 0) {
     return (
       <div className="cliff-insights">
@@ -57,11 +63,13 @@ function NzCliffInsights({ data, stepAnnual, refinedStepAnnual, refinedZoneCount
           ) : null}
         </div>
         <div className="cliff-empty-panel">
-          <strong>No cliffs detected at this resolution.</strong>
+          <strong>
+            {report.hiddenCliffCount > 0 ? 'No cliff is large enough to report.' : 'No drops at the wages we checked.'}
+          </strong>
           <p>
             {report.hiddenCliffCount > 0
-              ? 'We only found smaller phase-downs below the reporting threshold, so the curve does not show a meaningful benefit cliff.'
-              : 'Net income rises steadily across the sampled wage and salary curve. Smaller cliffs can still exist between the plotted steps.'}
+              ? `Net income still falls at ${report.hiddenCliffCount} of the steps we checked, by less than ${minDrop} a year each time.${gradualCopy}`
+              : 'Net income rises at every step we checked. It could still fall between steps.'}
           </p>
         </div>
       </div>
@@ -100,7 +108,7 @@ function NzCliffInsights({ data, stepAnnual, refinedStepAnnual, refinedZoneCount
 
       {report.hiddenCliffCount > 0 ? (
         <p className="cliff-threshold-note">
-          {report.hiddenCliffCount} smaller drop{report.hiddenCliffCount === 1 ? '' : 's'} below that threshold {report.hiddenCliffCount === 1 ? 'was' : 'were'} hidden to keep the focus on material cliffs.
+          This report leaves out {report.hiddenCliffCount} smaller {report.hiddenCliffCount === 1 ? 'fall' : 'falls'} in net income, each less than {minDrop} a year.{gradualCopy}
         </p>
       ) : null}
 

@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { gunzipSync } from 'node:zlib'
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url))
-const defaultInput = '/Users/maxghenis/reviews/nz-hub/jobs/cliffwatch-nz-1215/app-childcare/tests/checkpoint.json.gz'
+const defaultInput = '/Users/maxghenis/reviews/nz-hub/jobs/cliffwatch-nz-1215/app-baby/tests/checkpoint.json.gz'
 const outputPath = path.resolve(scriptDir, '../src/data/nzProfiles.json')
 
 const round = (value) => Math.round((Number(value) || 0) * 100) / 100
