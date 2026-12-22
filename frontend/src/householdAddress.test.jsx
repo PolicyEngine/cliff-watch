@@ -76,6 +76,12 @@ test('an older link’s household moves after the #, and campaign tags stay', ()
   expect(decodeInputs(window.location.hash.slice(1))).toEqual(decodeInputs(HOUSEHOLD))
 })
 
+test('an older link that starts with ?? keeps its first answer, and a tag with a hyphen stays', () => {
+  open(`/us/cliffwatch??zip=30303&s=GA&utm_source-platform=x`)
+  runPageScript()
+  expect(address()).toBe('/us/cliffwatch?utm_source-platform=x#zip=30303&s=GA')
+})
+
 test('Analytics’ copy of replaceState never sees the older address', () => {
   open(`/us/cliffwatch?${HOUSEHOLD}`)
   const wrapped = vi.spyOn(window.history, 'replaceState')

@@ -121,7 +121,8 @@ export function encodeInputs(inputs, sample) {
     params.set('pm', inputs.programs_mode)
   }
 
-  if (inputs.programs_mode === 'custom' && inputs.selected_programs?.length) {
+  // A link with no sp opens with every program chosen, so an empty choice needs one.
+  if (inputs.programs_mode === 'custom' && inputs.selected_programs) {
     params.set('sp', inputs.selected_programs.join(','))
   }
 
@@ -233,8 +234,9 @@ export function moveHouseholdOutOfQuery(householdParams) {
   const { search, pathname, hash } = window.location
   const campaign = new URLSearchParams()
   const household = new URLSearchParams()
-  new URLSearchParams(search).forEach((value, key) => {
-    const kept = /^(utm_\w+|gclid|gbraid|wbraid|dclid|fbclid|msclkid|_gl)$/.test(key) ? campaign : household
+  // Older links could start with ??, and URLSearchParams takes off only one.
+  new URLSearchParams(search.replace(/^\?+/, '')).forEach((value, key) => {
+    const kept = /^(utm_.*|gclid|gbraid|wbraid|dclid|fbclid|msclkid|_gl)$/.test(key) ? campaign : household
     kept.append(key, value)
   })
   if (!household.toString()) return

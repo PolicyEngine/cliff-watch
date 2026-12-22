@@ -47,6 +47,13 @@ test('legacy links without ms still decode married from filing status', () => {
   assert.equal(decoded.marital_status, 'MARRIED')
 })
 
+test('a custom choice of no programs stays empty in a shared link', () => {
+  const custom = { ...unmarriedHousehold, programs_mode: 'custom' }
+  assert.deepEqual(decodeInputs(encodeInputs({ ...custom, selected_programs: [] })).selected_programs, [])
+  // Older links left the empty choice out, and still open as they did.
+  assert.equal(decodeInputs(encodeInputs(custom)).selected_programs, undefined)
+})
+
 test('links without a household do not invent a marital status', () => {
   const decoded = decodeInputs('?s=NC')
   assert.equal(decoded.marital_status, undefined)
