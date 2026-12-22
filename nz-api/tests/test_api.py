@@ -27,7 +27,8 @@ def http_response(request: bytes, handler=None):
             self.output.write(data)
 
     sock = Socket()
-    endpoint = metadata if request.split()[1] == b"/api/metadata" else series
+    path = request.split()[1].split(b"?")[0]
+    endpoint = metadata if path == b"/api/metadata" else series
     (handler or endpoint.handler)(sock, ("127.0.0.1", 0), None)
     headers, body = sock.output.getvalue().split(b"\r\n\r\n", 1)
     status = int(headers.split()[1])
@@ -157,15 +158,29 @@ def test_log_names_the_place_but_no_household_details(monkeypatch, caplog):
 def test_local_server_refuses_other_paths():
     from api.__main__ import LocalHandler
 
-    for request in (b"GET /api/other", b"POST /other", b"PUT /api/other"):
+    for request in (
+        b"GET /api/other",
+        b"POST /other",
+        b"PUT /api/other",
+        b"OPTIONS /api/other",
+        b"GET /api/other?a=/api/metadata",
+    ):
         assert http_response(request + b" HTTP/1.0\r\n\r\n", LocalHandler)[0] == 404
 
 
 def test_local_server_answers_both_routes():
     from api.__main__ import LocalHandler
 
-    request = b"GET /api/metadata HTTP/1.0\r\n\r\n"
-    assert http_response(request, LocalHandler) == http_response(request)
+    for request in (
+        b"GET /api/metadata",
+        b"GET /api/metadata?a=1",
+        b"POST /api/metadata?a=1",
+        b"GET /api/series?a=1",
+        b"PUT /api/series?a=1",
+        b"OPTIONS /api/series?a=1",
+    ):
+        request += b" HTTP/1.0\r\n\r\n"
+        assert http_response(request, LocalHandler) == http_response(request)
     body = json.dumps({"household": asdict(SINGLE), "max_earned_income": 0}).encode()
     request = b"POST /api/series HTTP/1.0\r\nContent-Length: %d\r\n\r\n" % len(body)
     assert http_response(request + body, LocalHandler)[0] == 200

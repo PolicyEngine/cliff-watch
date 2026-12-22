@@ -42,7 +42,7 @@ The service refuses these households with a 400 and a plain sentence:
 
 - anyone aged 65 or over, because NZ Super isn't included
 - Jobseeker Support if either adult is 18 or 19
-- Sole Parent Support if the youngest child is 14 or older
+- Sole Parent Support if the parent is under 20, or the youngest child is 14 or older
 - a main benefit if a birth in the year would change it, for a couple's first child or a
   single parent with no child aged 1 to 13
 - more than 2,500 pay points times children in paid care

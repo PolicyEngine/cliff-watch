@@ -20,6 +20,15 @@ class Scenario:
     childcare: list[CareYear] | None
 
 
+def whole_dollars(income):
+    """Weekly income for Jobseeker Support, which counts whole dollars.
+
+    The model stores numbers in 32 bits, which can turn $609.99998 into $610, so round down first.
+    Rounding to nine decimals stops a float just under a whole dollar from losing one.
+    """
+    return float(np.floor(np.round(income, 9)))
+
+
 def situation(household, wages, benefit, fees=None, exempt=None, grant=None):
     """Core preserves insertion order. Each block is adults first, then children.
 
@@ -80,7 +89,9 @@ def situation(household, wages, benefit, fees=None, exempt=None, grant=None):
             "adults": adults,
             "children": children,
             "jobseeker_weekly_assessable_income": {
-                PERIOD: (pay + h.partner_wages) / 52 - (exempt[i] if jobseeker else 0)
+                PERIOD: whole_dollars(
+                    (pay + h.partner_wages) / 52 - (exempt[i] if jobseeker else 0)
+                )
             },
         }
         data["families"][group] = {"parents": adults, "children": children}

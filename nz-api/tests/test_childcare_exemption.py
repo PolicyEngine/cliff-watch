@@ -10,8 +10,10 @@ https://map.workandincome.govt.nz/map/income-support/main-benefits/sole-parent-s
 
 import math
 from dataclasses import replace
+from fractions import Fraction
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from nz_cliff_watch import model
@@ -155,6 +157,40 @@ def test_each_half_has_its_own_income_test(benefit):
         first, second = (benefit_by_hand(pay, exempt, benefit) for exempt in (0, 20))
         assert first > 0
         assert week[benefit] == pytest.approx((first + second) / 2, abs=0.02), pay
+
+
+def test_jobseeker_counts_whole_dollars_exactly():
+    """At $32,169, October to March counts $609.99998 a week, so $609. In 32 bits that's $610."""
+    h = replace(
+        BABY_IN_CARE,
+        hourly_wage=33.33,
+        benefit="jobseeker_support",
+        childcare_hours=[20, 0],
+        childcare_hourly_fee=6,
+    )
+
+    def paid(income):  # Income is above $250 a week here.
+        assert income > 250
+        return Fraction("521.52") - 27 - Fraction("0.7") * (math.floor(income) - 250)
+
+    pays = range(32_000, 32_400)
+    for pay, point in zip(pays, calculate_points(h, list(pays)), strict=True):
+        # The $6 fee is below the full subsidy, which covers the hours the parent works.
+        week, hours = Fraction(pay, 52), Fraction(pay, 52) / Fraction("33.33")
+        assert 9 < hours < 20
+        uncovered = 6 * (20 - hours)
+        year = 26 * (paid(week) + paid(week - uncovered))
+        assert point["receiving"]["jobseeker_support"] == pytest.approx(
+            float(year), abs=0.011
+        ), pay
+
+
+def test_whole_dollars():
+    assert model.whole_dollars(609.99998269) == 609
+    # 0.1 + 0.2 style errors just below a whole dollar
+    assert model.whole_dollars(np.nextafter(610, 0)) == 610
+    for cents in range(0, 5_200_000, 997):
+        assert model.whole_dollars(cents / 100 / 52) == cents // 5200
 
 
 def test_benefit_that_crosses_the_first_threshold_in_one_half():

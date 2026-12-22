@@ -314,8 +314,14 @@ def test_point_limit_counts_children_in_paid_care(monkeypatch):
 
 
 def test_refuse_incompatible_grant_instead_of_silently_switching():
-    with pytest.raises(ValueError, match="zero wages"):
-        calculate_income_series(replace(SOLE, adult_ages=[19]), max_earned_income=0)
+    for age in (18, 19):
+        with pytest.raises(ValueError, match="aged 20 or over"):
+            replace(SOLE, adult_ages=[age])
+    # At $1 of pay, there's no $0 point to show that the benefit was never paid.
+    (point,) = calculate_income_series(
+        replace(SOLE, adult_ages=[20]), min_earned_income=1, max_earned_income=1
+    )["data"]
+    assert point["sole_parent_support"] > 0
 
 
 def test_jobseeker_jump_and_accommodation_drop_at_refined_wages():

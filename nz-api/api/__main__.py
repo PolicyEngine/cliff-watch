@@ -1,6 +1,7 @@
 """Run both Vercel handlers locally with python -m api."""
 
 from http.server import ThreadingHTTPServer
+from urllib.parse import urlsplit
 
 from api import metadata, series
 
@@ -11,11 +12,15 @@ class LocalHandler(metadata.handler, series.handler):
     """Answer each path as its own handler does on Vercel."""
 
     @property
+    def route(self):
+        return ROUTES.get(urlsplit(self.path).path)
+
+    @property
     def allowed(self):
-        return ROUTES[self.path].allowed
+        return self.route.allowed
 
     def send_error(self, code, message=None, explain=None):
-        if code == 501 and self.path not in ROUTES:
+        if code == 501 and self.route is None:
             code, message = 404, None
         super().send_error(code, message, explain)
 
@@ -25,14 +30,16 @@ class LocalHandler(metadata.handler, series.handler):
     def do_POST(self):
         self.answer("POST")
 
+    def do_OPTIONS(self):
+        self.answer("OPTIONS")
+
     def answer(self, method):
-        route = ROUTES.get(self.path)
-        if route is None:
+        if self.route is None:
             self.send_error(404)
-        elif route.allowed != method:
+        elif method not in (self.route.allowed, "OPTIONS"):
             self.send_error(405)
         else:
-            getattr(route, f"do_{method}")(self)
+            getattr(self.route, f"do_{method}")(self)
 
 
 if __name__ == "__main__":

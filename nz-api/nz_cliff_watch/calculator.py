@@ -83,6 +83,9 @@ class HouseholdInput:
             raise InputError(
                 "This draft models Sole Parent Support for one adult with children only."
             )
+        # Social Security Act 2018, s 29(d).
+        if self.benefit == "sole_parent_support" and self.adult_ages[0] < 20:
+            raise InputError("Sole Parent Support is only for people aged 20 or over.")
         # Social Security Act 2018, s 33. Ages are at the end of the year, so this
         # allows any household that could get it all year.
         if self.benefit == "sole_parent_support" and min(self.child_ages) >= 14:
