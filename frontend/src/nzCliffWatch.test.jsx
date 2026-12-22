@@ -172,7 +172,7 @@ describe('New Zealand CliffWatch preview (/nz)', () => {
       soleCard.click()
     })
     expect(host.textContent).toContain('No cliff is large enough to report.')
-    expect(host.textContent).toContain('from NZ$79,000 to NZ$88,000 of wages, net income falls by NZ$729 a year in all')
+    expect(host.textContent).toContain('The largest unbroken fall costs NZ$729 a year, as wages rise from NZ$79,000 to NZ$88,000.')
 
     // Switch to smooth profile (single) and confirm no-cliffs message & coarse increment label
     const singleCard = [...host.querySelectorAll('.nz-profile-card')].find((btn) =>

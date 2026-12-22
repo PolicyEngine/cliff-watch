@@ -40,7 +40,7 @@ function NzCliffInsights({ data, stepAnnual, refinedStepAnnual, refinedZoneCount
 
   const gradual = largestGradualFall(data, report.cliffs)
   const gradualCopy = gradual?.steps > 1
-    ? ` They add up: from ${formatNzd(gradual.startIncomeAnnual)} to ${formatNzd(gradual.endIncomeAnnual)} of wages, net income falls by ${formatNzd(gradual.dropAnnual)} a year in all.`
+    ? ` The largest unbroken fall costs ${formatNzd(gradual.dropAnnual)} a year, as wages rise from ${formatNzd(gradual.startIncomeAnnual)} to ${formatNzd(gradual.endIncomeAnnual)}.`
     : ''
 
   if (report.cliffs.length === 0) {
