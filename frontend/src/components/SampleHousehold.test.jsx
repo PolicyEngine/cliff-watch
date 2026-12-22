@@ -55,7 +55,7 @@ async function remount(query) {
   await mount(query)
 }
 const drawButton = () => host.querySelector('.sample-household button')
-const current = () => decodeInputs(window.location.search)
+const current = () => decodeInputs(window.location.hash.slice(1))
 const click = element => act(async () => element.click())
 const button = label => [...host.querySelectorAll('button')].find(item => item.textContent === label)
 const chart = () => host.querySelector('[data-testid="cliff-chart"]')
@@ -99,7 +99,7 @@ test('a legacy link matching a bundled chart discloses the source without guessi
   assert.equal(getCliffWatchSample.mock.calls.length, 0)
   assert.match(host.textContent, /These inputs match a chart from PolicyEngine’s 2024 synthetic US population/)
   assert.equal(host.querySelector('.sample-details'), null)
-  assert.equal(new URLSearchParams(window.location.search).has('sample'), false)
+  assert.equal(new URLSearchParams(window.location.hash.slice(1)).has('sample'), false)
 })
 
 test('a pending draw cannot override manual entry and a failed draw can be retried', async () => {
@@ -155,8 +155,8 @@ test('a draw retains the entered ZIP, resets scenario assumptions, and can be ed
   assert.equal(current().programs_mode, undefined)
   assert.doesNotMatch(host.querySelector('.sample-details').textContent, /example ZIP/)
   assert.equal(calculateSeries.mock.calls.length, originalCalls + 1)
-  const query = window.location.search
-  assert.equal(new URLSearchParams(query).get('sample'), 'test-release-2024:VA-6:user')
+  const query = window.location.hash
+  assert.equal(new URLSearchParams(query.slice(1)).get('sample'), 'test-release-2024:VA-6:user')
   await remount(query)
   assert.equal(host.querySelector('form'), null)
   assert.equal(current().zip, '23219')
@@ -175,7 +175,7 @@ test('a draw retains the entered ZIP, resets scenario assumptions, and can be ed
   assert.equal(submitted.people[0].earned_income, 520)
   assert.equal(submitted.rent_annual, 0)
   assert.equal(submitted.programs_mode, 'all')
-  assert.equal(new URLSearchParams(window.location.search).has('sample'), false)
+  assert.equal(new URLSearchParams(window.location.hash.slice(1)).has('sample'), false)
   assert.equal(host.querySelector('form'), null)
   assert.equal(chart().textContent, '1234')
 })
@@ -292,7 +292,7 @@ test('a first sample click and its reopened share link display the finished clif
       drawButton().click()
       await vi.waitFor(() => assert.equal(entries.size, 1))
     })
-    const query = window.location.search
+    const query = window.location.hash
     assert.equal(chart().textContent, '1234')
     assert.equal(calculateSeries.mock.calls.length, 0)
     const finished = await [...entries.values()][0].clone().json()
@@ -300,7 +300,7 @@ test('a first sample click and its reopened share link display the finished clif
     assert.equal(finished.refined_zone_count, 1)
     assert.equal(finished.data.find(p => p.earned_income === 300).cliff_drop_annual, 1000)
     assert.equal(Object.hasOwn(finished, 'sample_refinements'), false)
-    assert.equal(new URLSearchParams(query).get('sample'), 'test-release-2024:VA-6:example')
+    assert.equal(new URLSearchParams(query.slice(1)).get('sample'), 'test-release-2024:VA-6:example')
     await click(button('Copy share link'))
     assert.deepEqual(writeText.mock.calls, [[window.location.href]])
     await click(button('Edit household'))
@@ -320,7 +320,7 @@ test('a first sample click and its reopened share link display the finished clif
     assert.match(host.querySelector('.sample-details').textContent, /2024 synthetic US population/)
     assert.match(host.querySelector('.sample-details').textContent, /example ZIP 22193/)
     assert.match(host.querySelector('.sample-details').textContent, /2026 rules/)
-    assert.equal(window.location.search, query)
+    assert.equal(window.location.hash, query)
   } finally {
     delete metadata.engine
     delete metadata.series_revision
@@ -342,12 +342,12 @@ test.each([
   drawCliffWatchSample.mockResolvedValue(virginiaSample)
   await mount()
   await click(drawButton())
-  const params = new URLSearchParams(window.location.search)
+  const params = new URLSearchParams(window.location.hash.slice(1))
   assert.ok(params.has('sample'))
   change(params)
   const supplied = decodeInputs(params.toString())
   await remount('?' + params)
-  assert.equal(new URLSearchParams(window.location.search).has('sample'), false)
+  assert.equal(new URLSearchParams(window.location.hash.slice(1)).has('sample'), false)
   assert.deepEqual(current(), supplied)
   assert.ok(host.querySelector('form'))
   assert.equal(host.querySelector('.sample-details'), null)
@@ -362,7 +362,7 @@ test('reopening an untouched, uncached marked sample retains its public curve id
   const initial = calculateSeriesForSample.mock.lastCall
   assert.equal(initial[3].sample.exampleZip, initial[0].zip)
   assert.deepEqual(initial[3].sample.originalInputs, initial[0])
-  const params = new URLSearchParams(window.location.search)
+  const params = new URLSearchParams(window.location.hash.slice(1))
   params.append('utm_source', 'newsletter')
   params.append('campaign_metadata', 'example')
   params.sort()

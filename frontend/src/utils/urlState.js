@@ -121,7 +121,8 @@ export function encodeInputs(inputs, sample) {
     params.set('pm', inputs.programs_mode)
   }
 
-  if (inputs.programs_mode === 'custom' && inputs.selected_programs?.length) {
+  // A link with no sp opens with every program chosen, so an empty choice needs one.
+  if (inputs.programs_mode === 'custom' && inputs.selected_programs) {
     params.set('sp', inputs.selected_programs.join(','))
   }
 
@@ -211,18 +212,75 @@ export function decodeInputs(search) {
   return Object.keys(decoded).length ? decoded : null
 }
 
+// The household goes after the # in the address. Browsers never send that part to
+// a server or to the next page. The ? part, where older links keep the household,
+// goes to both, and Google Analytics records it. Analytics can still read the
+// whole address when someone comes Back to a page the browser kept in memory, so
+// test that before turning Analytics on here.
+
+// Every form needs this as its action. Analytics also records where a form goes,
+// and a form with no action goes to the full address, # part included.
+export const FORM_ACTION = process.env.NEXT_PUBLIC_BASE_PATH || '/'
+
+export const HOUSEHOLD_PARAMS = [
+  's', 'county', 'zip', 'fs', 'ms', 'p', 'pm', 'sp', 'esi',
+  ...NUMERIC_FIELDS.map(([param]) => param),
+]
+
+// Moves an older link's household after the #. The campaign tags listed here
+// stay, because Analytics needs them. The page runs this as an inline script
+// before Analytics loads, so it can't use anything outside itself.
+export function moveHouseholdOutOfQuery(householdParams) {
+  const { search, pathname, hash } = window.location
+  const campaign = new URLSearchParams()
+  const household = new URLSearchParams()
+  // Older links could start with ??, and URLSearchParams takes off only one.
+  new URLSearchParams(search.replace(/^\?+/, '')).forEach((value, key) => {
+    const kept = /^(utm_.*|gclid|gbraid|wbraid|dclid|fbclid|msclkid|_gl)$/.test(key) ? campaign : household
+    kept.append(key, value)
+  })
+  if (!household.toString()) return
+  // A newer link already has its household after the #. Anything else in the
+  // query, such as a newsletter's own tag, must not replace it. A plain anchor
+  // such as #zip has no value, so it isn't a household.
+  const current = new URLSearchParams(hash.slice(1))
+  const moved = householdParams.some(param => current.get(param)) ? hash : `#${household}`
+  const query = campaign.toString()
+  // Analytics can wrap history.replaceState, which would show it the old address.
+  window.History.prototype.replaceState.call(
+    window.history, window.history.state, '', `${pathname}${query && `?${query}`}${moved}`)
+}
+
+// What this page last read from the address after the #, or wrote there.
+let ownParams = ''
+
+export function readHouseholdParams() {
+  ownParams = window.location.hash.slice(1)
+  return ownParams
+}
+
+// Whether someone has just opened another household link in this tab.
+export function householdLinkOpened() {
+  const params = window.location.hash.slice(1)
+  const current = new URLSearchParams(params)
+  return params !== ownParams && HOUSEHOLD_PARAMS.some(param => current.get(param))
+}
+
 export function buildShareUrl(inputs, sample) {
   const encoded = encodeInputs(inputs, sample)
   const { origin, pathname } = window.location
-  return encoded ? `${origin}${pathname}?${encoded}` : `${origin}${pathname}`
+  return encoded ? `${origin}${pathname}#${encoded}` : `${origin}${pathname}`
 }
 
 export function syncUrlToInputs(inputs, sample) {
-  if (typeof window === 'undefined') return
+  // A late update must not replace a link that the page is about to load.
+  if (typeof window === 'undefined' || householdLinkOpened()) return
   const encoded = encodeInputs(inputs, sample)
-  const next = encoded ? `${window.location.pathname}?${encoded}` : window.location.pathname
-  const current = `${window.location.pathname}${window.location.search}`
-  if (next !== current) {
-    window.history.replaceState(null, '', next)
-  }
+  const { pathname, search, hash } = window.location
+  if (encoded === hash.slice(1)) return
+  // Next's own replaceState writes the address again a few milliseconds later,
+  // which would undo a link opened in between.
+  window.History.prototype.replaceState.call(
+    window.history, window.history.state, '', pathname + search + (encoded && `#${encoded}`))
+  readHouseholdParams()
 }
