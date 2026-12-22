@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readdirSync, readFileSync } from 'node:fs'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -36,6 +37,22 @@ const runPageScript = () => {
   window.eval(scripts[0].textContent)
 }
 
+const mountApp = async () => {
+  await act(async () => root.render(<App />))
+  await act(async () => { await vi.dynamicImportSettled() })
+}
+// The browser changes the address at once and tells the page about it later.
+const hashChanged = () => new Promise(resolve => window.addEventListener('hashchange', resolve, { once: true }))
+const follow = async (go) => {
+  await act(async () => { go(); await hashChanged() })
+  await act(async () => { await vi.dynamicImportSettled() })
+}
+const typeZip = (value) => {
+  const field = host.querySelector('#zip')
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, value)
+  field.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
 let host, root
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -53,9 +70,9 @@ afterEach(async () => {
 })
 
 test('an older link’s household moves after the #, and campaign tags stay', () => {
-  open(`/us/cliffwatch?${HOUSEHOLD}&utm_source=newsletter&gclid=abc`)
+  open(`/us/cliffwatch?${HOUSEHOLD}&utm_source=newsletter&gclid=abc&msclkid=def`)
   runPageScript()
-  expect(window.location.search).toBe('?utm_source=newsletter&gclid=abc')
+  expect(window.location.search).toBe('?utm_source=newsletter&gclid=abc&msclkid=def')
   expect(decodeInputs(window.location.hash.slice(1))).toEqual(decodeInputs(HOUSEHOLD))
 })
 
@@ -79,6 +96,23 @@ test.each([
   else expect(decodeInputs(window.location.hash.slice(1))).toEqual(decodeInputs(HOUSEHOLD))
 })
 
+test.each(['zip', 'p', 'section=questions', '_gl=1*x'])('an older link keeps its household when #%s follows it', (anchor) => {
+  open(`/us/cliffwatch?${HOUSEHOLD}#${anchor}`)
+  runPageScript()
+  expect(window.location.search).toBe('')
+  expect(decodeInputs(window.location.hash.slice(1))).toEqual(decodeInputs(HOUSEHOLD))
+})
+
+// Each name the page uses, alone: people share links before they finish the form.
+test.each([
+  's=GA', 'county=FULTON_COUNTY_GA', 'zip=303', 'fs=JOINT', 'ms=married', 'p=30:a::0',
+  'pm=none', 'sp=snap', 'esi=1', 'rent=1000', 'max=100000',
+])('a half-finished household, #%s, survives an unknown tag', (household) => {
+  open(`/us/cliffwatch?mc_cid=1#${household}`)
+  runPageScript()
+  expect(address()).toBe(`/us/cliffwatch#${household}`)
+})
+
 test('edits and share links keep the household out of the ? part', () => {
   open('/us/cliffwatch?utm_source=newsletter')
   const inputs = decodeInputs(HOUSEHOLD)
@@ -90,15 +124,57 @@ test('edits and share links keep the household out of the ? part', () => {
   expect(decodeInputs(share.hash.slice(1))).toEqual(inputs)
 })
 
-test('opening another household link in the same tab loads that household', async () => {
+test('opening another household link in the same tab loads it, and Back returns to the first', async () => {
   open(`/us/cliffwatch#${HOUSEHOLD}`)
-  await act(async () => root.render(<App />))
-  await act(async () => { await vi.dynamicImportSettled() })
+  await mountApp()
   expect(calculateSeries.mock.lastCall[0].zip).toBe('30303')
-  await act(async () => {
-    window.location.hash = HOUSEHOLD.replace('30303', '30044')
-    await new Promise(resolve => window.addEventListener('hashchange', resolve, { once: true }))
+  await follow(() => { window.location.hash = HOUSEHOLD.replace('30303', '30044') })
+  expect(calculateSeries.mock.lastCall[0].zip).toBe('30044')
+  await follow(() => window.history.back())
+  expect(calculateSeries.mock.lastCall[0].zip).toBe('30303')
+})
+
+test('a plain anchor, and Back from it, leave the household and its results alone', async () => {
+  open(`/us/cliffwatch#${HOUSEHOLD}`)
+  await mountApp()
+  const start = address()
+  const field = host.querySelector('#zip')
+  for (const go of [
+    () => { window.location.hash = 'zip' },
+    () => { window.location.hash = 'section=questions' },
+    () => window.history.back(),
+    () => window.history.back(),
+  ]) await follow(go)
+  expect(address()).toBe(start)
+  expect(host.querySelector('#zip')).toBe(field)
+  expect(calculateSeries).toHaveBeenCalledTimes(1)
+})
+
+test('an edit still being saved does not replace a link that has just been opened', async () => {
+  open(`/us/cliffwatch#${HOUSEHOLD}`)
+  await mountApp()
+  const next = HOUSEHOLD.replace('30303', '30044')
+  const changed = hashChanged()
+  act(() => {
+    window.location.hash = next
+    typeZip('30305')
   })
+  expect(window.location.hash).toBe(`#${next}`)
+  await act(async () => { await changed })
   await act(async () => { await vi.dynamicImportSettled() })
   expect(calculateSeries.mock.lastCall[0].zip).toBe('30044')
+  expect(host.querySelector('#zip').value).toBe('30044')
+  // The page can write the address again.
+  await act(async () => typeZip('30305'))
+  expect(decodeInputs(window.location.hash.slice(1)).zip).toBe('30305')
+})
+
+test('every form names a destination without the household', async () => {
+  open(`/us/cliffwatch#${HOUSEHOLD}`)
+  await mountApp()
+  expect([...host.querySelectorAll('form')].map(form => form.action)).toEqual([`${window.location.origin}/`])
+  const files = readdirSync(import.meta.dirname, { recursive: true }).filter(name => /(?<!\.test)\.jsx$/.test(name))
+  const code = files.map(name => readFileSync(`${import.meta.dirname}/${name}`, 'utf8')).join('\n')
+  expect(code).toContain('<form')
+  expect(code).not.toMatch(/<form(?!\s+action=\{FORM_ACTION\})/)
 })

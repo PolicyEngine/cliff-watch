@@ -14,7 +14,8 @@ import {
   loadMetadata,
 } from './dataLookup'
 import {
-  decodeInputs, encodeInputs, moveHouseholdOutOfQuery, readHouseholdParams, syncUrlToInputs,
+  HOUSEHOLD_PARAMS, decodeInputs, encodeInputs, householdLinkOpened,
+  moveHouseholdOutOfQuery, readHouseholdParams, syncUrlToInputs,
 } from './utils/urlState'
 import { calculateSeriesForSample, matchesOriginalSample } from './sampleSeries'
 import { readSampleChart, sampleChartKey, writeSampleChart } from './utils/sampleChartCache'
@@ -109,8 +110,9 @@ function CliffWatch() {
       .then(async (meta) => {
         if (!active) return
         // The page's inline script has usually done this already.
-        moveHouseholdOutOfQuery()
-        const fromUrl = decodeInputs(readHouseholdParams())
+        moveHouseholdOutOfQuery(HOUSEHOLD_PARAMS)
+        const householdParams = readHouseholdParams()
+        const fromUrl = decodeInputs(householdParams)
         const initialScenario = createInitialScenario(meta)
         if (fromUrl) {
           const seededDraft = inputsToDraft(fromUrl)
@@ -123,7 +125,7 @@ function CliffWatch() {
             seededScenario,
             meta,
           )
-          const params = new URLSearchParams(readHouseholdParams())
+          const params = new URLSearchParams(householdParams)
           const source = await restoreSample(params, seededInputs, seededDraft, meta).catch(() => null)
           if (!active) return
           setDraft(seededDraft)
@@ -443,7 +445,7 @@ function CliffWatch() {
 function App() {
   const [linksOpened, setLinksOpened] = useState(0)
   useEffect(() => {
-    const open = () => { if (decodeInputs(readHouseholdParams())) setLinksOpened(count => count + 1) }
+    const open = () => { if (householdLinkOpened()) setLinksOpened(count => count + 1) }
     window.addEventListener('hashchange', open)
     return () => window.removeEventListener('hashchange', open)
   }, [])

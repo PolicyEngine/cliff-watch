@@ -212,32 +212,55 @@ export function decodeInputs(search) {
 }
 
 // The household goes after the # in the address. Browsers never send that part to
-// a server or to the next page, and Google Analytics leaves it out. It does
-// record the ? part, where older links keep the household.
-//
-// Moves an older link's household after the #. Campaign tags stay, because
-// Analytics needs them. The page runs this as an inline script before Analytics
-// loads, so it can't use anything outside itself.
-export function moveHouseholdOutOfQuery() {
+// a server or to the next page. Google Analytics leaves it out of the page
+// address, but records the ? part, where older links keep the household.
+
+// Every form needs this as its action. Analytics also records where a form goes,
+// and a form with no action goes to the full address, # part included.
+export const FORM_ACTION = process.env.NEXT_PUBLIC_BASE_PATH || '/'
+
+export const HOUSEHOLD_PARAMS = [
+  's', 'county', 'zip', 'fs', 'ms', 'p', 'pm', 'sp', 'esi',
+  ...NUMERIC_FIELDS.map(([param]) => param),
+]
+
+// Moves an older link's household after the #. The campaign tags listed here
+// stay, because Analytics needs them. The page runs this as an inline script
+// before Analytics loads, so it can't use anything outside itself.
+export function moveHouseholdOutOfQuery(householdParams) {
   const { search, pathname, hash } = window.location
   const campaign = new URLSearchParams()
   const household = new URLSearchParams()
   new URLSearchParams(search).forEach((value, key) => {
-    const kept = /^(utm_\w+|gclid|gbraid|wbraid|dclid|fbclid|_gl)$/.test(key) ? campaign : household
+    const kept = /^(utm_\w+|gclid|gbraid|wbraid|dclid|fbclid|msclkid|_gl)$/.test(key) ? campaign : household
     kept.append(key, value)
   })
   if (!household.toString()) return
   // A newer link already has its household after the #. Anything else in the
-  // query, such as a newsletter's own tag, must not replace it.
+  // query, such as a newsletter's own tag, must not replace it. A plain anchor
+  // such as #zip has no value, so it isn't a household.
   const current = new URLSearchParams(hash.slice(1))
-  const moved = current.has('s') || current.has('p') ? current : household
+  const moved = householdParams.some(param => current.get(param)) ? hash : `#${household}`
   const query = campaign.toString()
   // Analytics can wrap history.replaceState, which would show it the old address.
   window.History.prototype.replaceState.call(
-    window.history, window.history.state, '', `${pathname}${query && `?${query}`}#${moved}`)
+    window.history, window.history.state, '', `${pathname}${query && `?${query}`}${moved}`)
 }
 
-export const readHouseholdParams = () => window.location.hash.replace(/^#/, '')
+// What this page last read from the address after the #, or wrote there.
+let ownParams = ''
+
+export function readHouseholdParams() {
+  ownParams = window.location.hash.slice(1)
+  return ownParams
+}
+
+// Whether someone has just opened another household link in this tab.
+export function householdLinkOpened() {
+  const params = window.location.hash.slice(1)
+  const current = new URLSearchParams(params)
+  return params !== ownParams && HOUSEHOLD_PARAMS.some(param => current.get(param))
+}
 
 export function buildShareUrl(inputs, sample) {
   const encoded = encodeInputs(inputs, sample)
@@ -246,9 +269,11 @@ export function buildShareUrl(inputs, sample) {
 }
 
 export function syncUrlToInputs(inputs, sample) {
-  if (typeof window === 'undefined') return
+  // A late update must not replace a link that the page is about to load.
+  if (typeof window === 'undefined' || householdLinkOpened()) return
   const encoded = encodeInputs(inputs, sample)
-  if (encoded === readHouseholdParams()) return
-  const { pathname, search } = window.location
+  const { pathname, search, hash } = window.location
+  if (encoded === hash.slice(1)) return
   window.history.replaceState(null, '', pathname + search + (encoded && `#${encoded}`))
+  readHouseholdParams()
 }
