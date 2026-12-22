@@ -137,6 +137,9 @@ function NzChartNotes({ profile }) {
         Jobseeker Support and Sole Parent Support are shown after tax. Income tax leaves out the tax MSD pays on them. For profiles starting on a main benefit, the curve assumes the household moves off the main benefit once doing so yields higher net income (for example, when coming off Sole Parent Support unlocks the In-Work Tax Credit and Minimum Family Tax Credit).
       </p>
       <p>
+        For a sole parent on a main benefit who pays for childcare, we assume Work and Income ignores up to NZ$20 a week of the pay that goes on fees the Childcare Subsidy doesn’t cover (Social Security Act 2018, Schedule 4). Work and Income decides whether to do this.
+      </p>
+      <p>
         Hours rise with pay at Adult 1’s hourly wage ({formatNzd(profile.household.hourly_wage)}/h). We divide annual pay by 52 and by this wage for the hours tests. For family credits, children are assumed born on 1 October in the year implied by their age; for an infant aged 0 on 31 March 2027, we count 26 weeks of that child’s fees, Childcare Subsidy, and FamilyBoost (October–March).
       </p>
       <p>
