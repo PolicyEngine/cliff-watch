@@ -11,6 +11,7 @@ from cliff_watch.calculator import (
     DEFAULT_SERIES_MAX_EARNINGS,
     DEFAULT_SERIES_STEP,
     HouseholdInput,
+    _whole_number,
     calculate_income_series,
     household_input_from_dict,
     household_location,
@@ -76,7 +77,12 @@ def compute_series_request(raw: dict[str, Any]) -> dict[str, Any]:
     lower = raw.get("min_earned_income")
     return compute_series(
         parse_household_payload(raw),
-        max_earned_income=int(raw.get("max_earned_income", DEFAULT_SERIES_MAX_EARNINGS)),
-        step=int(raw.get("step", DEFAULT_SERIES_STEP)),
-        min_earned_income=int(lower) if lower is not None else None,
+        max_earned_income=_whole_number(
+            raw.get("max_earned_income", DEFAULT_SERIES_MAX_EARNINGS),
+            "max_earned_income",
+        ),
+        step=_whole_number(raw.get("step", DEFAULT_SERIES_STEP), "step"),
+        min_earned_income=(
+            _whole_number(lower, "min_earned_income") if lower is not None else None
+        ),
     )
