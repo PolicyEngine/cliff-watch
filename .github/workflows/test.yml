@@ -53,6 +53,12 @@ jobs:
         # The JS-vs-Python builder differential test calls the runner's node.
         run: uv run --no-sync pytest
 
+      - name: Run the Modal app's route tests
+        # The locked environment leaves out FastAPI. modal_app.py installs it so.
+        run: >-
+          uv run --no-sync --with "fastapi[standard]"
+          python -m pytest tests/test_household_number_inputs.py -k modal
+
       - name: Verify every wizard sample has a current chart
         run: |
           npm install --prefix "$RUNNER_TEMP/bun" --fetch-retries=5 "bun@$BUN_VERSION"

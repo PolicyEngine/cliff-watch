@@ -36,6 +36,7 @@ from cliff_watch.config import (
     STATE_PROGRAM_OVERRIDES,
     STATE_TANF_VARIABLES,
 )
+from cliff_watch.number_inputs import NumberInputError, read_number_inputs
 from cliff_watch.zip_county import (
     county_for_zip,
     describe_location,
@@ -234,6 +235,15 @@ def _load_simulation():
         ) from exc
 
     return Simulation
+
+
+def _read_household(situation: dict[str, Any]) -> dict[str, Any]:
+    """The household with each number input as a number, for the model."""
+    from policyengine_us import Simulation
+
+    return read_number_inputs(
+        situation, Simulation.default_tax_benefit_system_instance
+    )
 
 
 def _as_scalar(value: Any) -> float:
@@ -1177,7 +1187,7 @@ def _calculate_refundable_credit_program_arrays(
 
 def _simulate_core(payload: HouseholdInput) -> dict[str, Any]:
     Simulation = _load_simulation()
-    situation = build_household_situation(payload)
+    situation = _read_household(build_household_situation(payload))
     simulation = Simulation(situation=situation)
     year = payload.year
     descriptor = _household_descriptor(payload)
@@ -1769,6 +1779,8 @@ def calculate_income_series(
         count=point_count,
         min_earned_income=lower,
     )
+    # The rerun without SNAP copies this household too.
+    situation = _read_household(situation)
     simulation = Simulation(situation=copy.deepcopy(situation))
 
     earned_incomes = _normalize_series_values(
@@ -2225,13 +2237,34 @@ def calculate_household_types(payload: HouseholdInput) -> list[dict[str, Any]]:
     return results
 
 
+def _number(value: Any, field: str) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        number = math.nan
+    if not math.isfinite(number):
+        raise NumberInputError(f"{field} must be a number")
+    return number
+
+
+def _whole_number(value: Any, field: str) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError, OverflowError):
+        raise NumberInputError(f"{field} must be a whole number") from None
+
+
 def household_input_from_dict(data: dict[str, Any]) -> HouseholdInput:
     def numeric(field: str) -> float:
-        return float(data.get(field, 0) or 0)
+        return _number(data.get(field, 0) or 0, field)
+
+    for field in ("people", "selected_programs"):
+        if not isinstance(data.get(field, []), (list, tuple)):
+            raise NumberInputError(f"{field} must be a list")
 
     people = tuple(
         HouseholdMemberInput(
-            age=int(person["age"]),
+            age=_whole_number(person["age"], "age"),
             kind=str(
                 person.get("kind")
                 or (
@@ -2251,9 +2284,9 @@ def household_input_from_dict(data: dict[str, Any]) -> HouseholdInput:
             is_incapable_of_self_care=bool(
                 person.get("is_incapable_of_self_care", False)
             ),
-            earned_income=float(person.get("earned_income", 0) or 0),
-            ssi_amount=float(person.get("ssi_amount", 0) or 0),
-            ssdi_amount=float(person.get("ssdi_amount", 0) or 0),
+            earned_income=_number(person.get("earned_income", 0) or 0, "earned_income"),
+            ssi_amount=_number(person.get("ssi_amount", 0) or 0, "ssi_amount"),
+            ssdi_amount=_number(person.get("ssdi_amount", 0) or 0, "ssdi_amount"),
         )
         for person in data.get("people", [])
     )
@@ -2265,7 +2298,7 @@ def household_input_from_dict(data: dict[str, Any]) -> HouseholdInput:
     return HouseholdInput(
         state=data["state"],
         earned_income=numeric("earned_income"),
-        year=int(data.get("year", DEFAULT_YEAR)),
+        year=_whole_number(data.get("year", DEFAULT_YEAR), "year"),
         county=data.get("county"),
         zip=normalize_zip(data.get("zip")),
         people=people,

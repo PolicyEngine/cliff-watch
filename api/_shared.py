@@ -18,6 +18,7 @@ from cliff_watch.calculator import (
     calculate_household,
     calculate_household_types,
 )
+from cliff_watch.number_inputs import NumberInputError
 from cliff_watch.series_request import (
     _serialize_payload,
     _series_cached as _series_cached,
@@ -91,6 +92,7 @@ def series_revision() -> str | None:
     for source in (
         "cliff_watch/series_request.py",
         "cliff_watch/calculator.py",
+        "cliff_watch/number_inputs.py",
         "cliff_watch/config.py",
         "cliff_watch/zip_county.py",
         "cliff_watch/data/zip_county.json.gz",
@@ -226,6 +228,9 @@ def handle_post(
     try:
         payload = read_json_body(handler)
         response = builder(payload)
+    except NumberInputError as exc:
+        send_error_json(handler, 400, str(exc))
+        return
     except Exception as exc:
         send_error_json(handler, 500, f"Calculation failed: {exc}")
         return

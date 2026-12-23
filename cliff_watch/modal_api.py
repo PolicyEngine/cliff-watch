@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 from typing import Any
 
 
@@ -15,6 +13,7 @@ def create_app():
         metadata_response,
         parse_household_payload,
     )
+    from cliff_watch.number_inputs import NumberInputError
 
     app = FastAPI(title="CliffWatch API")
     app.add_middleware(
@@ -39,6 +38,8 @@ def create_app():
             raw_payload = await request.json()
             payload = parse_household_payload(raw_payload)
             return JSONResponse({"result": compute_household(payload)})
+        except NumberInputError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
         except Exception as exc:
             return JSONResponse(
                 {"error": f"Calculation failed: {exc}"},
@@ -50,6 +51,8 @@ def create_app():
         try:
             raw_payload = await request.json()
             return JSONResponse(compute_series_request(raw_payload))
+        except NumberInputError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
         except Exception as exc:
             return JSONResponse(
                 {"error": f"Calculation failed: {exc}"},
@@ -62,6 +65,8 @@ def create_app():
             raw_payload = await request.json()
             payload = parse_household_payload(raw_payload)
             return JSONResponse(compute_household_types(payload))
+        except NumberInputError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
         except Exception as exc:
             return JSONResponse(
                 {"error": f"Calculation failed: {exc}"},

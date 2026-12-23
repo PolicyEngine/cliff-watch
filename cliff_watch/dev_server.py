@@ -20,6 +20,7 @@ from api._shared import (
     send_error_json,
     send_json,
 )
+from cliff_watch.number_inputs import NumberInputError
 
 
 class DevApiHandler(BaseHTTPRequestHandler):
@@ -47,6 +48,9 @@ class DevApiHandler(BaseHTTPRequestHandler):
             else:
                 send_error_json(self, 404, f"Unknown route: {self.path}")
                 return
+        except NumberInputError as exc:
+            send_error_json(self, 400, str(exc))
+            return
         except Exception as exc:
             send_error_json(self, 500, f"Calculation failed: {exc}")
             return
