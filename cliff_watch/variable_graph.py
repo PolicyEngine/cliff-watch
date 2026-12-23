@@ -38,6 +38,10 @@ REVIEWED_TOTAL_INPUTS = {
         "policyengine-us's Simulation moves this input onto "
         "self_employment_income_before_lsr, which rules read."
     ),
+    "ssi": (
+        "An SSI amount the household reports receiving. policyengine-us reads "
+        "ssi directly and documents this input as the way to report it."
+    ),
 }
 
 # Variables with formulas that the builders set anyway, and what each input
@@ -48,10 +52,6 @@ REVIEWED_TOTAL_INPUTS = {
 # until it is listed here. The JS builder sends the same inputs as the Python
 # one (test_js_builder_sends_the_same_inputs), so this list covers both.
 KNOWN_COMPUTED_INPUTS = {
-    "ccdf_age_group": (
-        "Set to SCHOOL_AGE for adults only: the formula's age bands stop at 13 "
-        "(see _base_person_data)."
-    ),
     "childcare_expenses": (
         "Set to the entered child care cost. The formula would subtract child "
         "care subsidies from spm_unit_pre_subsidy_childcare_expenses, which "
@@ -74,21 +74,23 @@ KNOWN_COMPUTED_INPUTS = {
         "Set to the household's utility bills. The formula applies Los Angeles "
         "County's schedule by bedroom count and gives 0 elsewhere."
     ),
-    "is_ccdf_reason_for_care_eligible": (
-        "Set to True, the value the formula gives when meets_ccdf_activity_test "
-        "holds, which the builders also set to True."
-    ),
     "is_full_time_student": (
         "Entered for each person; the formula infers it from school enrollment."
     ),
-    "slcsp_rating_area": (
-        "Set only for the 31 counties in RATING_AREA_OVERRIDES, to the rating "
-        "area the engine's aca_rating_areas.csv holds for them under another "
-        "name. The formula joins the county's code to that file, misses these "
-        "names and gives rating area 1. Python only: the JS builder doesn't "
-        "carry this map."
+    "is_tanf_enrolled": (
+        "Set to True when TANF is in scope, so that enrollment rules treat the "
+        "family as enrolled. The formula would read receives_tanf, which also "
+        "makes SNAP and WIC categorically eligible, so the builders leave that "
+        "one unset."
     ),
-    "ssi": "An SSI amount the household reports receiving replaces the computed one.",
+    "social_security_disability": (
+        "The SSDI each person enters. The formula applies reform levers to the "
+        "engine's own base amount, and an input replaces the result."
+    ),
+    "social_security_retirement": (
+        "The Social Security the household enters. The formula applies reform "
+        "levers to the engine's own base amount, and an input replaces the result."
+    ),
     "state_name": "The household's state as entered.",
 }
 

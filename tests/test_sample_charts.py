@@ -11,8 +11,7 @@ from api._shared import metadata_response
 from cliff_watch.zip_county import describe_location
 
 
-def test_shipped_sample_charts_use_current_model_and_complete_default_grid(monkeypatch):
-    monkeypatch.delenv("POLICYENGINE_US_REPO", raising=False)
+def test_shipped_sample_charts_use_current_model_and_complete_default_grid():
     root = Path(__file__).resolve().parents[1] / "frontend/public/sample-charts"
     metadata = metadata_response()
     states = {entry["code"] for entry in metadata["states"]}

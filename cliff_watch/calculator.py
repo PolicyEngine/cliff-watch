@@ -1,18 +1,15 @@
 from __future__ import annotations
 
 import argparse
-import copy
 import json
 import math
-import os
 import sys
 import warnings
-from collections.abc import Collection
 from dataclasses import dataclass, replace
-from pathlib import Path
 from typing import Any
 
 from cliff_watch.config import (
+    ASSUMED_ADULT_WEEKLY_HOURS,
     CCDF_MODELED_STATES,
     DEFAULT_CLIFF_DELTA,
     DEFAULT_FILING_STATUS,
@@ -29,23 +26,23 @@ from cliff_watch.config import (
     HOUSEHOLD_TYPE_BY_ID,
     MAX_ADULTS,
     MAX_DEPENDENTS,
+    MIN_ADULT_AGE,
     PROGRAM_DEFINITIONS,
     PUBLIC_ASSISTANCE_PROGRAM_OPTIONS,
     STATE_INFO,
     STATE_NAME_BY_CODE,
     STATE_PROGRAM_OVERRIDES,
     STATE_TANF_VARIABLES,
+    WORK_HOURS_INPUTS,
 )
+from cliff_watch.engine import CalculatorDependencyError, run_household
 from cliff_watch.zip_county import (
     county_for_zip,
     describe_location,
     normalize_zip,
-    rating_area_override,
 )
 
-
-class CalculatorDependencyError(RuntimeError):
-    pass
+__all__ = ["CalculatorDependencyError"]
 
 
 @dataclass(frozen=True)
@@ -147,93 +144,53 @@ def _program_label_for_state(key: str, state_code: str | None = None) -> str:
     return _program_definition_for_state(key, state_code)["label"]
 
 
-REFUNDABLE_CREDIT_COMPONENTS = (
-    {"key": "eitc", "variable": "eitc", "map_to": "tax_unit"},
-    {
-        "key": "ctc",
-        "variable": "refundable_ctc",
-        "map_to": "tax_unit",
-    },
-    {
-        "key": "refundable_american_opportunity_credit",
-        "variable": "refundable_american_opportunity_credit",
-        "map_to": "tax_unit",
-    },
-    {
-        "key": "recovery_rebate_credit",
-        "variable": "recovery_rebate_credit",
-        "map_to": "tax_unit",
-    },
-    {
-        "key": "refundable_payroll_tax_credit",
-        "variable": "refundable_payroll_tax_credit",
-        "map_to": "tax_unit",
-    },
-    {
-        "key": "state_eitc",
-        "variable": "state_eitc",
-        "map_to": "tax_unit",
-    },
-    {
-        "key": "state_ctc",
-        "variable": "state_ctc",
-        "map_to": "tax_unit",
-    },
-    {
-        "key": "state_cdcc",
-        "variable": "state_cdcc",
-        "map_to": "tax_unit",
-    },
-    {
-        "key": "state_property_tax_credit",
-        "variable": "state_property_tax_credit",
-        "map_to": "tax_unit",
-    },
-    {
-        "key": "vt_renter_credit",
-        "variable": "vt_renter_credit",
-        "map_to": "tax_unit",
-    },
-    {
-        "key": "va_refundable_eitc_if_claimed",
-        "variable": "va_refundable_eitc_if_claimed",
-        "map_to": "tax_unit",
-    },
-    {
-        "key": "va_low_income_tax_credit",
-        "variable": "va_low_income_tax_credit",
-        "map_to": "tax_unit",
-    },
-    {
-        "key": "nm_low_income_comprehensive_tax_rebate",
-        "variable": "nm_low_income_comprehensive_tax_rebate",
-        "map_to": "tax_unit",
-    },
+# The engine keeps local income, wage and occupational taxes apart from state taxes,
+# and New York City's and Montgomery County's refundable credits apart from state
+# credits. The chart shows each pair as one line. It also counts state payroll
+# contributions, such as California's State Disability Insurance, in employee payroll
+# tax beside Social Security and Medicare, so the state and local line takes them too.
+STATE_AND_LOCAL_TAX_VARIABLES = (
+    "household_state_tax_before_refundable_credits",
+    "local_income_tax_before_refundable_credits",
+    "local_occupational_tax",
+    "employee_state_payroll_tax",
+)
+STATE_AND_LOCAL_CREDIT_VARIABLES = (
+    "household_refundable_state_tax_credits",
+    "household_refundable_local_tax_credits",
 )
 
+# The school meals line holds the value of free and of reduced-price meals. A family
+# can get both in one year: free meals in the months it qualifies through SNAP, and
+# reduced-price meals in the others.
+SCHOOL_MEAL_VARIABLES = ("free_school_meals", "reduced_price_school_meals")
 
-def _candidate_policyengine_repo() -> Path | None:
-    repo = os.getenv("POLICYENGINE_US_REPO")
-    if repo:
-        return Path(repo).expanduser()
-    return None
-
-
-def _load_simulation():
-    repo = _candidate_policyengine_repo()
-    if repo and str(repo) not in sys.path:
-        sys.path.insert(0, str(repo))
-
-    try:
-        from policyengine_us import Simulation
-    except ModuleNotFoundError as exc:
-        raise CalculatorDependencyError(
-            "PolicyEngine dependencies are not installed. "
-            "Run `uv pip install -r requirements.txt` or set "
-            "`POLICYENGINE_US_REPO` to a local checkout."
-        ) from exc
-
-    return Simulation
+# Everything the calculator reads from the engine in both of its paths, apart
+# from the variables that depend on the state (_engine_variables).
+ENGINE_VARIABLES = (
+    "household_market_income",
+    "household_tax_before_refundable_credits",
+    *STATE_AND_LOCAL_TAX_VARIABLES,
+    *STATE_AND_LOCAL_CREDIT_VARIABLES,
+    "snap",
+    "wic",
+    *SCHOOL_MEAL_VARIABLES,
+    "head_start",
+    "early_head_start",
+    "housing_assistance",
+    "ssi",
+    "social_security_disability",
+    "medicaid",
+    "chip",
+    "chip_premium",
+    "premium_tax_credit",
+    "income_tax_refundable_credits",
+    "tax_unit_fpg",
+    "is_aca_ptc_eligible",
+    "is_medicaid_eligible",
+    "is_chip_eligible",
+    "employment_income",
+)
 
 
 def _as_scalar(value: Any) -> float:
@@ -395,7 +352,10 @@ def _resolved_people(payload: HouseholdInput) -> list[dict[str, Any]]:
             }
         )
 
-    return people
+    # The first adult leads the household wherever the request lists them, because
+    # household earnings, the earnings axis, rent, premiums and unearned income go
+    # to whoever comes first.
+    return sorted(people, key=lambda person: person["kind"] != "adult")
 
 
 def _format_count(count: int, singular: str, plural: str) -> str:
@@ -471,6 +431,10 @@ def _validate_input(payload: HouseholdInput) -> None:
         raise ValueError("At least one household member is required")
     if not any(person.kind == "adult" for person in people):
         raise ValueError("At least one adult household member is required")
+    if not any(person.age >= MIN_ADULT_AGE for person in people):
+        raise ValueError(
+            f"At least one household member must be {MIN_ADULT_AGE} or older"
+        )
     if sum(1 for person in people if person.kind == "adult") > MAX_ADULTS:
         raise ValueError(f"At most {MAX_ADULTS} adult household members are supported")
     if sum(1 for person in people if person.kind == "child") > MAX_DEPENDENTS:
@@ -515,13 +479,10 @@ def _base_person_data(
         },
         "under_60_days_postpartum": {year: False},
         "immigration_status_str": {year: "CITIZEN"},
-        "is_ccdf_reason_for_care_eligible": {year: True},
     }
-    # Adults fail the CCDF age-group formula (defined only for children <13),
-    # which crashes any simulation that touches CCDF. Pin them to a valid
-    # enum value so the subsidy computes to 0 instead of erroring.
-    if person["kind"] == "adult":
-        data["ccdf_age_group"] = {year: "SCHOOL_AGE"}
+    if person["age"] >= MIN_ADULT_AGE:
+        for variable in WORK_HOURS_INPUTS:
+            data[variable] = {year: ASSUMED_ADULT_WEEKLY_HOURS}
     return data
 
 
@@ -612,10 +573,7 @@ def _base_household_groups(
         person_data["is_enrolled_in_ccdf"] = {
             year: _program_included(payload, "child_care_subsidies")
         }
-        person_data["is_enrolled_in_head_start"] = {
-            year: _program_included(payload, "head_start")
-        }
-        person_data["receives_wic"] = {
+        person_data["takes_up_wic_if_eligible"] = {
             f"{year}-{month:02d}": _program_included(payload, "wic")
             for month in range(1, 13)
         }
@@ -661,11 +619,6 @@ def _base_household_groups(
     county = resolved_county(payload)
     if county:
         household["county"] = {year: county}
-        # The engine's rating-area file names these counties differently from
-        # its county codes, so its join misses them (see RATING_AREA_OVERRIDES).
-        rating_area = rating_area_override(county)
-        if rating_area is not None:
-            household["slcsp_rating_area"] = {year: rating_area}
     zip_code = normalize_zip(payload.zip)
     if zip_code:
         household["zip_code"] = {year: zip_code}
@@ -787,8 +740,19 @@ def build_household_variation_situation(
     return situation
 
 
+def _engine_variables(payload: HouseholdInput) -> list[str]:
+    """What the calculator will read from the engine for this household."""
+    variables = list(ENGINE_VARIABLES)
+    tanf_variable = STATE_TANF_VARIABLES.get(payload.state)
+    if tanf_variable:
+        variables.append(tanf_variable)
+    if payload.state in CCDF_MODELED_STATES:
+        variables.append("child_care_subsidies")
+    return variables
+
+
 def _variable_exists(simulation: Any, variable: str) -> bool:
-    return variable in getattr(simulation.tax_benefit_system, "variables", {})
+    return variable in simulation.variables
 
 
 def _warn_missing_variable(variable: str) -> None:
@@ -807,21 +771,12 @@ def _calculate_variable(
     year: int,
     *,
     map_to: str | None = None,
-    monthly: bool = False,
-    annualize: bool = False,
     default: float = 0.0,
 ) -> float:
     if not _variable_exists(simulation, variable):
         _warn_missing_variable(variable)
         return default
-    period = f"{year}-01" if monthly else year
-    kwargs: dict[str, Any] = {"period": period}
-    if map_to is not None:
-        kwargs["map_to"] = map_to
-    value = _as_scalar(simulation.calculate(variable, **kwargs))
-    if monthly and annualize:
-        return value * 12
-    return value
+    return _as_scalar(simulation.calculate(variable, period=year, map_to=map_to))
 
 
 def _calculate_variable_array(
@@ -830,20 +785,11 @@ def _calculate_variable_array(
     year: int,
     *,
     map_to: str | None = None,
-    monthly: bool = False,
-    annualize: bool = False,
 ) -> list[float]:
     if not _variable_exists(simulation, variable):
         _warn_missing_variable(variable)
         return []
-    period = f"{year}-01" if monthly else year
-    kwargs: dict[str, Any] = {"period": period}
-    if map_to is not None:
-        kwargs["map_to"] = map_to
-    values = _as_float_list(simulation.calculate(variable, **kwargs))
-    if monthly and annualize:
-        return [value * 12 for value in values]
-    return values
+    return _as_float_list(simulation.calculate(variable, period=year, map_to=map_to))
 
 
 def _normalize_series_values(
@@ -859,6 +805,20 @@ def _normalize_series_values(
     if len(values) == 1:
         return values * point_count
     raise ValueError(f"Expected {point_count} series values but received {len(values)}")
+
+
+def _household_total_by_point(
+    simulation: Any, variables: tuple[str, ...], year: int, point_count: int
+) -> list[float]:
+    """The household's total of several variables at each earnings point."""
+    columns = [
+        _normalize_series_values(
+            _calculate_variable_array(simulation, variable, year, map_to="household"),
+            point_count,
+        )
+        for variable in variables
+    ]
+    return [sum(values) for values in zip(*columns, strict=True)]
 
 
 def _person_display_labels(members: list[dict[str, Any]]) -> dict[str, str]:
@@ -966,10 +926,7 @@ def _calculate_tanf_amount(simulation: Any, payload: HouseholdInput) -> float:
     variable = STATE_TANF_VARIABLES.get(payload.state)
     if not variable:
         return 0.0
-    try:
-        return _calculate_variable(simulation, variable, payload.year)
-    except Exception:
-        return 0.0
+    return _calculate_variable(simulation, variable, payload.year)
 
 
 def _calculate_tanf_amount_array(
@@ -979,135 +936,7 @@ def _calculate_tanf_amount_array(
     variable = STATE_TANF_VARIABLES.get(payload.state)
     if not variable:
         return []
-    try:
-        return _calculate_variable_array(simulation, variable, payload.year)
-    except Exception:
-        return []
-
-
-# policyengine-us tests categorical eligibility for these programs over the
-# whole year: is_head_start_categorically_eligible adds up an SPM unit's TANF,
-# SSI and SNAP for the year, and meets_school_meal_categorical_eligibility adds
-# up its SNAP, TANF and Head Start-eligible members, among others. So a
-# household that gets SNAP in some months gets a full year of each program it
-# reaches only through SNAP, including the months before its SNAP starts.
-PART_YEAR_SNAP_PROGRAMS = ("head_start", "early_head_start", "free_school_meals")
-_PART_YEAR_SNAP_VARIABLES = (
-    "snap",
-    "takes_up_snap_if_eligible",
-    *PART_YEAR_SNAP_PROGRAMS,
-)
-
-
-def _snap_months_by_point(
-    simulation: Any, year: int, point_count: int
-) -> list[list[int]]:
-    """Each point's months (1 to 12) in which the household gets SNAP.
-
-    The chart reads January's SNAP times 12, while the categorical tests above
-    read all twelve months, which the simulation has already computed.
-    """
-    months: list[list[int]] = [[] for _ in range(point_count)]
-    for month in range(1, 13):
-        values = _normalize_series_values(
-            _as_float_list(
-                simulation.calculate("snap", f"{year}-{month:02d}", map_to="household")
-            ),
-            point_count,
-        )
-        for index, value in enumerate(values):
-            if value > 0:
-                months[index].append(month)
-    return months
-
-
-def _part_year_snap_by_point(
-    simulation: Any,
-    situation: dict[str, Any],
-    year: int,
-    *,
-    simulation_class: Any,
-    point_count: int,
-    included_programs: Collection[str],
-) -> tuple[list[list[int]], list[dict[str, bool]]]:
-    """Each point's SNAP months, and for each of PART_YEAR_SNAP_PROGRAMS
-    whether the household gets that program for the whole year only because
-    it gets SNAP in some months but not all twelve.
-
-    A program gets a mark at a point where the household gets it and gets SNAP
-    in 1 to 11 months, and where it falls when the engine reruns the series
-    with SNAP turned off. The rerun keeps every other route to the program:
-    policyengine-us counts TANF as categorical eligibility for all three
-    programs and SSI for Head Start and Early Head Start, and a child eligible
-    for Head Start makes the household categorically eligible for free school
-    meals.
-
-    The rerun adds most of a second to a series call, so CliffWatch runs it
-    only for a series with a point where a program on the chart could fall.
-    A program the user left off the chart (outside included_programs) gets no
-    mark, since the chart shows it at zero. Free school meals can't fall in a
-    state that serves them to every student: there school_meal_tier gives the
-    free tier whatever the household's categorical eligibility.
-    """
-    no_flags = [
-        dict.fromkeys(PART_YEAR_SNAP_PROGRAMS, False) for _ in range(point_count)
-    ]
-    if not all(
-        _variable_exists(simulation, variable) for variable in _PART_YEAR_SNAP_VARIABLES
-    ):
-        return [[] for _ in range(point_count)], no_flags
-    snap_months = _snap_months_by_point(simulation, year, point_count)
-
-    def program_values(sim: Any) -> dict[str, list[float]]:
-        return {
-            program: _normalize_series_values(
-                _calculate_variable_array(sim, program, year, map_to="household"),
-                point_count,
-            )
-            for program in PART_YEAR_SNAP_PROGRAMS
-        }
-
-    with_snap = program_values(simulation)
-    universal_meals = (
-        _normalize_series_values(
-            _calculate_variable_array(
-                simulation,
-                "state_has_universal_free_school_meals",
-                year,
-                map_to="household",
-            ),
-            point_count,
-        )
-        if _variable_exists(simulation, "state_has_universal_free_school_meals")
-        else [0.0] * point_count
-    )
-
-    def could_fall(program: str, index: int) -> bool:
-        if program not in included_programs or with_snap[program][index] <= 0:
-            return False
-        return not (program == "free_school_meals" and universal_meals[index])
-
-    candidates = [
-        index
-        for index in range(point_count)
-        if 0 < len(snap_months[index]) < 12
-        and any(could_fall(program, index) for program in PART_YEAR_SNAP_PROGRAMS)
-    ]
-    if not candidates:
-        return snap_months, no_flags
-
-    situation_without_snap = copy.deepcopy(situation)
-    for unit in situation_without_snap.get("spm_units", {}).values():
-        unit["takes_up_snap_if_eligible"] = {year: False}
-    without_snap = program_values(simulation_class(situation=situation_without_snap))
-    flags = no_flags
-    for index in candidates:
-        for program in PART_YEAR_SNAP_PROGRAMS:
-            flags[index][program] = (
-                could_fall(program, index)
-                and without_snap[program][index] < with_snap[program][index] - 0.01
-            )
-    return snap_months, flags
+    return _calculate_variable_array(simulation, variable, payload.year)
 
 
 def _template_counts(payload: HouseholdInput) -> dict[str, int]:
@@ -1136,50 +965,13 @@ def _best_access_program(
     return "none"
 
 
-def _calculate_refundable_credit_programs(
-    simulation: Any,
-    year: int,
-) -> dict[str, float]:
-    values = {}
-    for component in REFUNDABLE_CREDIT_COMPONENTS:
-        try:
-            value = _calculate_variable(
-                simulation,
-                component["variable"],
-                year,
-                map_to=component["map_to"],
-            )
-        except Exception:
-            value = 0.0
-        values[component["key"]] = round(value, 2)
-    return values
-
-
-def _calculate_refundable_credit_program_arrays(
-    simulation: Any,
-    year: int,
-    point_count: int,
-) -> dict[str, list[float]]:
-    values: dict[str, list[float]] = {}
-    for component in REFUNDABLE_CREDIT_COMPONENTS:
-        try:
-            series = _calculate_variable_array(
-                simulation,
-                component["variable"],
-                year,
-                map_to=component["map_to"],
-            )
-        except Exception:
-            series = []
-        values[component["key"]] = _normalize_series_values(series, point_count)
-    return values
-
-
 def _simulate_core(payload: HouseholdInput) -> dict[str, Any]:
-    Simulation = _load_simulation()
-    situation = build_household_situation(payload)
-    simulation = Simulation(situation=situation)
     year = payload.year
+    simulation = run_household(
+        build_household_situation(payload),
+        year=year,
+        variables=_engine_variables(payload),
+    )
     descriptor = _household_descriptor(payload)
     members = descriptor["people"]
 
@@ -1195,11 +987,9 @@ def _simulate_core(payload: HouseholdInput) -> dict[str, Any]:
         year,
         map_to="household",
     )
-    state_taxes_before_refundable_credits = _calculate_variable(
-        simulation,
-        "household_state_tax_before_refundable_credits",
-        year,
-        map_to="household",
+    state_taxes_before_refundable_credits = sum(
+        _calculate_variable(simulation, variable, year, map_to="household")
+        for variable in STATE_AND_LOCAL_TAX_VARIABLES
     )
     federal_taxes_before_refundable_credits = max(
         0.0,
@@ -1210,22 +1000,16 @@ def _simulate_core(payload: HouseholdInput) -> dict[str, Any]:
         "snap",
         year,
         map_to="household",
-        monthly=True,
-        annualize=True,
     )
     wic = _calculate_variable(
         simulation,
         "wic",
         year,
         map_to="household",
-        monthly=True,
-        annualize=True,
     )
-    free_school_meals = _calculate_variable(
-        simulation,
-        "free_school_meals",
-        year,
-        map_to="household",
+    free_school_meals = sum(
+        _calculate_variable(simulation, variable, year, map_to="household")
+        for variable in SCHOOL_MEAL_VARIABLES
     )
     head_start = _calculate_variable(
         simulation,
@@ -1287,23 +1071,18 @@ def _simulate_core(payload: HouseholdInput) -> dict[str, Any]:
         year,
         map_to="tax_unit",
     )
-    state_refundable_credits = _calculate_variable(
-        simulation,
-        "household_refundable_state_tax_credits",
-        year,
-        map_to="household",
+    state_refundable_credits = sum(
+        _calculate_variable(simulation, variable, year, map_to="household")
+        for variable in STATE_AND_LOCAL_CREDIT_VARIABLES
     )
     tanf = _calculate_tanf_amount(simulation, payload)
     if payload.state in CCDF_MODELED_STATES:
-        try:
-            child_care_subsidies = _calculate_variable(
-                simulation,
-                "child_care_subsidies",
-                year,
-                map_to="spm_unit",
-            )
-        except Exception:
-            child_care_subsidies = 0.0
+        child_care_subsidies = _calculate_variable(
+            simulation,
+            "child_care_subsidies",
+            year,
+            map_to="spm_unit",
+        )
     else:
         child_care_subsidies = 0.0
     tax_unit_fpg = _calculate_variable(
@@ -1762,14 +1541,16 @@ def calculate_income_series(
     )
     descriptor = _household_descriptor(payload)
     members = descriptor["people"]
-    Simulation = _load_simulation()
-    situation = build_household_variation_situation(
-        payload,
-        max_earned_income=upper,
-        count=point_count,
-        min_earned_income=lower,
+    simulation = run_household(
+        build_household_variation_situation(
+            payload,
+            max_earned_income=upper,
+            count=point_count,
+            min_earned_income=lower,
+        ),
+        year=payload.year,
+        variables=_engine_variables(payload),
     )
-    simulation = Simulation(situation=copy.deepcopy(situation))
 
     earned_incomes = _normalize_series_values(
         _calculate_variable_array(
@@ -1798,14 +1579,8 @@ def calculate_income_series(
         ),
         point_count,
     )
-    state_tax_values = _normalize_series_values(
-        _calculate_variable_array(
-            simulation,
-            "household_state_tax_before_refundable_credits",
-            payload.year,
-            map_to="household",
-        ),
-        point_count,
+    state_tax_values = _household_total_by_point(
+        simulation, STATE_AND_LOCAL_TAX_VARIABLES, payload.year, point_count
     )
     federal_refundable_credit_values = _normalize_series_values(
         _calculate_variable_array(
@@ -1816,14 +1591,8 @@ def calculate_income_series(
         ),
         point_count,
     )
-    state_refundable_credit_values = _normalize_series_values(
-        _calculate_variable_array(
-            simulation,
-            "household_refundable_state_tax_credits",
-            payload.year,
-            map_to="household",
-        ),
-        point_count,
+    state_refundable_credit_values = _household_total_by_point(
+        simulation, STATE_AND_LOCAL_CREDIT_VARIABLES, payload.year, point_count
     )
     snap_values = _normalize_series_values(
         _calculate_variable_array(
@@ -1831,8 +1600,6 @@ def calculate_income_series(
             "snap",
             payload.year,
             map_to="household",
-            monthly=True,
-            annualize=True,
         ),
         point_count,
     )
@@ -1842,19 +1609,11 @@ def calculate_income_series(
             "wic",
             payload.year,
             map_to="household",
-            monthly=True,
-            annualize=True,
         ),
         point_count,
     )
-    free_school_meal_values = _normalize_series_values(
-        _calculate_variable_array(
-            simulation,
-            "free_school_meals",
-            payload.year,
-            map_to="household",
-        ),
-        point_count,
+    free_school_meal_values = _household_total_by_point(
+        simulation, SCHOOL_MEAL_VARIABLES, payload.year, point_count
     )
     head_start_values = _normalize_series_values(
         _calculate_variable_array(
@@ -1942,15 +1701,12 @@ def calculate_income_series(
         point_count,
     )
     if payload.state in CCDF_MODELED_STATES:
-        try:
-            child_care_subsidy_series = _calculate_variable_array(
-                simulation,
-                "child_care_subsidies",
-                payload.year,
-                map_to="spm_unit",
-            )
-        except Exception:
-            child_care_subsidy_series = []
+        child_care_subsidy_series = _calculate_variable_array(
+            simulation,
+            "child_care_subsidies",
+            payload.year,
+            map_to="spm_unit",
+        )
     else:
         child_care_subsidy_series = []
     child_care_subsidy_values = _normalize_series_values(
@@ -1962,18 +1718,6 @@ def calculate_income_series(
         members,
         payload,
         point_count,
-    )
-    snap_months_by_point, part_year_snap_flags = _part_year_snap_by_point(
-        simulation,
-        situation,
-        payload.year,
-        simulation_class=Simulation,
-        point_count=point_count,
-        included_programs=[
-            program
-            for program in PART_YEAR_SNAP_PROGRAMS
-            if _program_included(payload, program)
-        ],
     )
 
     series = []
@@ -2163,12 +1907,6 @@ def calculate_income_series(
                 "cliff_drop_annual": round(cliff_drop, 2),
                 "is_cliff": cliff_drop > 0,
                 "cliff_drivers": cliff_drivers,
-                "snap_months": snap_months_by_point[index],
-                "part_year_snap_programs": [
-                    program
-                    for program in PART_YEAR_SNAP_PROGRAMS
-                    if part_year_snap_flags[index][program] and programs[program] > 0
-                ],
             }
         )
         previous_result = result

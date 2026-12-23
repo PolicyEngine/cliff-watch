@@ -54,6 +54,11 @@ const STATE_TANF_VARIABLES = {
   WY: 'wy_power',
 }
 
+// cliff_watch/config.py explains these.
+const MIN_ADULT_AGE = 18
+const ASSUMED_ADULT_WEEKLY_HOURS = 40
+const WORK_HOURS_INPUTS = ['weekly_hours_worked_before_lsr', 'hours_worked_last_week']
+
 const VALID_FILING_STATUSES = new Set([
   'SINGLE',
   'HEAD_OF_HOUSEHOLD',
@@ -82,7 +87,7 @@ const DEFAULT_PUBLIC_ASSISTANCE_PROGRAM_OPTIONS = [
   { key: 'chip', label: 'Medicaid for children / CHIP' },
   { key: 'aca_ptc', label: 'Health Insurance Marketplace Subsidy' },
   { key: 'federal_refundable_credits', label: 'Federal refundable tax credits' },
-  { key: 'state_refundable_credits', label: 'State refundable tax credits' },
+  { key: 'state_refundable_credits', label: 'State and local refundable tax credits' },
   { key: 'ssi', label: 'Supplemental Security Income (SSI)' },
 ]
 
@@ -435,8 +440,34 @@ function buildRefundableCreditSeriesFromResponse(taxUnit, peopleResponse, descri
   )
 }
 
+// The JSON values Python reads as false: missing, null, false, 0, '', [] and {}.
+function isPythonFalsy(value) {
+  if (value === undefined || value === null || value === false || value === 0 || value === '') {
+    return true
+  }
+  if (Array.isArray(value)) return value.length === 0
+  return typeof value === 'object' && Object.keys(value).length === 0
+}
+
+const pythonBool = (value) => !isPythonFalsy(value)
+
+// Python's int() truncates a fractional age toward zero.
+const personAge = (person) => Math.trunc(Number(person?.age) || 0)
+
+// As in the Python builder, a person whose kind is missing or false counts by
+// role, or else by age, and the only kinds are adult and child.
+function personKind(person) {
+  if (pythonBool(person?.kind)) {
+    if (person.kind === 'adult' || person.kind === 'child') return person.kind
+    throw new Error(`Unsupported household member kind: ${person.kind}`)
+  }
+  if (person?.role === 'dependent') return 'child'
+  if (pythonBool(person?.role)) return 'adult'
+  return personAge(person) >= MIN_ADULT_AGE ? 'adult' : 'child'
+}
+
 function deriveMaritalStatus(people = []) {
-  const adults = people.filter((person) => person?.kind !== 'child').length
+  const adults = people.filter((person) => personKind(person) === 'adult').length
   return adults >= 2 ? 'MARRIED' : DEFAULT_MARITAL_STATUS
 }
 
@@ -454,7 +485,7 @@ function effectiveMaritalStatus(payload = {}) {
 }
 
 function deriveFilingStatus(people = [], maritalStatus = DEFAULT_MARITAL_STATUS) {
-  const children = people.filter((person) => person?.kind === 'child').length
+  const children = people.filter((person) => personKind(person) === 'child').length
 
   if (maritalStatus === 'MARRIED') {
     return 'JOINT'
@@ -482,7 +513,19 @@ function resolvePeople(people = [], filingStatus = 'SINGLE') {
   const isMarried = MARRIED_FILING_STATUSES.has(filingStatus)
 
   people.forEach((member) => {
-    const kind = member?.kind === 'child' ? 'child' : 'adult'
+    const kind = personKind(member)
+    const details = {
+      kind,
+      age: personAge(member),
+      is_pregnant: pythonBool(member?.is_pregnant),
+      is_disabled: pythonBool(member?.is_disabled),
+      is_blind: pythonBool(member?.is_blind),
+      is_full_time_student: pythonBool(member?.is_full_time_student),
+      is_incapable_of_self_care: pythonBool(member?.is_incapable_of_self_care),
+      earned_income: nonnegative(member?.earned_income),
+      ssi_amount: nonnegative(member?.ssi_amount),
+      ssdi_amount: nonnegative(member?.ssdi_amount),
+    }
     if (kind === 'adult') {
       adultIndex += 1
       resolved.push({
@@ -492,38 +535,21 @@ function resolvePeople(people = [], filingStatus = 'SINGLE') {
           : adultIndex === 2 && isMarried
             ? 'spouse'
             : 'other_adult',
-        kind,
-        age: Math.max(0, Number(member?.age) || 0),
-        is_pregnant: Boolean(member?.is_pregnant),
-        is_disabled: Boolean(member?.is_disabled),
-        is_blind: Boolean(member?.is_blind),
-        is_full_time_student: Boolean(member?.is_full_time_student),
-        is_incapable_of_self_care: Boolean(member?.is_incapable_of_self_care),
-        earned_income: nonnegative(member?.earned_income),
-        ssi_amount: nonnegative(member?.ssi_amount),
-        ssdi_amount: nonnegative(member?.ssdi_amount),
+        ...details,
       })
       return
     }
 
     childIndex += 1
-    resolved.push({
-      id: `child_${childIndex}`,
-      role: 'dependent',
-      kind,
-      age: Math.max(0, Number(member?.age) || 0),
-      is_pregnant: Boolean(member?.is_pregnant),
-      is_disabled: Boolean(member?.is_disabled),
-      is_blind: Boolean(member?.is_blind),
-      is_full_time_student: Boolean(member?.is_full_time_student),
-      is_incapable_of_self_care: Boolean(member?.is_incapable_of_self_care),
-      earned_income: nonnegative(member?.earned_income),
-      ssi_amount: nonnegative(member?.ssi_amount),
-      ssdi_amount: nonnegative(member?.ssdi_amount),
-    })
+    resolved.push({ id: `child_${childIndex}`, role: 'dependent', ...details })
   })
 
-  return resolved
+  // The first adult leads, as in the Python builder: household earnings, the
+  // earnings axis and the other household amounts go to whoever comes first.
+  return [
+    ...resolved.filter((person) => person.kind === 'adult'),
+    ...resolved.filter((person) => person.kind === 'child'),
+  ]
 }
 
 function describeHousehold(people) {
@@ -574,6 +600,9 @@ function validatePayload(payload) {
   if (!people.some((person) => person.kind === 'adult')) {
     throw new Error('At least one adult household member is required')
   }
+  if (!people.some((person) => person.age >= MIN_ADULT_AGE)) {
+    throw new Error(`At least one household member must be ${MIN_ADULT_AGE} or older`)
+  }
   if (
     MARRIED_FILING_STATUSES.has(filingStatus)
     && people.filter((person) => person.kind === 'adult').length < 2
@@ -618,15 +647,13 @@ function buildPersonData(person, year) {
     is_incapable_of_self_care: { [year]: Boolean(person.is_incapable_of_self_care) },
     under_60_days_postpartum: { [year]: false },
     immigration_status_str: { [year]: 'CITIZEN' },
-    is_ccdf_reason_for_care_eligible: { [year]: true },
     takes_up_medicaid_if_eligible: { [year]: true },
     takes_up_chip_if_eligible: { [year]: true },
     takes_up_ssi_if_eligible: { [year]: true },
     takes_up_head_start_if_eligible: { [year]: true },
     takes_up_early_head_start_if_eligible: { [year]: true },
     is_enrolled_in_ccdf: { [year]: true },
-    is_enrolled_in_head_start: { [year]: true },
-    receives_wic: { [`${year}-01`]: true },
+    takes_up_wic_if_eligible: { [`${year}-01`]: true },
     is_aca_ptc_eligible: { [year]: null },
     is_medicaid_eligible: { [year]: null },
     is_chip_eligible: { [year]: null },
@@ -637,8 +664,10 @@ function buildPersonData(person, year) {
     early_head_start: { [year]: null },
     ssi: { [year]: null },
   }
-  if (person.kind === 'adult') {
-    data.ccdf_age_group = { [year]: 'SCHOOL_AGE' }
+  if (person.age >= MIN_ADULT_AGE) {
+    WORK_HOURS_INPUTS.forEach((variable) => {
+      data[variable] = { [year]: ASSUMED_ADULT_WEEKLY_HOURS }
+    })
   }
   return data
 }
@@ -777,10 +806,7 @@ export function buildSituation(payload, options = {}) {
     personData.is_enrolled_in_ccdf = {
       [year]: programIncluded(payload, 'child_care_subsidies', options.metadata),
     }
-    personData.is_enrolled_in_head_start = {
-      [year]: programIncluded(payload, 'head_start', options.metadata),
-    }
-    personData.receives_wic = Object.fromEntries(
+    personData.takes_up_wic_if_eligible = Object.fromEntries(
       Array.from({ length: 12 }, (_, month) => [
         `${year}-${String(month + 1).padStart(2, '0')}`,
         programIncluded(payload, 'wic', options.metadata),

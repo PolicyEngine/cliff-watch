@@ -34,7 +34,7 @@ Because differencing is linear, the marginal tax rate decomposes exactly: each p
 | Layer | Technology |
 | --- | --- |
 | Frontend | Next.js static export, React, Recharts |
-| Runtime calculations | Python, [PolicyEngine US](https://github.com/PolicyEngine/policyengine-us) |
+| Runtime calculations | Python, `calculate_household` from [policyengine.py](https://github.com/PolicyEngine/policyengine.py), which runs [PolicyEngine US](https://github.com/PolicyEngine/policyengine-us) |
 | Local API | built-in `http.server` wrapper around shared compute helpers |
 | Deploy target | static frontend + serverless-style `api/` handlers |
 
@@ -61,18 +61,20 @@ More detail is in [COMPUTE_STRATEGY.md](COMPUTE_STRATEGY.md).
 
 ### 1. Python setup
 
-Install the locked environment Vercel deploys (pulls PolicyEngine-US automatically):
+Install the locked environment Vercel deploys:
 
 ```bash
 uv sync --extra dev
 ```
 
-`pyproject.toml` pins the engine (`policyengine-us`, `policyengine-core`, `spm-calculator`) exactly, with the reason for each pin, and `uv.lock` locks the rest. `GET /api/metadata` reports the deployed versions under `engine`. Bump a pin on purpose: engine releases change displayed numbers, so compare `/api/series` output before and after.
+The calculator runs on `pe.us.calculate_household` from [policyengine.py](https://github.com/PolicyEngine/policyengine.py). `pyproject.toml` pins `policyengine` and the engine (`policyengine-us`, `policyengine-core`, `spm-calculator`) exactly, with the reason for each pin, and `uv.lock` locks the rest. `requirements.txt` and `modal_app.py` repeat the four pins, and `tests/test_engine_pins.py` fails when they disagree. `GET /api/metadata` reports the deployed versions under `engine`. Bump a pin on purpose: engine releases change displayed numbers, so compare `/api/series` output before and after.
 
-To calculate with a local `policyengine-us` checkout, set the environment variable below. CliffWatch then calculates sample charts with that checkout as well.
+policyengine.py warns at import when the installed `policyengine-us` differs from the release its national dataset was certified with, and it calculates with the installed one. CliffWatch loads no dataset, so `cliff_watch/engine.py` hides that warning.
+
+To calculate with a local `policyengine-us` checkout, install it into the environment. CliffWatch then calculates sample charts with that checkout as well.
 
 ```bash
-export POLICYENGINE_US_REPO=../policyengine-us
+uv pip install -e ../policyengine-us
 ```
 
 ### 2. Frontend setup
@@ -168,14 +170,12 @@ With that variable set, browser requests go to the Modal backend's
 
 ## Cold-start install
 
-Vercel's Python runtime ships a function's dependencies in its zip while the function totals 225 MiB or less. Past that, it installs the public packages into `/tmp` when an instance starts, before any of this app's code runs, and those packages leave the zip. `pyproject.toml` removes packages a household calculation never imports, so this function totals about 189 MiB and no install runs. The builder then fills the zip with bytecode up to 220 MiB. That fill shrinks as the function grows, and a preview with none of it took 38 to 42 seconds on first requests, a few seconds longer than previews with the fill and inside the routes' 60-second limit.
-
-If a version bump takes the function past 225 MiB, the install comes back, and two platform limits shape it:
+The function's dependencies exceed the 225 MiB that Vercel's Python runtime bundles, so the runtime installs the public ones into `/tmp` when an instance starts, before any of this app's code runs. Packages with a URL source stay in the zip. That install runs under two platform limits:
 
 - Lambda gives an instance's init 10 seconds. An init that runs longer stops and starts again on the same instance, and `/tmp` keeps what it wrote.
-- `/tmp` holds about 513 MiB, and each file takes whole 4 KiB blocks, so many small files take far more room than their sizes add up to.
+- `/tmp` holds about 513 MiB, and each file takes whole 4 KiB blocks, so many small files take more room than their sizes add up to.
 
-An install that stops partway leaves its temporary files in `/tmp`. If a complete install no longer fits beside them, every request on that instance fails with "No space left on device" until the platform replaces it. `tests/test_deploy_footprint.py` fails when the function passes 225 MiB, and when a complete install stops fitting on top of a stopped one. If the first fails after a version bump, trim another package, or accept the install and update this section. If the second fails, trim another package or give one a URL source. `main` requires no checks, so a failing run warns the author of a bump and doesn't block its merge.
+An install that stops partway leaves its temporary files in `/tmp`. If a complete install no longer fits beside them, every request on that instance fails with "No space left on device" until the platform replaces it. So `pyproject.toml` removes packages a household calculation never imports and gives `policyengine` and `policyengine-us` URL sources, and `tests/test_deploy_footprint.py` fails if a complete install stops fitting on top of a stopped one. If that test fails after a version bump, trim another package or give one a URL source. `spm-calculator`, at 57 MiB, comes next. `main` requires no checks, so a failing run warns the author of a bump and doesn't block its merge.
 
 ## County from ZIP
 
@@ -191,9 +191,7 @@ A series response carries a `location` block saying which county the calculation
 
 The small-area rent variables read the ZIP too, but no household takes up housing assistance. CliffWatch has no input for whether a household holds a voucher (#30), and its rent field also takes mortgage payments, so wherever the ZIP carries a payment standard the engine would otherwise pay a voucher's subsidy to renters and homeowners alike.
 
-policyengine-us finds a county's ACA rating area by joining the county's code to its `aca_rating_areas.csv`, and it gives rating area 1 to any county the join misses. That file spells 31 counties differently from their codes: `BAYLOR_TX` for `BAYLOR_COUNTY_TX`, `DONA_ANA_NM` for `DOÑA_ANA_COUNTY_NM`, and the former Valdez-Cordova and Wade Hampton rows for the census areas that replaced them. `RATING_AREA_OVERRIDES` in `cliff_watch/zip_county.py` sends those counties' rating areas with the county. Oglala Lakota County, South Dakota, has no row under any name and keeps rating area 1. `tests/test_zip_county_engine.py` fails when an engine update changes those rows or fixes the names, so the list goes when the gap does.
-
-policyengine-us has no benchmark premium for three counties: Calhoun and Edgefield in South Carolina, and Gulf in Florida. A household there reads no premium tax credit, so `location.has_benchmark_premium` turns false and the results page says so. `tests/test_zip_county_engine.py` compares that list with the engine and fails when an engine update adds those rating areas, so the note goes when the gap does.
+policyengine-us finds a county's ACA rating area by joining the county's code to its rating-area files, and it gives rating area 1 to any county the join misses. `tests/test_zip_county_engine.py` fails if an engine update leaves any county in the table without a rating area or a benchmark premium.
 
 `scripts/build_zip_county.py` builds `cliff_watch/data/zip_county.json.gz`. It reads the [Census 2020 ZCTA-county relationship file](https://www.census.gov/geographies/reference-files/time-series/geo/relationship-files.html), [2020 DHC table P1](https://api.census.gov/data/2020/dec/dhc) at summary level 881, [GeoNames US postal codes](https://www.geonames.org/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the table keeps each ZIP's county and drops the rest) and the UDS Mapper ZIP-to-ZCTA crosswalk as `policyengine-us-data` stored it. The script's docstring lists the sources, and the table's `meta` block records each downloaded file's hash.
 
@@ -219,8 +217,11 @@ python3 -m cliff_watch.calculator examples/sample_household.json --mode series
 - Earnings are assigned to the first adult and held constant over the year.
 - A second adult is treated as a spouse, and later adults are modeled as additional household members in the same household unit.
 - The form has no county field. The API resolves the county from the ZIP, as [County from ZIP](#county-from-zip) describes.
-- If a household gets SNAP in any month, policyengine-us treats it as categorically eligible for Head Start, Early Head Start and free school meals for the whole year. CliffWatch charts January's SNAP for all twelve months, and USDA updates SNAP's income limits and benefits each October. So just past SNAP's January limits, a household can get SNAP from October and a full year of these programs, with no SNAP on the chart. CliffWatch names those wages and programs in a note under the cliff chart. In [PolicyEngine/policyengine-us#10766](https://github.com/PolicyEngine/policyengine-us/pull/10766), we propose counting these programs from a household's first month of SNAP.
+- Head Start, Early Head Start and school meals cover part of the year for a family that qualifies only through monthly assistance such as SNAP. policyengine-us counts them from the family's first month of that assistance through December ([PolicyEngine/policyengine-us#10766](https://github.com/PolicyEngine/policyengine-us/pull/10766)). USDA updates SNAP's income limits and benefits each October, so just past the limits that apply in January, a family can get three months of SNAP and three twelfths of a year of these programs.
 - The modeled bundle is intentionally narrower than every possible administrative program.
+- Every adult counts as working 40 hours a week at every earnings level, including zero, because the form doesn't ask about hours. Tests that count hours therefore pass at every wage: SNAP's time limit, child care activity tests such as Rhode Island's and, from 2027, Medicaid's community engagement test. Some states' child care rules also ask for earnings, such as California's CalWORKs child care, so a family without any fails those.
+- A household that selects TANF counts as enrolled at every earnings level, even where the calculated grant is zero, so rules that favor enrolled families apply throughout, such as Nebraska's waived child care fee and Florida's extra earnings disregard.
+- State and local taxes include the local taxes policyengine-us derives from a household's county: New York City's income tax, Maryland's and Indiana's county income taxes, Louisville's and Lexington's occupational taxes, and Multnomah County's preschool tax in Oregon. The engine needs to know more than a county for other local taxes, such as Philadelphia's wage tax, so the chart leaves them out. The line also holds the state payroll contributions policyengine-us models in 16 states, such as California's State Disability Insurance and Hawaii's Temporary Disability Insurance, which the engine counts in employee payroll tax beside Social Security and Medicare.
 
 ## License
 
