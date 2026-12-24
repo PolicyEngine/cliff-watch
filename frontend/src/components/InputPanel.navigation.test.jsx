@@ -99,8 +99,8 @@ function assertMovedTo(title) {
   assertFocused(heading())
 }
 
-async function openReview() {
-  await mount(household)
+async function openReview(query = household) {
+  await mount(query)
   for (let i = 0; i < 4; i++) await press('Continue')
   assertStep(REVIEW)
 }
@@ -206,6 +206,33 @@ test('Back from an answer opened in the review still leaves one press to return'
   await press('Adults')
   await press('Back')
   assertStep(MARITAL)
+  await press('Continue')
+  assertMovedTo(REVIEW)
+})
+
+test.each(['17', '30.5'])('an adult age of %s left with Back returns to Adults before the review', async (age) => {
+  await openReview()
+  await press('Adults')
+  await fill('[aria-label="Adult 1 age"]', age)
+  await press('Back')
+  await press('Continue')
+  assertMovedTo(ADULTS)
+  await fill('[aria-label="Adult 1 age"]', '31')
+  await press('Back')
+  await press('Continue')
+  assertMovedTo(REVIEW)
+})
+
+test('a dependent age left with Back returns to Dependents until it is a whole number', async () => {
+  await openReview(`${household},5:c::0`)
+  await press('Dependents')
+  await fill('[aria-label="Dependent 1 age"]', '1.5')
+  await press('Back')
+  await press('Continue')
+  assertMovedTo(DEPENDENTS)
+  await press('Continue')
+  assertStep(DEPENDENTS)
+  await fill('[aria-label="Dependent 1 age"]', '2')
   await press('Continue')
   assertMovedTo(REVIEW)
 })
