@@ -88,9 +88,15 @@ function assertStep(title) {
   assert.equal(heading()?.textContent, title)
 }
 
+// Compare by identity: a failed assert.equal would print the whole element tree.
+function assertFocused(element) {
+  const { activeElement } = document
+  assert.ok(activeElement === element, `Focus is on ${activeElement.outerHTML.slice(0, 80)}`)
+}
+
 function assertMovedTo(title) {
   assertStep(title)
-  assert.equal(document.activeElement, heading())
+  assertFocused(heading())
 }
 
 async function openReview() {
@@ -105,20 +111,20 @@ test.each([
 ])('first load of %s leaves focus alone', async (_label, query) => {
   await mount(query)
   assertStep(LOCATION)
-  assert.equal(document.activeElement, document.body)
+  assertFocused(document.body)
 })
 
 test('a sample restored from its link focuses the sample panel, then Edit household focuses the review', async () => {
   await mount()
   await press('Try a sample household')
-  assert.equal(document.activeElement, samplePanel())
+  assertFocused(samplePanel())
   const link = window.location.hash
   await act(async () => root.unmount())
   root = createRoot(host)
   await mount(link)
   assert.ok(samplePanel())
-  assert.equal(heading(), null)
-  assert.equal(document.activeElement, samplePanel())
+  assert.ok(!heading())
+  assertFocused(samplePanel())
   await press('Edit household')
   assertMovedTo('Edit household')
 })
@@ -143,7 +149,7 @@ test('typing in a step keeps focus in the field', async () => {
   await press('Continue')
   await press('Back')
   await fill('#zip', '30309')
-  assert.equal(document.activeElement, host.querySelector('#zip'))
+  assertFocused(host.querySelector('#zip'))
 })
 
 test('a marital status card and No dependents focus the heading of the step they open', async () => {
@@ -237,6 +243,6 @@ test('an edited sample household updates the chart in one press', async () => {
   await fill('#zip', '30303')
   await press('Update chart')
   assert.equal(calculateSeries.mock.lastCall[0].zip, '30303')
-  assert.equal(host.querySelector('form'), null)
-  assert.equal(document.activeElement, samplePanel())
+  assert.ok(!host.querySelector('form'))
+  assertFocused(samplePanel())
 })
