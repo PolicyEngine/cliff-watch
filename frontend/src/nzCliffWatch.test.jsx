@@ -148,6 +148,15 @@ describe('New Zealand CliffWatch preview (/nz)', { timeout: 20_000 }, () => {
     expect(host.textContent).toContain('Temporary Additional Support')
     expect(host.textContent).toContain('Disability Allowance')
     expect(host.textContent).toContain('20 Hours ECE')
+    // What we leave out or assume
+    for (const sentence of [
+      'We don’t count lunch breaks or travel to childcare, which it also pays for.',
+      'we count the working hours of the parent who works fewer hours',
+      'The household takes every Working for Families payment it qualifies for, even when it would be better off going without',
+      'We round weekly hours up to a whole hour, as Work and Income can.',
+      'We count weekly income in whole dollars when we reduce a benefit',
+      'we still count up to 9 hours for each child',
+    ]) expect(host.textContent).toContain(sentence)
     const dashboardLink = host.querySelector('a[href="https://microcosm.institute/calibration/dashboard/microcosm?country=nz"]')
     expect(dashboardLink).not.toBeNull()
     expect(host.querySelector('form[action*="list-manage.com"]')).toBeNull()
@@ -173,7 +182,7 @@ describe('New Zealand CliffWatch preview (/nz)', { timeout: 20_000 }, () => {
     expect(host.querySelector('.results-panel h3')?.textContent).toBe('Sole parent, 2 children')
     expect(window.location.search).toBe('?profile=two')
     expect(host.textContent).toContain('NZ$67,650 to NZ$67,750/yr')
-    expect(host.textContent).toContain('NZ$829/yr')
+    expect(host.textContent).toContain('NZ$850/yr')
 
     // A household with no reported cliff still says how much it loses gradually
     const soleCard = [...host.querySelectorAll('.nz-profile-card')].find((btn) =>
