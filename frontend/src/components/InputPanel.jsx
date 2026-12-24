@@ -26,6 +26,7 @@ import {
 const sanitizeZip = (value) => String(value ?? '').replace(/\D/g, '').slice(0, 5)
 const MIN_ADULT_AGE = 18
 const MAX_AGE = 120
+const AGE_FIELD_LIMITS = { min: 0, max: MAX_AGE, step: 1 }
 
 // Round in monthly cents: an annual $148.14 is $12.345 per month.
 const monthlyExpense = annual => Math.round(annual * (100 / 12)) / 100
@@ -37,6 +38,11 @@ const clampAdultAge = (age) => {
     ? Math.min(MAX_AGE, Math.max(MIN_ADULT_AGE, normalized))
     : ''
 }
+
+// Submitting Adults or Dependents enforces these limits. Back skips that submit.
+const meetsAgeLimits = ({ kind, age }) => hasValidAge(age)
+  && Number(age) % AGE_FIELD_LIMITS.step === 0
+  && (kind !== 'adult' || clampAdultAge(age) === Number(age))
 
 const clampDraftAdultAges = (sourceDraft) => {
   let changed = false
@@ -405,11 +411,12 @@ function InputPanel({
   }
 
   // An answer opened from the review goes back there once the household is
-  // complete. Pass the new draft: choosing Married can add an adult with no age.
+  // complete and its ages are within the fields' limits. Pass the new draft:
+  // choosing Married can add an adult with no age.
   const finishStep = (nextDraft, nextStepId) => {
     const isComplete = hasCompleteRequiredInputs(
       combineDraftAndScenarioToInputs(nextDraft, scenario, metadata),
-    )
+    ) && nextDraft.people.every(meetsAgeLimits)
     goToStep(returnToReview && isComplete ? 'review' : nextStepId)
   }
 
@@ -628,9 +635,7 @@ function InputPanel({
                         <input
                           type="number"
                           aria-label={`${meta?.label} age`}
-                          min="0"
-                          max="120"
-                          step="1"
+                          {...AGE_FIELD_LIMITS}
                           required
                           value={person.age}
                           onChange={(event) => updatePerson(index, { age: event.target.value })}
@@ -733,9 +738,7 @@ function InputPanel({
                           <input
                             type="number"
                             aria-label={`${meta?.label} age`}
-                            min="0"
-                            max="120"
-                            step="1"
+                            {...AGE_FIELD_LIMITS}
                             required
                             value={person.age}
                             onChange={(event) => updatePerson(index, { age: event.target.value })}
