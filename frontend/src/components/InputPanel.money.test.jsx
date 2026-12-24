@@ -140,8 +140,7 @@ test('adult 2 wages entered in the wizard retain cents in the API payload and sh
   const { host, submit, calculate } = openReview('?s=GA&zip=30303&ms=married&p=30:a::0,35:a::0')
   clickButton(host, 'Adults')
   enterValue(host.querySelector('#adult-1-earned-income'), '32123.45')
-  submit() // Adults to dependents.
-  submit() // Dependents to review.
+  submit() // Adults back to review.
   submit()
   assert.equal(calculate.mock.calls.length, 1)
   const inputs = calculate.mock.calls[0][0]
