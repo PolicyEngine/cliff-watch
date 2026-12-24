@@ -16,6 +16,7 @@ import {
   addPerson as addPersonToDraft,
   removePerson as removePersonFromDraft,
   updatePerson as updatePersonInDraft,
+  useWizardStepFocus,
 } from 'policyengine-household-wizard'
 import {
   combineDraftAndScenarioToInputs,
@@ -251,6 +252,10 @@ function InputPanel({
       sampleResultsRef?.current?.focus({ preventScroll: true })
     }
   }, [currentStepId, sampleResultsRef])
+  // Loading the page isn't a move, so it leaves focus alone.
+  const [hasMoved, setHasMoved] = useState(false)
+  const { headingRef } = useWizardStepFocus({ stepId: hasMoved ? currentStepId : null })
+  const [returnToReview, setReturnToReview] = useState(false)
   const [expensePeriod, setExpensePeriod] = useState('year')
   const inputs = useMemo(
     () => (metadata && draft && scenario
@@ -389,14 +394,28 @@ function InputPanel({
   const isLastStep = currentStepIndex >= WIZARD_STEPS.length - 1
 
   const goToStep = (stepId) => {
-    if (WIZARD_STEPS.some((step) => step.id === stepId)) {
-      setCurrentStepId(stepId)
-    }
+    if (stepId !== currentStepId) setHasMoved(true)
+    if (stepId === 'review' || stepId === 'sample-results') setReturnToReview(false)
+    setCurrentStepId(stepId)
+  }
+
+  const openFromReview = (stepId) => {
+    goToStep(stepId)
+    setReturnToReview(true)
+  }
+
+  // An answer opened from the review goes back there once the household is
+  // complete. Pass the new draft: choosing Married can add an adult with no age.
+  const finishStep = (nextDraft, nextStepId) => {
+    const isComplete = hasCompleteRequiredInputs(
+      combineDraftAndScenarioToInputs(nextDraft, scenario, metadata),
+    )
+    goToStep(returnToReview && isComplete ? 'review' : nextStepId)
   }
 
   const goBack = () => {
     if (isFirstStep) return
-    setCurrentStepId(WIZARD_STEPS[currentStepIndex - 1].id)
+    goToStep(WIZARD_STEPS[currentStepIndex - 1].id)
   }
 
   const chooseMaritalStatus = (nextMaritalStatus) => {
@@ -416,7 +435,7 @@ function InputPanel({
       }
     }
     onDraftChange(next)
-    goToStep('adults')
+    finishStep(next, 'adults')
   }
 
   const chooseNoDependents = () => {
@@ -432,6 +451,7 @@ function InputPanel({
     setSampleFilter(null)
     setExpensePeriod('year')
     onReset()
+    setReturnToReview(false)
     goToStep('location')
   }
 
@@ -453,7 +473,7 @@ function InputPanel({
       setFilter={setSampleFilter}
       onSample={next => {
         onSample(next)
-        setCurrentStepId('sample-results')
+        goToStep('sample-results')
       }}
       onEdit={currentStepId === 'sample-results' ? () => goToStep('review') : undefined}
     />
@@ -490,16 +510,16 @@ function InputPanel({
           if (isLastStep || (sample && canCalculate)) {
             if (!canCalculate) return
             onCalculate(combineDraftAndScenarioToInputs(nextDraft, scenario, metadata))
-            if (sample) setCurrentStepId('sample-results')
+            if (sample) goToStep('sample-results')
             return
           }
-          setCurrentStepId(WIZARD_STEPS[currentStepIndex + 1].id)
+          finishStep(nextDraft, WIZARD_STEPS[currentStepIndex + 1].id)
         }}
       >
         {currentStepId === 'location' ? (
           <section className="wizard-step">
             <div className="wizard-step-heading">
-              <h3>Where does the household live?</h3>
+              <h3 ref={headingRef} tabIndex={-1}>Where does the household live?</h3>
               <p>Enter the household ZIP code.</p>
             </div>
             <div className="form-grid form-grid--single">
@@ -540,7 +560,7 @@ function InputPanel({
         {currentStepId === 'marital' ? (
           <section className="wizard-step">
             <div className="wizard-step-heading">
-              <h3>Are you married?</h3>
+              <h3 ref={headingRef} tabIndex={-1}>Are you married?</h3>
               <p>We use this to decide whether to include a spouse for tax and benefit rules.</p>
             </div>
             <div className="wizard-option-grid">
@@ -563,7 +583,7 @@ function InputPanel({
         {currentStepId === 'adults' ? (
           <section className="wizard-step member-section">
             <div className="wizard-step-heading">
-              <h3>Who are the adults?</h3>
+              <h3 ref={headingRef} tabIndex={-1}>Who are the adults?</h3>
               <p>Adult 1 is the wage axis on the chart. Other adult earnings stay fixed.</p>
             </div>
             <div className="member-subsection">
@@ -653,7 +673,7 @@ function InputPanel({
         {currentStepId === 'dependents' ? (
           <section className="wizard-step member-section">
             <div className="wizard-step-heading">
-              <h3>Any dependents?</h3>
+              <h3 ref={headingRef} tabIndex={-1}>Any dependents?</h3>
               <p>Add children or other dependents whose benefits and tax credits should be included.</p>
             </div>
             {dependentMembers.length === 0 ? (
@@ -747,25 +767,25 @@ function InputPanel({
         {currentStepId === 'review' ? (
           <section className="wizard-step">
             <div className="wizard-step-heading">
-              <h3>{sample ? 'Edit household' : 'Review and calculate'}</h3>
+              <h3 ref={headingRef} tabIndex={-1}>{sample ? 'Edit household' : 'Review and calculate'}</h3>
               <p>{sample ? 'Choose a household detail to edit, then update the chart.' : 'Check the household, adjust optional details if needed, then build the cliff chart.'}</p>
             </div>
             {sample && <SampleDetails sample={sample} metadata={metadata} />}
 
             <div className="wizard-review-grid">
-              <button type="button" className="wizard-review-item" onClick={() => goToStep('location')}>
+              <button type="button" className="wizard-review-item" onClick={() => openFromReview('location')}>
                 <span>Location</span>
                 <strong>{reviewLocation}</strong>
               </button>
-              <button type="button" className="wizard-review-item" onClick={() => goToStep('marital')}>
+              <button type="button" className="wizard-review-item" onClick={() => openFromReview('marital')}>
                 <span>Marital status</span>
                 <strong>{maritalStatus === 'MARRIED' ? 'Married' : maritalStatus === 'UNMARRIED' ? 'Unmarried' : 'Missing'}</strong>
               </button>
-              <button type="button" className="wizard-review-item" onClick={() => goToStep('adults')}>
+              <button type="button" className="wizard-review-item" onClick={() => openFromReview('adults')}>
                 <span>Adults</span>
                 <strong>{adultCount} adult{adultCount === 1 ? '' : 's'}</strong>
               </button>
-              <button type="button" className="wizard-review-item" onClick={() => goToStep('dependents')}>
+              <button type="button" className="wizard-review-item" onClick={() => openFromReview('dependents')}>
                 <span>Dependents</span>
                 <strong>{dependentCount} dependent{dependentCount === 1 ? '' : 's'}</strong>
               </button>
