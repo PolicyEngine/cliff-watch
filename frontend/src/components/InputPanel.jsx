@@ -28,8 +28,13 @@ const MIN_ADULT_AGE = 18
 const MAX_AGE = 120
 const AGE_FIELD_LIMITS = { min: 0, max: MAX_AGE, step: 1 }
 
-// Round in monthly cents: an annual $148.14 is $12.345 per month.
-const monthlyExpense = annual => Math.round(annual * (100 / 12)) / 100
+function displayMoney(amount) {
+  if (!amount) return 0
+  if (Number(amount.toFixed(2)) === amount) return amount
+  // Remove floating-point noise at half cents, e.g. 1.005 * 100.
+  const cents = Math.round(Number((amount * 100).toPrecision(15)))
+  return Math.max(1, cents) / 100
+}
 
 const clampAdultAge = (age) => {
   if (age === '' || age === null || age === undefined) return ''
@@ -647,7 +652,7 @@ function InputPanel({
                           id={`adult-${index}-earned-income`}
                           label="Wages"
                           compact
-                          value={person.earned_income}
+                          value={displayMoney(person.earned_income)}
                           onChange={(value) => updatePerson(index, { earned_income: value })}
                         />
                       ) : null}
@@ -749,7 +754,7 @@ function InputPanel({
                             id={`dependent-${index}-earned-income`}
                             label="Annual wages"
                             compact
-                            value={person.earned_income}
+                            value={displayMoney(person.earned_income)}
                             onChange={value => updatePerson(index, { earned_income: value })}
                           />
                         )}
@@ -835,7 +840,7 @@ function InputPanel({
                       id="chart_max_earned_income"
                       label="Chart max wages"
                       min={10000}
-                      value={inputs.chart_max_earned_income}
+                      value={displayMoney(inputs.chart_max_earned_income)}
                       onChange={(value) => onScenarioChange({
                         chart_max_earned_income: value || createInitialScenario(metadata).chart_max_earned_income,
                       })}
@@ -872,7 +877,7 @@ function InputPanel({
                         key={field.key}
                         id={field.key}
                         label={field.label}
-                        value={inputs[field.key]}
+                        value={displayMoney(inputs[field.key])}
                         onChange={(value) => onScenarioChange({ [field.key]: value })}
                         tooltip={field.tooltip}
                       />
@@ -881,7 +886,7 @@ function InputPanel({
                       id="liquid_assets"
                       label="Checking and savings"
                       unit="$"
-                      value={inputs.liquid_assets}
+                      value={displayMoney(inputs.liquid_assets)}
                       onChange={(value) => onScenarioChange({ liquid_assets: value })}
                       tooltip="Counts toward SNAP, TANF and SSI asset limits where modeled."
                     />
@@ -909,8 +914,8 @@ function InputPanel({
                         label={field.label}
                         unit={expensePeriod === 'month' ? '$/month' : '$/year'}
                         value={expensePeriod === 'month'
-                          ? monthlyExpense(inputs[field.key])
-                          : inputs[field.key]}
+                          ? displayMoney(inputs[field.key] / 12)
+                          : displayMoney(inputs[field.key])}
                         onChange={value => onScenarioChange({
                           [field.key]: expensePeriod === 'month' ? Number((value * 12).toFixed(2)) : value,
                         })}
