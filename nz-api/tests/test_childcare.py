@@ -272,6 +272,7 @@ def test_childcare_hours_follow_input_order():
 def test_part_hours_round_up_to_a_whole_hour_a_week():
     """Work and Income pays 36 hours for 35 hours 15 minutes, and rounds weekly work hours too:
     https://map.workandincome.govt.nz/map/income-support/extra-help/childcare-assistance-programme/rounding-of-hours-01.html
+    The page covers care. For work hours, see page 10 of the guide that childcare.facts cites.
     """
     h = HouseholdInput(
         [36], [2], 25, 0, 1, 0, childcare_hours=[35.25], childcare_hourly_fee=9

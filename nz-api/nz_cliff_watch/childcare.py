@@ -94,7 +94,9 @@ def facts(h, pay, income, age, paid, dependents):
 
     MSD can round weekly hours up to a whole hour, so round both work and care. A couple gets the
     hours of the parent who works fewer, which is what MSD's staff guide says.
-    https://map.workandincome.govt.nz/map/income-support/extra-help/childcare-assistance-programme/rounding-of-hours-01.html
+    Care: https://map.workandincome.govt.nz/map/income-support/extra-help/childcare-assistance-programme/rounding-of-hours-01.html
+    Work: MSD's 2020 learner guide on childcare assistance, page 10
+    https://www.msd.govt.nz/documents/about-msd-and-our-work/publications-resources/official-information-responses/2022/june/29062022-information-relating-to-centralised-services-childcare-unit-regarding-childcare-subsidy-and-oscar-subsidy-cca-foundations-guide-for-learners-.pdf
     """
     couple = len(h.adult_ages) == 2
     work = work_hours(h, pay)

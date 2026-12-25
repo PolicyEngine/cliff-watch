@@ -49,13 +49,13 @@ The calculator also makes these choices:
 - We don't count lunch breaks or travel to childcare, which Work and Income also pays
   for.
 - When a parent works under 9 hours a week, we still count up to 9 hours of Childcare
-  Subsidy for each child, as the staff manual suggests; the law may pay only for the
-  hours worked.
+  Subsidy for each child, because the staff manual sets no work condition for
+  them; the law may pay only for the hours worked.
 - We assume that a family takes every Working for Families payment it qualifies for,
   even when it would be better off going without and keeping the independent earner tax
   credit (up to $520 a year for each adult).
 - We count weekly income in whole dollars when we reduce a benefit, as Work and Income
-  does in its published examples.
+  does in its published examples for other payments.
 
 `weekly_rent` is rent only. The Accommodation Supplement counts 62% of board,
 so entering board here would overstate it.

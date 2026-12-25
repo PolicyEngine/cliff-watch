@@ -45,7 +45,8 @@ def tax_system():
 def whole_dollars(income):
     """Weekly income for a main benefit's income test, which counts whole dollars.
 
-    The Act takes 70 cents "for every $1". MSD's published examples round income down to a dollar.
+    The Act takes 70 cents "for every $1". MSD's published examples round income down to a dollar
+    for the Accommodation Supplement and Youth Payment; it gives none with cents for these benefits.
 
     `income` is an exact fraction, except that the engine rounds a subsidy after about 15 digits.
     Rounding to 11 decimals removes that error. It can't reach the next dollar: with the inputs

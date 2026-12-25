@@ -3,7 +3,9 @@
 Social Security Act 2018, Schedule 4 Part 1 clauses 1(f) and 5, Part 2 clauses 1 and 2, and
 Income Test 1 in Schedule 2: $521.52 a week, less 30 cents for each dollar of weekly income from
 $160 to $250 and 70 cents for each dollar over $250. Both benefits count whole dollars of income a
-week, as MSD's published examples do.
+week, as MSD's published examples for other payments do. Its page for Sole Parent Support also gives
+yearly limits, which could mean that part dollars count (at most $36.40 a year):
+https://map.workandincome.govt.nz/map/income-support/main-benefits/sole-parent-support/charging-income-01.html
 """
 
 import math
