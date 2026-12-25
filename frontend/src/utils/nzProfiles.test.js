@@ -155,9 +155,9 @@ describe('precomputed NZ profiles', () => {
     const ex36k = exampleChart.find((p) => p.earnings === 36000)
     const ex36500 = exampleChart.find((p) => p.earnings === 36500)
     const ex49500 = exampleChart.find((p) => p.earnings === 49500)
-    // Pay is $692.31 a week. Work and Income ignores $20 of it for childcare and counts whole dollars,
-    // so Sole Parent Support is $521.52 - 30% of $90 - 70% of ($672 - $250) = $199.12 a week.
-    expect(ex36k).toMatchObject({ net: 28424.03, on_benefit: true, sole_parent_support: 10354.24, in_work_tax_credit: 0 })
+    // Work and Income ignores $1,040 a year of pay ($20 a week) for childcare and drops the cents of the year,
+    // so Sole Parent Support is 52 x ($521.52 - 30% of $90) - 70% of ($34,960 - $13,000) = $10,343.04.
+    expect(ex36k).toMatchObject({ net: 28417.01, on_benefit: true, sole_parent_support: 10343.04, in_work_tax_credit: 0 })
     expect(ex36500).toMatchObject({ net: 32596.19, on_benefit: false, sole_parent_support: 0, in_work_tax_credit: 7670, minimum_family_tax_credit: 5399.5 })
     expect(ex49500).toMatchObject({ net: 37324.84, on_benefit: false, sole_parent_support: 0, in_work_tax_credit: 7670 })
     expect(exampleChart.find((p) => p.earnings === 50000)?.net).toBe(37487.09)

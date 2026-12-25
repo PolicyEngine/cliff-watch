@@ -155,7 +155,7 @@ describe('New Zealand CliffWatch preview (/nz)', { timeout: 20_000 }, () => {
       'we count the working hours of the parent who works fewer hours',
       'The household takes every Working for Families payment it qualifies for, even when it would be better off going without',
       'We round weekly hours up to a whole hour, as Work and Income can.',
-      'We count weekly income in whole dollars when we reduce a benefit, as Work and Income does in its published examples for other payments.',
+      'We drop the cents of weekly income for Jobseeker Support, and of yearly income for Sole Parent Support, as Work and Income does.',
       'we still count up to 9 hours for each child, because the staff manual sets no work condition for them',
     ]) expect(host.textContent).toContain(sentence)
     const dashboardLink = host.querySelector('a[href="https://microcosm.institute/calibration/dashboard/microcosm?country=nz"]')

@@ -127,7 +127,7 @@ function NzChartNotes({ profile }) {
       </p>
       <p>
         <strong>What we assume:</strong>{' '}
-        The children live with the household all year, or from birth for a baby. Nobody receives child support or paid parental leave, and the home isn’t public housing. The household takes every Working for Families payment it qualifies for, even when it would be better off going without and keeping the Independent Earner Tax Credit (up to NZ$520 a year for each adult). We count weekly income in whole dollars when we reduce a benefit, as Work and Income does in its published examples for other payments. Work and Income also rounds the rent threshold for the Accommodation Supplement, which we don’t do, so some amounts here are NZ$1 a week low.
+        The children live with the household all year, or from birth for a baby. Nobody receives child support or paid parental leave, and the home isn’t public housing. The household takes every Working for Families payment it qualifies for, even when it would be better off going without and keeping the Independent Earner Tax Credit (up to NZ$520 a year for each adult). We drop the cents of weekly income for Jobseeker Support, and of yearly income for Sole Parent Support, as Work and Income does. Work and Income also rounds the rent threshold for the Accommodation Supplement, which we don’t do, so some amounts here are NZ$1 a week low.
       </p>
       <p>
         <strong>Hours of Childcare Subsidy:</strong>{' '}
