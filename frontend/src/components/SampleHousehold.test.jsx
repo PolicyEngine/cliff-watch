@@ -59,8 +59,11 @@ const current = () => decodeInputs(window.location.hash.slice(1))
 const click = element => act(async () => element.click())
 const button = label => [...host.querySelectorAll('button')].find(item => item.textContent === label)
 const chart = () => host.querySelector('[data-testid="cliff-chart"]')
-async function fillZip(value) {
-  const input = host.querySelector('#zip')
+const notice = () => host.querySelector('.sample-details [role=status]').textContent
+const fillZip = value => fill('#zip', value)
+const openItem = label => click([...host.querySelectorAll('.wizard-review-item')].find(item => item.textContent.startsWith(label)))
+async function fill(selector, value) {
+  const input = host.querySelector(selector)
   await act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value)
     input.dispatchEvent(new Event('input', { bubbles: true }))
@@ -76,6 +79,93 @@ const virginiaSample = {
     people: [{ id: 'adult-1', kind: 'adult', age: 40, employmentIncome: 520 }],
   },
 }
+
+const original = 'Sample household from Virginia in PolicyEngine’s 2024 synthetic US population.'
+const example = ' The sample catalog supplies the state. The chart uses example ZIP 22193.'
+const originalRules = ' CliffWatch applies 2026 rules to the original 2024 dollar amounts.'
+const changed = 'You changed this household. It started as a sample household from Virginia in PolicyEngine’s 2024 synthetic US population.'
+const changedRules = ' CliffWatch applies 2026 rules. Dollar amounts you haven’t changed are the original 2024 ones.'
+
+async function drawVirginia() {
+  drawCliffWatchSample.mockResolvedValue(virginiaSample)
+  await mount()
+  await click(drawButton())
+}
+
+async function editAge(age) {
+  await click(button('Edit household'))
+  await openItem('Adults')
+  await fill('[aria-label="Adult 1 age"]', age)
+  await click(button('Update chart'))
+}
+
+test.each(['draw', 'link'])('editing and restoring the age after a %s keeps the original figures', async source => {
+  await drawVirginia()
+  if (source === 'link') await remount(window.location.hash)
+  assert.equal(notice(), original + example + originalRules)
+  await editAge('41')
+  assert.equal(notice(), changed + example + changedRules)
+  assert.equal(host.querySelector('.sample-details li').textContent, 'Adult, age 40 · $520 annual wages in 2024 dollars')
+  assert.equal(host.querySelector('.sample-details summary').textContent, 'Original household and calculation assumptions')
+  assert.equal(new URLSearchParams(window.location.hash.slice(1)).has('sample'), false)
+  await editAge('40')
+  assert.equal(notice(), original + example + originalRules)
+  assert.equal(host.querySelector('.sample-details summary').textContent, 'Source income and calculation assumptions')
+})
+
+test.each(['23', '23219'])('ZIP %s changes the location notice without naming a new state', async zip => {
+  await drawVirginia()
+  await click(button('Edit household'))
+  await openItem('Location')
+  await fillZip(zip)
+  assert.equal(notice(), changed + changedRules)
+})
+
+test.each(['rent', 'programs'])('changing %s updates the notice in review', async field => {
+  await drawVirginia()
+  await click(button('Edit household'))
+  await click(host.querySelector('.advanced-summary'))
+  if (field === 'rent') await fill('#rent_annual', '1200')
+  else await click(button('None'))
+  assert.equal(notice(), changed + example + changedRules)
+})
+
+test('choosing Married changes the sample notice', async () => {
+  await drawVirginia()
+  await click(button('Edit household'))
+  await openItem('Marital status')
+  await click([...host.querySelectorAll('button')].find(item => item.textContent.startsWith('Married')))
+  await fill('[aria-label="Adult 2 (spouse) age"]', '35')
+  await click(button('Update chart'))
+  assert.equal(notice(), changed + example + changedRules)
+})
+
+test('identical inputs keep the omitted pension specific to the linked slot after edits', async () => {
+  const couple = (id, privatePensionIncome) => ({
+    ...virginiaSample, id,
+    draft: {
+      ...virginiaSample.draft, maritalStatus: 'married',
+      people: [
+        { id: 'adult-1', kind: 'adult', age: 61, employmentIncome: 0 },
+        { id: 'adult-2', kind: 'adult', age: 57, employmentIncome: 20000, privatePensionIncome },
+      ],
+    },
+  })
+  const samples = { 'VA-6': couple('VA-6', 0), 'VA-7': couple('VA-7', 32200) }
+  drawCliffWatchSample.mockResolvedValue(samples['VA-6'])
+  getCliffWatchSample.mockImplementation(async id => samples[id])
+  await mount()
+  await click(drawButton())
+  const link = window.location.hash
+  const pension = 'The starting scenario left out $32,200 in taxable private pension (age 57). CliffWatch accepts positive nonwage income for Adult 1 only.'
+  await remount(link)
+  assert.equal(notice(), original + example + originalRules)
+  assert.doesNotMatch(host.textContent, /taxable private pension/)
+  await remount(link.replace('VA-6', 'VA-7'))
+  assert.ok(host.textContent.includes(pension))
+  await editAge('62')
+  assert.ok(host.textContent.includes(pension))
+})
 
 test('manual and existing shared scenarios do not load or draw a sample', async () => {
   await mount('?s=GA&zip=30303&ms=unmarried&p=30:a::0&rent=10800')
@@ -153,6 +243,7 @@ test('a draw retains the entered ZIP, resets scenario assumptions, and can be ed
   assert.equal(current().zip, '23219')
   assert.equal(current().rent_annual, undefined)
   assert.equal(current().programs_mode, undefined)
+  assert.equal(notice(), original + originalRules)
   assert.doesNotMatch(host.querySelector('.sample-details').textContent, /example ZIP/)
   assert.equal(calculateSeries.mock.calls.length, originalCalls + 1)
   const query = window.location.hash
@@ -161,14 +252,8 @@ test('a draw retains the entered ZIP, resets scenario assumptions, and can be ed
   assert.equal(host.querySelector('form'), null)
   assert.equal(current().zip, '23219')
   assert.doesNotMatch(host.querySelector('.sample-details').textContent, /example ZIP/)
-  await click(button('Edit household'))
-  await click([...host.querySelectorAll('.wizard-review-item')].find(item => item.textContent.startsWith('Adults')))
-  const age = host.querySelector('[aria-label="Adult 1 age"]')
-  await act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(age, '41')
-    age.dispatchEvent(new Event('input', { bubbles: true }))
-  })
-  await click(button('Update chart'))
+  await editAge('41')
+  assert.equal(notice(), changed + changedRules)
   const submitted = calculateSeries.mock.lastCall[0]
   assert.equal(submitted.year, metadata.year)
   assert.equal(submitted.people[0].age, 41)
@@ -212,6 +297,7 @@ test('an example ZIP keeps the national pool until the user enters their own loc
   assert.equal(current().state, 'GA')
   await click(button('Update chart'))
   assert.equal(calculateSeries.mock.lastCall[0].zip, '30303')
+  assert.equal(notice(), changed + ' The household is now in Georgia.' + changedRules)
   assert.equal(host.querySelector('.sample-filter select').value, 'GA')
   assert.equal(host.querySelector('.sample-filter select').disabled, true)
   assert.doesNotMatch(host.querySelector('.sample-details').textContent, /example ZIP/)
