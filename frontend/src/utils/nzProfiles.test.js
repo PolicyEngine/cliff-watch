@@ -12,40 +12,41 @@ import {
   getNzProfile,
   hydrateNzProfileSeries,
   largestGradualFall,
+  recomputeNzDeltas,
   readNzProfileIdFromSearch,
 } from './nzProfiles.js'
 
 const expectedByProfile = {
   example: {
     points: 274,
-    hidden: 38,
+    hidden: 48, // while the Minimum Family Tax Credit tops up pay, the ACC levy costs NZ$8.75 a step
     gradual: [79000, 96000, 1416.50],
     zones: [
-      [58750, 58850, 1284.22],
-      [107050, 107150, 1441.70],
-      [116050, 116150, 1488.50],
+      [58750, 58850, 1284.21],
+      [107050, 107150, 1441.71],
+      [116050, 116150, 1488.51],
     ],
   },
   two: {
     points: 252,
-    hidden: 55,
+    hidden: 56,
     gradual: [79000, 88000, 728.50],
-    zones: [[67650, 67750, 829.09]],
+    zones: [[67650, 67750, 850.32]],
   },
   three: {
     points: 252,
     hidden: 38,
     gradual: [31500, 43000, 201.25],
-    zones: [[75750, 75850, 1156.93]],
+    zones: [[75750, 75850, 1156.92]],
   },
   partners: {
     points: 285,
     hidden: 30,
     gradual: [79000, 93500, 776.25],
     zones: [
-      [58750, 58850, 592.81],
-      [107050, 107150, 637.99],
-      [116050, 116150, 659.83],
+      [58750, 58850, 592.80],
+      [107050, 107150, 638.00],
+      [116050, 116150, 659.84],
       [125000, 125050, 880.29],
     ],
   },
@@ -54,20 +55,20 @@ const expectedByProfile = {
     hidden: 0,
     gradual: null,
     zones: [
-      [107050, 107150, 536.04],
-      [116050, 116150, 771.15],
-      [125000, 125050, 1303.20],
+      [107050, 107150, 547.15],
+      [116050, 116150, 782.45],
+      [125000, 125050, 1318.13],
     ],
   },
   sibling: {
     points: 285,
-    hidden: 43,
+    hidden: 52, // plus one fall of 23 cents, too small to count
     gradual: [79000, 96000, 1390.49],
     zones: [
-      [58750, 58850, 647.74],
-      [67650, 67750, 621.72],
-      [107050, 107150, 727.94],
-      [116050, 116150, 725.34],
+      [58750, 58850, 647.73],
+      [67650, 67750, 621.73],
+      [107050, 107150, 727.95],
+      [116050, 116150, 725.35],
     ],
   },
   sole: { points: 241, hidden: 52, gradual: [79000, 88000, 728.50], zones: [] },
@@ -125,9 +126,9 @@ describe('precomputed NZ profiles', () => {
   )
 
   test.each([
-    ['example', 58750, 58850, 39725.55, 38441.33, 1284.22],
-    ['two', 67650, 67750, 54709.68, 53880.59, 829.09],
-    ['partners', 58750, 58850, 46751.18, 46158.37, 592.81],
+    ['example', 58750, 58850, 39725.54, 38441.33, 1284.21],
+    ['two', 67650, 67750, 54814.51, 53964.19, 850.32],
+    ['partners', 58750, 58850, 46751.17, 46158.37, 592.80],
   ])(
     'hand-checked checkpoint zone for %s matches exact cents',
     (id, start, end, before, after, drop) => {
@@ -148,24 +149,24 @@ describe('precomputed NZ profiles', () => {
   test('pins exact net income values on plotted chart points and max(with, without) benefit switching', () => {
     const components = buildNzComponents(NZ_METADATA)
     const exampleChart = buildNzChartPoints(hydrateNzProfileSeries('example').data, components)
-    expect(exampleChart.find((p) => p.earnings === 0)?.net).toBe(14264.02)
+    expect(exampleChart.find((p) => p.earnings === 0)?.net).toBe(14264.06)
     // At NZ$36,000 (19.8h/wk), Sole Parent Support is still optimal; at NZ$36,500 (20.1h/wk),
     // coming off SPS unlocks IWTC + MFTC and increases net income, so the main curve switches off benefit.
     const ex36k = exampleChart.find((p) => p.earnings === 36000)
     const ex36500 = exampleChart.find((p) => p.earnings === 36500)
     const ex49500 = exampleChart.find((p) => p.earnings === 49500)
-    // Pay is $692.31 a week. Work and Income ignores $20 of it for childcare, so Sole Parent Support is
-    // $521.52 - 30% of $90 - 70% of ($672.31 - $250) = $198.90 a week.
-    expect(ex36k).toMatchObject({ net: 28370.89, on_benefit: true, sole_parent_support: 10343.04, in_work_tax_credit: 0 })
-    expect(ex36500).toMatchObject({ net: 32398.05, on_benefit: false, sole_parent_support: 0, in_work_tax_credit: 7670, minimum_family_tax_credit: 5399.5 })
-    expect(ex49500).toMatchObject({ net: 37156.65, on_benefit: false, sole_parent_support: 0, in_work_tax_credit: 7670 })
-    expect(exampleChart.find((p) => p.earnings === 50000)?.net).toBe(37376.5)
+    // Pay is $692.31 a week. Work and Income ignores $20 of it for childcare and counts whole dollars,
+    // so Sole Parent Support is $521.52 - 30% of $90 - 70% of ($672 - $250) = $199.12 a week.
+    expect(ex36k).toMatchObject({ net: 28424.03, on_benefit: true, sole_parent_support: 10354.24, in_work_tax_credit: 0 })
+    expect(ex36500).toMatchObject({ net: 32596.19, on_benefit: false, sole_parent_support: 0, in_work_tax_credit: 7670, minimum_family_tax_credit: 5399.5 })
+    expect(ex49500).toMatchObject({ net: 37324.84, on_benefit: false, sole_parent_support: 0, in_work_tax_credit: 7670 })
+    expect(exampleChart.find((p) => p.earnings === 50000)?.net).toBe(37487.09)
     expect(exampleChart.find((p) => p.earnings === 120000)?.net).toBe(50754.74)
     expect(exampleChart.every((p) => p.without_benefit === undefined)).toBe(true)
 
     const partnersChart = buildNzChartPoints(hydrateNzProfileSeries('partners').data, components)
-    expect(partnersChart.find((p) => p.earnings === 20000)?.net).toBe(34585.25)
-    expect(partnersChart.find((p) => p.earnings === 43000)).toMatchObject({ net: 38043.63, on_benefit: true, jobseeker_support: 10566.4 })
+    expect(partnersChart.find((p) => p.earnings === 20000)?.net).toBe(34585.29)
+    expect(partnersChart.find((p) => p.earnings === 43000)).toMatchObject({ net: 38043.67, on_benefit: true, jobseeker_support: 10566.4 })
     expect(partnersChart.find((p) => p.earnings === 43500)).toMatchObject({ net: 38401.55, on_benefit: false, jobseeker_support: 0, in_work_tax_credit: 7670 })
     expect(partnersChart.find((p) => p.earnings === 58250)?.net).toBe(46588.92)
   })
@@ -184,6 +185,25 @@ describe('precomputed NZ profiles', () => {
       active: { net_resources: 73272.15, without_benefit: validAlt },
       useWithoutBenefit: false,
     })
+  })
+
+  test('a fall of cents is not a cliff, even when a benefit ends there', () => {
+    const at = (earned_income, net_resources, sole_parent_support) =>
+      ({ earned_income, net_resources, sole_parent_support, taxes: 0 })
+    const flags = after => recomputeNzDeltas([at(40000, 60000, 3000), at(40500, after, 0)])[1]
+    expect(flags(59999.99)).toMatchObject({ is_cliff: false, cliff_drop_annual: 0, cliff_drivers: [] })
+    expect(flags(59998.01).is_cliff).toBe(false)
+    expect(flags(59998)).toMatchObject({ is_cliff: true, cliff_drop_annual: 2 })
+    expect(flags(59998).cliff_drivers[0].key).toBe('sole_parent_support')
+  })
+
+  test('the report compares amounts as shown, to the cent', () => {
+    // 34.34 hours a week at $5.64. The subsidy falls by $499.9904 exactly, and by $500.00 as rounded.
+    const at = (earned_income, net_resources, childcare_subsidy) =>
+      ({ earned_income, net_resources, childcare_subsidy, taxes: 0 })
+    const report = after => buildCliffReport(recomputeNzDeltas([at(58750, 50000, 10071.24), at(58850, 49740.75, after)]))
+    expect(report(9571.24).cliffs).toHaveLength(1)
+    expect(report(9571.25)).toMatchObject({ cliffs: [], hiddenCliffCount: 1 })
   })
 
   test('URL profile parsing falls back to example for missing or unknown IDs', () => {

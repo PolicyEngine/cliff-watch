@@ -1,4 +1,5 @@
 import nzData from '../data/nzProfiles.json'
+import { isNzHouseholdHash } from './nzHousehold.js'
 
 const round = (value) => Math.round((Number(value) || 0) * 100) / 100
 
@@ -6,6 +7,8 @@ export const NZ_METADATA = nzData.metadata
 export const NZ_COLUMNS = nzData.columns
 export const NZ_PROFILES = nzData.profiles
 export const DEFAULT_NZ_PROFILE_ID = 'example'
+
+export const AGE_FIVE_NOTE = 'A child aged 5 on 31 March 2027 gets no Childcare Subsidy or FamilyBoost here, although with our 1 October birth date they would have been under 5 until 30 September 2026.'
 
 const SUPPORT_PROGRAMS = NZ_METADATA.programs.filter((program) => !program.deduction)
 const DEDUCTION_PROGRAMS = NZ_METADATA.programs.filter((program) => program.deduction)
@@ -40,7 +43,10 @@ function buildNzCliffDrivers(prev, point, programs) {
   return drivers.sort((a, b) => a.resource_effect_annual - b.resource_effect_annual)
 }
 
-function recomputeNzDeltas(sortedData, programs) {
+// Net income can be under $1 a year out, so a smaller fall than this may not be real.
+export const MIN_NZ_FALL = 2
+
+export function recomputeNzDeltas(sortedData) {
   return sortedData.map((point, index) => {
     if (index === 0) {
       return {
@@ -56,7 +62,7 @@ function recomputeNzDeltas(sortedData, programs) {
     const prev = sortedData[index - 1]
     const netChange = round(point.net_resources - prev.net_resources)
     const stepAnnual = round(point.earned_income - prev.earned_income)
-    const isCliff = netChange < 0
+    const isCliff = netChange <= -MIN_NZ_FALL
     const cliffDrop = isCliff ? -netChange : 0
 
     return {
@@ -65,7 +71,7 @@ function recomputeNzDeltas(sortedData, programs) {
       step_annual: stepAnnual,
       cliff_drop_annual: cliffDrop,
       is_cliff: isCliff,
-      cliff_drivers: isCliff ? buildNzCliffDrivers(prev, point, programs) : [],
+      cliff_drivers: isCliff ? buildNzCliffDrivers(prev, point, SUPPORT_PROGRAMS) : [],
       has_previous_point: true,
     }
   })
@@ -76,6 +82,16 @@ export function getNzProfile(profileId) {
     return PROFILE_BY_ID.get(profileId)
   }
   return PROFILE_BY_ID.get(DEFAULT_NZ_PROFILE_ID) || NZ_PROFILES[0]
+}
+
+export function hydrateNzPoint(point) {
+  const total = (programs) => round(programs.reduce((sum, { key }) => sum + (point[key] || 0), 0))
+  return {
+    ...point,
+    on_benefit: Boolean(point.on_benefit),
+    core_support: total(SUPPORT_PROGRAMS),
+    taxes: total(DEDUCTION_PROGRAMS),
+  }
 }
 
 export function hydrateNzProfileSeries(profileOrId) {
@@ -90,20 +106,10 @@ export function hydrateNzProfileSeries(profileOrId) {
     NZ_COLUMNS.forEach((column, idx) => {
       record[column] = row[idx]
     })
-    const { on_benefit: onBenefitFlag, ...rest } = record
-    const coreSupport = round(SUPPORT_PROGRAMS.reduce((sum, { key }) => sum + (rest[key] || 0), 0))
-    const taxes = round(DEDUCTION_PROGRAMS.reduce((sum, { key }) => sum + (rest[key] || 0), 0))
-
-    return {
-      ...rest,
-      on_benefit: Boolean(onBenefitFlag),
-      household_costs: profile.household_costs,
-      core_support: coreSupport,
-      taxes,
-    }
+    return hydrateNzPoint({ ...record, household_costs: profile.household_costs })
   })
 
-  const data = recomputeNzDeltas(points, SUPPORT_PROGRAMS)
+  const data = recomputeNzDeltas(points)
   const hydrated = {
     step_annual: profile.step_annual,
     refined_step_annual: profile.refined_step_annual,
@@ -155,14 +161,12 @@ export function buildNzShareUrl(profileId) {
   }
   const url = new URL(window.location.href)
   url.searchParams.set('profile', resolvedId)
+  if (isNzHouseholdHash(url.hash)) url.hash = ''
   return url.toString()
 }
 
 export function syncNzUrlToProfile(profileId) {
   if (typeof window === 'undefined' || !window.history?.replaceState) return
-  const resolvedId = PROFILE_BY_ID.has(profileId) ? profileId : DEFAULT_NZ_PROFILE_ID
-  const url = new URL(window.location.href)
-  if (url.searchParams.get('profile') === resolvedId) return
-  url.searchParams.set('profile', resolvedId)
-  window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
+  const url = buildNzShareUrl(profileId)
+  if (url !== window.location.href) window.history.replaceState(null, '', url)
 }
