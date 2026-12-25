@@ -117,7 +117,7 @@ function NzChartNotes({ profile }) {
         Student Loan repayments, KiwiSaver contributions, Temporary Additional Support, Disability Allowance, 20 Hours ECE, Supported Living Payment, Community Services Card, OSCAR Subsidy, income-related rent, board, and NZ Super.
       </p>
       <p>
-        Jobseeker Support and Sole Parent Support are shown after tax. Income tax leaves out the tax MSD pays on them. For profiles starting on a main benefit, the curve assumes the household moves off the main benefit once doing so yields higher net income (for example, when coming off Sole Parent Support unlocks the In-Work Tax Credit and Minimum Family Tax Credit).
+        Jobseeker Support and Sole Parent Support are shown after tax. Income tax leaves out the tax MSD pays on them. For profiles starting on a main benefit, the curve assumes the household moves off the main benefit once doing so yields higher net income (for example, when coming off Sole Parent Support unlocks the In-Work Tax Credit and Minimum Family Tax Credit). Jobseeker Support also ends when a person works 30 hours a week or more, even if net income falls. A couple loses it only when both partners do.
       </p>
       <p>
         For a sole parent on a main benefit who pays for childcare, we assume Work and Income ignores up to NZ$20 a week of the pay that goes on fees the Childcare Subsidy doesn’t cover (Social Security Act 2018, Schedule 4). Work and Income decides whether to do this.
@@ -127,11 +127,11 @@ function NzChartNotes({ profile }) {
       </p>
       <p>
         <strong>What we assume:</strong>{' '}
-        The children live with the household all year, or from birth for a baby. Nobody receives child support or paid parental leave, and the home isn’t public housing. The household takes every Working for Families payment it qualifies for, even when it would be better off going without and keeping the Independent Earner Tax Credit (up to NZ$520 a year for each adult). We count weekly income in whole dollars when we reduce a benefit, as Work and Income does in its published examples. Work and Income also rounds the rent threshold for the Accommodation Supplement, which we don’t do, so some amounts here are NZ$1 a week low.
+        The children live with the household all year, or from birth for a baby. Nobody receives child support or paid parental leave, and the home isn’t public housing. The household takes every Working for Families payment it qualifies for, even when it would be better off going without and keeping the Independent Earner Tax Credit (up to NZ$520 a year for each adult). We count weekly income in whole dollars when we reduce a benefit, as Work and Income does in its published examples for other payments. Work and Income also rounds the rent threshold for the Accommodation Supplement, which we don’t do, so some amounts here are NZ$1 a week low.
       </p>
       <p>
         <strong>Hours of Childcare Subsidy:</strong>{' '}
-        For couples, we count the working hours of the parent who works fewer hours, as Work and Income’s staff guide does; if the other parent is the child’s main caregiver, the law may allow more. We round weekly hours up to a whole hour, as Work and Income can. We don’t count lunch breaks or travel to childcare, which it also pays for. When a parent works under 9 hours a week, we still count up to 9 hours for each child, as the staff manual suggests; the law may pay only for the hours worked. A child in 20 Hours ECE usually can’t get those 9 hours.
+        For couples, we count the working hours of the parent who works fewer hours, as Work and Income’s staff guide does; if the other parent is the child’s main caregiver, the law may allow more. We round weekly hours up to a whole hour, as Work and Income can. We don’t count lunch breaks or travel to childcare, which it also pays for. When a parent works under 9 hours a week, we still count up to 9 hours for each child, because the staff manual sets no work condition for them; the law may pay only for the hours worked. A child in 20 Hours ECE usually can’t get those 9 hours.
       </p>
       <p>
         The In-Work Tax Credit includes a temporary extra NZ$50 a week, which we count for the whole year. The extra ends on 31 March 2027, or earlier if the price of 91 petrol stays below NZ$3 a litre for four weeks in a row.

@@ -128,6 +128,7 @@ describe('New Zealand CliffWatch preview (/nz)', { timeout: 20_000 }, () => {
     expect(host.textContent).not.toContain("If they weren't getting the benefit")
     expect(host.textContent).not.toContain('dashed comparison line')
     expect(host.textContent).toContain('moves off the main benefit once doing so yields higher net income')
+    expect(host.textContent).toContain('Jobseeker Support also ends when a person works 30 hours a week or more, even if net income falls. A couple loses it only when both partners do.')
     expect(host.querySelector('.nz-breakdown-disclosure')).toBeNull()
 
     // "More to come in New Zealand" teaser banner with signup & feedback links (no inline Mailchimp form)
@@ -154,8 +155,8 @@ describe('New Zealand CliffWatch preview (/nz)', { timeout: 20_000 }, () => {
       'we count the working hours of the parent who works fewer hours',
       'The household takes every Working for Families payment it qualifies for, even when it would be better off going without',
       'We round weekly hours up to a whole hour, as Work and Income can.',
-      'We count weekly income in whole dollars when we reduce a benefit',
-      'we still count up to 9 hours for each child',
+      'We count weekly income in whole dollars when we reduce a benefit, as Work and Income does in its published examples for other payments.',
+      'we still count up to 9 hours for each child, because the staff manual sets no work condition for them',
     ]) expect(host.textContent).toContain(sentence)
     const dashboardLink = host.querySelector('a[href="https://microcosm.institute/calibration/dashboard/microcosm?country=nz"]')
     expect(dashboardLink).not.toBeNull()
