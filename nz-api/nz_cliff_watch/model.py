@@ -43,16 +43,22 @@ def tax_system():
 
 
 def whole_dollars(income):
-    """Weekly income for a main benefit's income test, which counts whole dollars.
+    """Income for a main benefit's income test, without its cents.
 
-    The Act takes 70 cents "for every $1". MSD's published examples round income down to a dollar
-    for the Accommodation Supplement and Youth Payment; it gives none with cents for these benefits.
+    MSD drops the cents once, from the income for the whole period a benefit is assessed over:
+    Social Security Regulations 2018, reg 205 and Schedule 6.
+    - Jobseeker Support: each week. MSD counts $390.53 as $390:
+      https://map.workandincome.govt.nz/map/income-support/main-benefits/jobseeker-support/changes-and-reviews-jobseeker-support/examples-of-income-assessment-01.html
+    - Sole Parent Support: 52 weeks. MSD has no example with cents for it, so this follows the one for
+      NZ Super, which counts $8,048.08 over the limit as $8,048:
+      https://map.workandincome.govt.nz/map/income-support/main-benefits/new-zealand-superannuation/changes-and-reviews-new-zealand-superannuation/example-of-due-paid-assessment-over-27-september-2-01.html
+    The yearly limits are whole dollars, so it makes no difference whether they come off first.
 
     `income` is an exact fraction, except that the engine rounds a subsidy after about 15 digits.
-    Rounding to 11 decimals removes that error. It can't reach the next dollar: with the inputs
+    Rounding to 9 decimals removes that error. It can't reach the next dollar: with the inputs
     HouseholdInput accepts, an income short of a whole dollar is short by at least $0.000001.
     """
-    return math.floor(round(income, 11))
+    return math.floor(round(income, 9))
 
 
 def family_work_hours(h, pay):
@@ -99,9 +105,9 @@ def situation(household, wages, benefit, fees=None, exempt=None, grant=None):
             }
             if first:
                 if sole:
-                    # After the pay ignored for childcare, as for Jobseeker Support below.
+                    # Drop the cents of the year, after the pay ignored for childcare.
                     inputs["sole_parent_support_weekly_assessable_income"] = (
-                        whole_dollars(Fraction(pay, 52) - exempt[i])
+                        whole_dollars(pay - 52 * exempt[i]) / 52
                     )
                 if fees is not None:
                     for q, amount in enumerate(fees[i], 1):
@@ -123,6 +129,7 @@ def situation(household, wages, benefit, fees=None, exempt=None, grant=None):
         data["benefit_units"][group] = {
             "adults": adults,
             "children": children,
+            # Drop the cents of each week.
             "jobseeker_weekly_assessable_income": {
                 PERIOD: whole_dollars(
                     Fraction(pay + int(h.partner_wages), 52)
@@ -220,8 +227,8 @@ def childcare_exemption(h, wages, payments):
     the parent works:
     https://map.workandincome.govt.nz/map/income-support/main-benefits/sole-parent-support/childcare-cost-income-exemption-01.html
     A baby starts care half way through the year, so April to September and October to March
-    come back separately. The higher benefit can't change the subsidy: Sole Parent Support ends
-    at $977 of weekly pay, below the subsidy's first income limit of $1,131.
+    come back separately. The higher benefit can't change the subsidy: a sole parent's benefit ends
+    by $977 of weekly pay, below the subsidy's first income limit of $1,131.
     """
     older_hours, all_hours = weekly_hours_by_half(h)
 
@@ -239,8 +246,9 @@ def childcare_exemption(h, wages, payments):
 def is_paid(annual):
     """Whether a main benefit counts as paid: it must round to at least a cent a year, as `cents` does.
 
-    The income tests count whole dollars, so the last weekly payment is worth more than that. Anything
-    smaller is a rounding error, so the household counts as off the benefit.
+    The income tests drop cents, so the last payment before a benefit ends is worth more than that: 54
+    cents a year for Sole Parent Support. Anything smaller is a rounding error, so the household counts
+    as off the benefit.
     """
     return np.round(annual, 8) >= 0.005
 
@@ -248,8 +256,9 @@ def is_paid(annual):
 def claim_for_year(system, h, wages, benefit, exempt):
     """The main benefit for the year, from the pay ignored for childcare in each half.
 
-    The income test runs on each half, since an average can fall on the wrong side of a threshold. The
-    year's tax and credits then use what both halves pay.
+    The income test runs on each half, since an average can fall on the wrong side of a threshold. For
+    Sole Parent Support, each half's income counts at its yearly rate. The year's tax and credits then
+    use what both halves pay.
 
     If only one half pays, that's at most $14 a week for 26 weeks. Claiming it would cost the In-Work Tax
     Credit for those weeks, which is far more, so the household counts as off the benefit all year.

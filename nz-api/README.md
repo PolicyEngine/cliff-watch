@@ -54,8 +54,13 @@ The calculator also makes these choices:
 - We assume that a family takes every Working for Families payment it qualifies for,
   even when it would be better off going without and keeping the independent earner tax
   credit (up to $520 a year for each adult).
-- We count weekly income in whole dollars when we reduce a benefit, as Work and Income
-  does in its published examples for other payments.
+- We drop the cents of weekly income for Jobseeker Support, and of yearly income for
+  Sole Parent Support, as Work and Income does. Sole Parent Support is assessed over 52
+  weeks, so its cents drop once, after the childcare amount comes off (Social Security
+  Regulations 2018, regulation 205 and Schedule 6). Without childcare costs it ends at
+  $49,736 a year, the figure Work and Income publishes. Work and Income has no example
+  with cents for Sole Parent Support, so we follow its example for NZ Super. Counting
+  every cent instead would change Sole Parent Support by at most 70 cents a year.
 
 `weekly_rent` is rent only. The Accommodation Supplement counts 62% of board,
 so entering board here would overstate it.
@@ -122,5 +127,5 @@ OMP_NUM_THREADS=1 uv run --no-sync python -m tests.make_checkpoint
 The older `789e139.json.gz` fixture predates six corrections: the childcare
 exemption, counting a baby for the Accommodation Supplement only from birth,
 ending a benefit's other effects on the `receiving` line when the benefit ends,
-rounding up each winter instalment, counting whole dollars of weekly income for
+rounding up each winter instalment, dropping the cents of yearly income for
 Sole Parent Support, and rounding up hours of childcare and work.

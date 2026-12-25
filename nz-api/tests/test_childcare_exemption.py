@@ -2,9 +2,9 @@
 
 Social Security Act 2018, Schedule 4 Part 1 clauses 1(f) and 5, Part 2 clauses 1 and 2, and
 Income Test 1 in Schedule 2: $521.52 a week, less 30 cents for each dollar of weekly income from
-$160 to $250 and 70 cents for each dollar over $250. Both benefits count whole dollars of income a
-week, as MSD's published examples for other payments do. Its page for Sole Parent Support also gives
-yearly limits, which could mean that part dollars count (at most $36.40 a year):
+$160 to $250 and 70 cents for each dollar over $250. Jobseeker Support drops the cents of each week's
+income. Sole Parent Support drops them once, from the income for its 52 weeks (Social Security
+Regulations 2018, reg 205 and Schedule 6). MSD gives its limits by the year:
 https://map.workandincome.govt.nz/map/income-support/main-benefits/sole-parent-support/charging-income-01.html
 """
 
@@ -23,8 +23,12 @@ from tests.families import EXAMPLE, PARTNERS, THREE, TWO
 HOURS = [x / 2 for x in range(81)]
 
 
-def benefit_by_hand(pay, exempt):
-    income = math.floor(round(pay - exempt, 3))
+WEEKS = {"jobseeker_support": 1, "sole_parent_support": 52}
+
+
+def benefit_by_hand(benefit, pay, exempt):
+    period = WEEKS[benefit]
+    income = math.floor(round((pay - exempt) * period, 3)) / period
     return max(
         0, 521.52 - 0.3 * min(max(income - 160, 0), 90) - 0.7 * max(income - 250, 0)
     )
@@ -63,7 +67,7 @@ def test_sole_parent_benefit(h, benefit):
         )
         exempt = max(0, min(20, uncovered, pay))
         seen.add(round(exempt, 2))
-        expected = benefit_by_hand(pay, exempt)
+        expected = benefit_by_hand(benefit, pay, exempt)
         if benefit == "jobseeker_support" and pay / h.hourly_wage >= 30:
             expected = 0  # It's not for people in full-time employment.
         assert week[benefit] == pytest.approx(expected, abs=0.02)
@@ -89,7 +93,7 @@ def test_no_childcare_no_exemption():
         replace(EXAMPLE, childcare_hours=[0], childcare_hourly_fee=0)
     ):
         assert week["sole_parent_support"] == pytest.approx(
-            benefit_by_hand(pay, 0), abs=0.02
+            benefit_by_hand("sole_parent_support", pay, 0), abs=0.02
         )
 
 
@@ -151,14 +155,16 @@ EDGES = [150, 160, 165, 170, 180, 185, 249, 251, 265, 270, 275, 525, 940, 954, 9
 def test_each_half_has_its_own_income_test(benefit):
     h = replace(BABY_IN_CARE, benefit=benefit)
     for pay, week in weeks(h, [edge / h.hourly_wage for edge in EDGES]):
-        first, second = (benefit_by_hand(pay, exempt) for exempt in (0, 20))
+        first, second = (benefit_by_hand(benefit, pay, exempt) for exempt in (0, 20))
         assert first > 0
         assert week[benefit] == pytest.approx((first + second) / 2, abs=0.02), pay
 
 
 @pytest.mark.parametrize("benefit", ["sole_parent_support", "jobseeker_support"])
 def test_whole_dollars_are_exact(benefit):
-    """At $32,035, October to March counts $597.999992 a week, so $597. In 32 bits that's $598."""
+    """At $32,035, October to March counts $597.999992 a week. For Jobseeker Support that's $597, and
+    in 32 bits it's $598. For Sole Parent Support it's $31,095.9996 a year, so $31,095.
+    """
     h = replace(
         BABY_IN_CARE,
         hourly_wage=33.33,
@@ -167,9 +173,12 @@ def test_whole_dollars_are_exact(benefit):
         childcare_hourly_fee=5.03,
     )
 
+    period = WEEKS[benefit]
+
     def paid(income):  # Income is above $250 a week here.
         assert income > 250
-        return Fraction("521.52") - 27 - Fraction("0.7") * (math.floor(income) - 250)
+        counted = Fraction(math.floor(income * period), period)
+        return Fraction("521.52") - 27 - Fraction("0.7") * (counted - 250)
 
     pays = range(32_000, 32_400)
     for pay, point in zip(pays, calculate_points(h, list(pays)), strict=True):
@@ -190,6 +199,7 @@ def test_whole_dollars():
     assert model.whole_dollars(Fraction("609.99998269")) == 609
     # The subsidy can carry a rounding error of about 0.00000000000001.
     assert model.whole_dollars(610 - Fraction(1, 10**13)) == 610
+    assert model.whole_dollars(49_736 - 52 * Fraction(1, 10**12)) == 49_736
     # The closest that accepted inputs can come to a whole dollar: see whole_dollars.
     assert model.whole_dollars(610 - Fraction(1, 52 * 10_000)) == 609
 
@@ -202,13 +212,17 @@ def test_benefit_that_crosses_the_first_threshold_in_one_half():
 
 
 def test_nobody_claims_a_benefit_that_ends_for_half_the_year():
-    """From $957 to $977 a week, only October to March pays any benefit: $14 a week at most.
+    """From $49,736 to $50,775 a year, only October to March pays any benefit: $14 a week at most.
 
     Claiming it would cost the In-Work Tax Credit for those 26 weeks, which is worth more than
     that $14 and the larger Accommodation Supplement together.
     """
-    for pay in (49_770, 50_440, 50_750):
-        assert benefit_by_hand(pay / 52, 0) == 0 < benefit_by_hand(pay / 52, 20) <= 14
+    for pay in (49_736, 49_770, 50_440, 50_775):
+        first, second = (
+            benefit_by_hand("sole_parent_support", pay / 52, exempt)
+            for exempt in (0, 20)
+        )
+        assert first == 0 < second <= 14
         (point,) = calculate_points(BABY_IN_CARE, [pay])
         off = point["without_benefit"]
         assert point["receiving"] == off

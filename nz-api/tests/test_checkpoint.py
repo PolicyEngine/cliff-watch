@@ -154,8 +154,8 @@ def test_only_the_corrections_change_the_older_file(name):
         allowed |= {"childcare_subsidy", "familyboost_tax_credit"}
     if name in BABIES:
         allowed |= {"accommodation_supplement"}
-    # Whole dollars of weekly income, and in some households the $20 childcare exemption.
-    most = 0.7 * 52 * (21 if name in EXEMPT else 1)
+    # The $20 childcare exemption in some households, and then the cents of the year's income.
+    most = 0.7 * (52 * 20 + 1) if name in EXEMPT else 0
     raised = 0
     for old, new in zip(before, after, strict=True):
         assert moved(new["without_benefit"], old["without_benefit"]) <= allowed
@@ -169,7 +169,7 @@ def test_only_the_corrections_change_the_older_file(name):
         assert round(winter, 2) == (0.12 if name == "single" else 0.04)
         gain = new_on["sole_parent_support"] - old_on["sole_parent_support"]
         assert -0.0101 <= gain <= most + 0.01
-        raised += gain > 36.41
+        raised += gain > 0.71
         if h.benefit == "jobseeker_support":
             assert moved(new_on, old_on) <= allowed | {"winter_energy_payment"}
     assert (raised > 0) == (name in EXEMPT)

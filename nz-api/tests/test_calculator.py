@@ -17,7 +17,7 @@ from nz_cliff_watch.calculator import (
     cents,
 )
 from nz_cliff_watch.config import BENEFITS, DEDUCTIONS
-from nz_cliff_watch.model import family_work_hours, tax_system
+from nz_cliff_watch.model import _simulate, family_work_hours, tax_system
 from tests.families import COUPLE, EXAMPLE, FAMILIES, PARTNERS, SINGLE, SOLE, TWO
 
 
@@ -57,7 +57,7 @@ def direct(h, wage, benefit, fees=0, quarters=None):
             mftc_excluded_payment=True,
             winter_energy_payment_receiving_other_qualifying_benefit=True,
             accommodation_supplement_beneficiary_status="BENEFICIARY",
-            sole_parent_support_weekly_assessable_income=wage // 52,
+            sole_parent_support_weekly_assessable_income=wage / 52,
         )
     if len(h.adult_ages) == 2:
         people["parent"]["has_partner"] = True
@@ -390,21 +390,93 @@ def test_tax_and_benefit_are_right_to_the_cent():
     wages = [rng.randrange(0, 49_000) for _ in range(300)]
     parent = replace(TWO, childcare_hours=[0, 0], childcare_hourly_fee=0)
     for pay, point in zip(wages, calculate_points(parent, wages), strict=True):
-        week = pay // 52
+        week = Fraction(pay, 52)
         cut = Fraction("0.3") * min(max(week - 160, 0), 90)
         cut += Fraction("0.7") * max(week - 250, 0)
         support = nearest_cent(52 * (Fraction("521.52") - cut))
         assert point["receiving"]["sole_parent_support"] == support, pay
 
 
-def test_sole_parent_support_counts_whole_dollars_of_weekly_income():
-    """$19,551 a year is $375.98 a week, which counts as $375, the same as for Jobseeker Support."""
+def test_cents_drop_by_the_week_for_jobseeker_support_and_the_year_for_sole_parent_support():
+    """$19,551 a year is $375.98 a week. Jobseeker Support counts $375 a week. Sole Parent Support
+    is assessed over 52 weeks, so it counts $19,551 a year.
+    """
     h = replace(SOLE, child_ages=[5], childcare_hours=[0], weekly_rent=0, cash_assets=0)
     pays = [19_551, 19_552]
     support = [p["receiving"]["sole_parent_support"] for p in calculate_points(h, pays)]
-    assert support == [21_165.04, 21_128.64]
+    assert support == [21_129.34, 21_128.64]
     jobseeker = calculate_points(replace(h, benefit="jobseeker_support"), pays)
-    assert support == [p["receiving"]["jobseeker_support"] for p in jobseeker]
+    assert [p["receiving"]["jobseeker_support"] for p in jobseeker] == [
+        21_165.04,
+        21_128.64,
+    ]
+
+
+# Work and Income's cut-out table ends Sole Parent Support at $49,736 a year.
+@pytest.mark.parametrize("children", [[5], [5, 8], [5, 8, 11]])
+def test_sole_parent_support_ends_at_49736_dollars_a_year(children):
+    h = replace(
+        SOLE, child_ages=children, childcare_hours=None, weekly_rent=300, area=2
+    )
+    pays = [45_000, 49_735, 49_736, 49_763]
+    points = calculate_points(h, pays)
+    support = [p["receiving"]["sole_parent_support"] for p in points]
+    assert support == [3_315.04, 0.54, 0, 0]
+    for pay, point in zip(pays, points, strict=True):
+        without = point["without_benefit"]
+        assert without["in_work_tax_credit"] == 7_670
+        # The better of the two: the credit is worth more than what's left of the benefit.
+        assert not point["on_benefit"]
+        assert point["net_resources"] == without["net_resources"]
+        assert point["receiving"]["net_resources"] <= without["net_resources"]
+        if pay >= 49_736:
+            assert point["receiving"] == without
+        else:
+            assert point["receiving"]["in_work_tax_credit"] == 0
+            assert point["receiving"]["winter_energy_payment"] == 700.04
+
+
+def test_sole_parent_support_drops_the_cents_that_childcare_leaves():
+    """$38,000.75 a year counts as $38,000, once the childcare amount is off. Pay is in whole dollars
+    here, so only that amount can leave cents.
+    """
+    for pay, exempt, counted in (
+        (38_939, Fraction("938.25") / 52, 38_000),  # $38,000.75
+        (38_000, 0, 38_000),
+        (49_736, Fraction("0.01") / 52, 49_735),
+    ):
+        lines, _ = _simulate(
+            tax_system(), SOLE, [pay], "sole_parent_support", exempt=[exempt]
+        )
+        expected = 52 * Fraction("494.52") - Fraction("0.7") * (counted - 13_000)
+        assert cents(lines["sole_parent_support"][0]) == nearest_cent(expected)
+    assert nearest_cent(52 * Fraction("494.52") - Fraction("0.7") * 25_000) == 8_215.04
+
+
+def test_no_false_step_where_sole_parent_support_ends():
+    """From $49,000 to $50,500 of pay, the line people see is the one without the benefit.
+
+    So it has no dip or step from the last cents of Sole Parent Support or the $20 for childcare.
+    """
+    pays = list(range(49_000, 50_501, 10))
+    for h in (SOLE, EXAMPLE, TWO):
+        points = calculate_points(h, pays)
+        assert not any(point["on_benefit"] for point in points)
+        never = calculate_points(replace(h, benefit="none"), pays)
+        assert [point["net_resources"] for point in points] == [
+            point["net_resources"] for point in never
+        ]
+
+
+def test_only_the_accommodation_supplement_falls_where_sole_parent_support_ends():
+    """It comes in whole dollars a week. This family pays for no childcare, so nothing else steps."""
+    points = calculate_points(SOLE, list(range(49_000, 50_501, 10)))
+    for before, after in itertools.pairwise(points):
+        key = "accommodation_supplement"
+        supplement = after[key] - before[key]
+        assert supplement in (0, -52)
+        rise = after["net_resources"] - before["net_resources"] - supplement
+        assert 0 <= rise <= 10
 
 
 def test_a_tie_to_the_cent_keeps_the_benefit():
@@ -451,7 +523,7 @@ def test_family_tax_credit_is_within_a_step():
 
     wages = [rng.randrange(35_000, 49_000) for _ in range(200)]
     for pay, point in zip(wages, calculate_points(family, wages), strict=True):
-        support = 52 * (Fraction("494.52") - Fraction("0.7") * (pay // 52 - 250))
+        support = 52 * Fraction("494.52") - Fraction("0.7") * (pay - 13_000)
         assert 0 < support < 13_962  # so all the tax on it is at 10.5%
         income = pay + support * Fraction(1000, 895)
         credit = full - Fraction("0.275") * max(0, math.floor(income - 44_900))
@@ -460,10 +532,10 @@ def test_family_tax_credit_is_within_a_step():
         assert gap < (0.2851 if close else 0.0101), pay
 
 
-def test_sole_parent_support_ends_at_957_dollars_a_week():
-    """At $956 of weekly income it's $521.52 - $27 - 70% of $706, which is 32 cents a week."""
-    paid, ended = calculate_points(SOLE, [957 * 52 - 1, 957 * 52])
-    assert paid["receiving"]["sole_parent_support"] == 16.64
+def test_cents_of_sole_parent_support_stop_the_in_work_tax_credit():
+    """At $49,735 it's 52 x ($521.52 - $27) - 70% of $36,735, which is 54 cents a year."""
+    paid, ended = calculate_points(SOLE, [49_735, 49_736])
+    assert paid["receiving"]["sole_parent_support"] == 0.54
     assert paid["receiving"]["in_work_tax_credit"] == 0
     assert ended["receiving"] == ended["without_benefit"]
     assert ended["receiving"]["in_work_tax_credit"] > 0
