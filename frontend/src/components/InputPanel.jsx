@@ -265,6 +265,7 @@ function InputPanel({
   }, [currentStepId, sampleResultsRef])
   // Loading the page isn't a move, so it leaves focus alone.
   const [hasMoved, setHasMoved] = useState(false)
+  const formRef = useRef(null)
   const { headingRef } = useWizardStepFocus({ stepId: hasMoved ? currentStepId : null })
   const [returnToReview, setReturnToReview] = useState(false)
   const [expensePeriod, setExpensePeriod] = useState('year')
@@ -410,7 +411,18 @@ function InputPanel({
     setCurrentStepId(stepId)
   }
 
+  const validateMoney = () => {
+    for (const field of formRef.current.querySelectorAll('input[inputmode="decimal"]')) {
+      if (!field.validity.valid) {
+        field.reportValidity()
+        return false
+      }
+    }
+    return true
+  }
+
   const openFromReview = (stepId) => {
+    if (!validateMoney()) return
     goToStep(stepId)
     setReturnToReview(true)
   }
@@ -426,7 +438,7 @@ function InputPanel({
   }
 
   const goBack = () => {
-    if (isFirstStep) return
+    if (isFirstStep || !validateMoney()) return
     goToStep(WIZARD_STEPS[currentStepIndex - 1].id)
   }
 
@@ -509,6 +521,7 @@ function InputPanel({
         aria-label="Household setup progress"
       />
       <form
+        ref={formRef}
         action={FORM_ACTION}
         onInvalidCapture={event => {
           const details = event.target.closest('details')

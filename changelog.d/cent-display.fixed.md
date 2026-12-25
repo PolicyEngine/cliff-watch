@@ -1,0 +1,1 @@
+The US household form shows positive amounts to the nearest cent, with a minimum display of $0.01, without changing the amounts used in links or calculations. Back and the review buttons now flag the first invalid money entry before leaving the step.
