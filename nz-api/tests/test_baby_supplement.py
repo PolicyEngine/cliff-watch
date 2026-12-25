@@ -93,7 +93,7 @@ def test_sole_parent_support_with_a_sibling():
 def test_childcare_exemption_counts_before_birth_too():
     """At $50,000 only the $20 a week ignored for the older child's fees keeps any Sole Parent Support, all year.
 
-    That's $961 of pay a week. The benefit ends at about $956 without the $20 and $977 with it. Leaving the $20
+    That's $961 of pay a week. The benefit ends at $957 without the $20 and $977 with it. Leaving the $20
     out of April to September alone loses that half's $235 a week, and the year's total falls to $7,878.
     """
     h = replace(SIBLING, benefit="sole_parent_support")

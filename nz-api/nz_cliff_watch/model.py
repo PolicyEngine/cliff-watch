@@ -17,7 +17,7 @@ from .childcare import (
     weekly_hours_by_half,
     work_hours,
 )
-from .config import BENEFITS, CHILDCARE_EXEMPTION, PERIOD
+from .config import BENEFITS, CHILDCARE_EXEMPTION, PERIOD, WINTER_WEEKS
 
 if TYPE_CHECKING:
     from .calculator import HouseholdInput
@@ -43,11 +43,13 @@ def tax_system():
 
 
 def whole_dollars(income):
-    """Weekly income for Jobseeker Support, which counts whole dollars.
+    """Weekly income for a main benefit's income test, which counts whole dollars.
+
+    The Act takes 70 cents "for every $1". MSD's published examples round income down to a dollar.
 
     `income` is an exact fraction, except that the engine rounds a subsidy after about 15 digits.
     Rounding to 11 decimals removes that error. It can't reach the next dollar: with the inputs
-    HouseholdInput accepts, an income short of a whole dollar is short by at least $0.00000000007.
+    HouseholdInput accepts, an income short of a whole dollar is short by at least $0.000001.
     """
     return math.floor(round(income, 11))
 
@@ -86,9 +88,6 @@ def situation(household, wages, benefit, fees=None, exempt=None, grant=None):
                 "mftc_paye_hours_per_week": family_work_hours(h, pay) if first else 0,
                 "receiving_jobseeker_support": first and jobseeker,
                 "receiving_sole_parent_support": first and sole,
-                "sole_parent_support_childcare_earnings_weekly": float(exempt[i])
-                if first and sole
-                else 0,
                 "is_sole_parent": first
                 and (sole or (jobseeker and not couple and bool(children))),
                 "in_work_tax_credit_excluded_payment": first and sole,
@@ -98,6 +97,11 @@ def situation(household, wages, benefit, fees=None, exempt=None, grant=None):
                 "familyboost_partner_is_claimant": not first,
             }
             if first:
+                if sole:
+                    # After the pay ignored for childcare, as for Jobseeker Support below.
+                    inputs["sole_parent_support_weekly_assessable_income"] = (
+                        whole_dollars(Fraction(pay, 52) - exempt[i])
+                    )
                 if fees is not None:
                     for q, amount in enumerate(fees[i], 1):
                         inputs[f"familyboost_ece_fees_q{q}"] = amount
@@ -181,6 +185,10 @@ def _simulate(system, household, wages, benefit, **claim):
             continue
         if name in FAMILY_LINES or name == "accommodation_supplement":
             lines[name] = values(name)[:, 0]
+        elif name == "winter_energy_payment":
+            # Each weekly instalment is rounded up to a cent: Social Security Act 2018, s 74(3).
+            weekly = adults("winter_energy_payment_weekly_instalment").sum(axis=1)
+            lines[name] = WINTER_WEEKS * weekly
         else:
             # Includes the automatic share paid to a linked Jobseeker partner.
             lines[name] = adults(name).sum(axis=1)
@@ -230,8 +238,8 @@ def childcare_exemption(h, wages, payments):
 def is_paid(annual):
     """Whether a main benefit counts as paid: it must round to at least a cent a year, as `cents` does.
 
-    Sole Parent Support shrinks smoothly to nothing, so just before it ends it can be a fraction of a
-    cent. That much would never be paid, so the household counts as off the benefit.
+    The income tests count whole dollars, so the last weekly payment is worth more than that. Anything
+    smaller is a rounding error, so the household counts as off the benefit.
     """
     return np.round(annual, 8) >= 0.005
 

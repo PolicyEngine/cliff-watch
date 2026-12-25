@@ -3,6 +3,7 @@
 import hashlib
 import json
 import logging
+import math
 import os
 import platform
 import subprocess
@@ -89,12 +90,18 @@ def work_hours(h, pay):
 
 
 def facts(h, pay, income, age, paid, dependents):
+    """What one child's subsidy depends on.
+
+    MSD can round weekly hours up to a whole hour, so round both work and care. A couple gets the
+    hours of the parent who works fewer, which is what MSD's staff guide says.
+    https://map.workandincome.govt.nz/map/income-support/extra-help/childcare-assistance-programme/rounding-of-hours-01.html
+    """
     couple = len(h.adult_ages) == 2
     work = work_hours(h, pay)
     if couple:
         work = min(work, exact(h.partner_hours))
+    work, paid = math.ceil(work), math.ceil(paid)
     active = work >= 9
-    work = float(work)
     assistance = {
         "household_income_before_tax": income,
         "dependent_children_count": dependents,
@@ -284,12 +291,16 @@ def annual_payments(h, wages, incomes):
         names[key] = unique.setdefault(tuple(case.items()), key)
     results = weekly_care({key: cases[key] for key in unique.values()})
 
+    # Hours are rounded up, so without this limit a low fee could be paid for more than its hours.
+    fee = Decimal(str(h.childcare_hourly_fee))
+    fees = {j: fee * Decimal(str(h.childcare_hours[j])) for j in paid}
+
     def combine(line, i, children, suffix=""):
         # Within each half, children share income, dependent count and fee.
-        rows = [results[names[f"{line}:{i}:{j}{suffix}"]] for j in children]
-        return WeeklyCare(
-            sum(row.payment for row in rows), rows[0].rate, rows[0].capped
-        )
+        rows = {j: results[names[f"{line}:{i}:{j}{suffix}"]] for j in children}
+        care = rows[children[0]]
+        payment = sum(min(row.payment, fees[j]) for j, row in rows.items())
+        return WeeklyCare(payment, care.rate, care.capped)
 
     totals = {}
     for line in incomes:

@@ -1,6 +1,8 @@
 PERIOD = "2027"
 MODEL_COMMIT = "121464bc"
 CHILDCARE_EXEMPTION = 20  # Dollars per week
+FULL_TIME_HOURS = 30  # A week: Social Security Act 2018, Schedule 2
+WINTER_WEEKS = 22  # Instalments of the Winter Energy Payment: s 74(1)(a)
 MAX_EARNINGS = 120_000
 STEP = 500
 MAX_DEPENDENTS = 6

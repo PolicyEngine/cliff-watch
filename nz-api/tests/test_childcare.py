@@ -5,6 +5,7 @@ import math
 import subprocess
 from bisect import bisect_right
 from dataclasses import asdict, replace
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
@@ -72,10 +73,12 @@ def test_schedule_2_every_step_and_either_side_of_limits(h, monkeypatch):
         for wage, point, support in zip(wages, points, gross, strict=True):
             weekly = (wage + h.partner_wages + support) / 52
             rate = min(h.childcare_hourly_fee, RATES[bisect_right(limits, weekly)])
-            work = wage / (h.hourly_wage * 52)
+            work = math.ceil(Fraction(wage, 52) / Fraction(str(h.hourly_wage)))
             if len(h.adult_ages) == 2:
-                work = min(h.partner_hours, work)
-            hours = sum(min(paid, max(work, 9), 50) for paid in h.childcare_hours)
+                work = min(math.ceil(h.partner_hours), work)
+            hours = sum(
+                min(math.ceil(paid), max(work, 9), 50) for paid in h.childcare_hours
+            )
             assert point[line]["childcare_subsidy"] == round(rate * hours * 52, 2), (
                 line,
                 wage,
@@ -98,7 +101,7 @@ def test_caps_minimum_and_nine_hour_transition():
         "none"
     ]
     assert [year.annual for year in payments] == pytest.approx(
-        [hours * 6.72 * 52 for hours in (9, 9, 9, 9, 10, 20.5, 50)]
+        [hours * 6.72 * 52 for hours in (9, 9, 9, 9, 10, 21, 50)]
     )
     h = replace(h, childcare_hours=[3], childcare_hourly_fee=2)
     assert childcare.annual_payments(h, [0], {"none": [0]})["none"][0].annual == 312
@@ -118,8 +121,8 @@ def test_working_hours_of_both_partners(partner, expected):
 @pytest.mark.parametrize(
     "h,edge,net_fees",
     [
-        # $14,040 billed. Covered hours rise to 30 by the first rate cut.
-        (EXAMPLE, 58812, [10200, 3556.80, 5678.40]),
+        # $14,040 billed. 10.99 hours of work count as 11. Covered hours rise to 30 by the first rate cut.
+        (EXAMPLE, 58812, [10196.16, 3556.80, 5678.40]),
         # $11,700 billed. The partner's 14 hours limit the subsidy on all three points.
         (PARTNERS, 38812, [6807.84, 6807.84, 7797.92]),
     ],
@@ -263,7 +266,49 @@ def test_childcare_hours_follow_input_order():
     readme = (Path(__file__).resolve().parents[1] / "README.md").read_text()
     assert "in the same order as `child_ages`" in readme
     h = replace(TWO, child_ages=[7, 2], childcare_hours=[0, 20.5])
-    assert calculate_points(h, [40000])[0]["childcare_subsidy"] == 7163.52
+    assert calculate_points(h, [40000])[0]["childcare_subsidy"] == 7338.24
+
+
+def test_part_hours_round_up_to_a_whole_hour_a_week():
+    """Work and Income pays 36 hours for 35 hours 15 minutes, and rounds weekly work hours too:
+    https://map.workandincome.govt.nz/map/income-support/extra-help/childcare-assistance-programme/rounding-of-hours-01.html
+    """
+    h = HouseholdInput(
+        [36], [2], 25, 0, 1, 0, childcare_hours=[35.25], childcare_hourly_fee=9
+    )
+    (point,) = calculate_points(h, [52_000])
+    assert point["childcare_subsidy"] / 52 == pytest.approx(241.92, abs=1e-9)
+    # 20.77 hours of work and 20.5 of care, so 21 of each.
+    (point,) = calculate_points(TWO, [27_000])
+    assert point["childcare_subsidy"] == 7338.24
+    # Exactly 20 hours of work, then a dollar a year more.
+    exact, over = calculate_points(replace(TWO, benefit="none"), [26_000, 26_001])
+    assert [exact["childcare_subsidy"], over["childcare_subsidy"]] == [6988.80, 7338.24]
+
+
+def test_couple_rounds_the_shorter_week():
+    h = replace(PARTNERS, benefit="none", partner_hours=14.5)
+    # Adult 1 works 13.2 hours, then 29.2. The partner works 14.5.
+    points = calculate_points(h, [17_160, 38_000])
+    assert [p["childcare_subsidy"] for p in points] == [
+        round(hours * 6.72 * 52, 2) for hours in (14, 15)
+    ]
+
+
+def test_subsidy_never_passes_the_fees():
+    """21 hours at the $5 fee would be $105 a week, but the family pays $102.50."""
+    h = replace(TWO, childcare_hourly_fee=5, benefit="none")
+    (point,) = calculate_points(h, [40_000])
+    assert (
+        point["childcare_subsidy"]
+        == 102.50 * 52
+        == point["household_costs"]["childcare"]
+    )
+    assert point["familyboost_tax_credit"] == 0
+    # The limit is for each child. At 40 hours of work, the other child has 20 hours of fees left to pay.
+    two = replace(h, child_ages=[2, 3], childcare_hours=[20.5, 60])
+    (point,) = calculate_points(two, [52_000])
+    assert point["childcare_subsidy"] == round((102.50 + 40 * 5) * 52, 2)
 
 
 @pytest.mark.parametrize(

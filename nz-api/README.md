@@ -28,13 +28,34 @@ Subtract `household_costs` from `net_resources` once for income after costs.
 
 Enter paid `childcare_hours` in the same order as `child_ages`, excluding
 20 Hours ECE. The model covers paid care of at least three hours for children
-under five at year end. It assumes work and paid care overlap, uses the shorter
-working week for couples, and counts 26 weeks for a baby. For sole parents,
-up to $20 per week in childcare fees after subsidy can be exempt from the
-main benefit income test. That test runs separately for each half of the
-year when a baby's care starts in October. A benefit that would last only
-half the year counts as not claimed. The calculator omits travel,
-KiwiSaver and student loans.
+under five at year end. It assumes work and paid care overlap, and counts 26 weeks
+for a baby. For sole parents, up to $20 per week in childcare fees after subsidy can
+be exempt from the main benefit income test. That test runs separately for each half
+of the year when a baby's care starts in October. A benefit that would last only half
+the year counts as not claimed. The calculator omits KiwiSaver and student loans.
+
+Jobseeker Support ends when a person works 30 hours a week or more. A couple loses
+it only when both partners do, because either can apply. A partner whose hours you
+leave out counts as working fewer than 30. Hours are pay divided by 52 and by the
+hourly wage.
+
+The calculator also makes these choices:
+
+- For couples, we count the working hours of the parent who works fewer hours, as
+  Work and Income's staff guide does; if the other parent is the child's main
+  caregiver, the law may allow more.
+- We round weekly hours of work and care up to a whole hour for the Childcare Subsidy,
+  as Work and Income can. The subsidy never passes the fees.
+- We don't count lunch breaks or travel to childcare, which Work and Income also pays
+  for.
+- When a parent works under 9 hours a week, we still count up to 9 hours of Childcare
+  Subsidy for each child, as the staff manual suggests; the law may pay only for the
+  hours worked.
+- We assume that a family takes every Working for Families payment it qualifies for,
+  even when it would be better off going without and keeping the independent earner tax
+  credit (up to $520 a year for each adult).
+- We count weekly income in whole dollars when we reduce a benefit, as Work and Income
+  does in its published examples.
 
 `weekly_rent` is rent only. The Accommodation Supplement counts 62% of board,
 so entering board here would overstate it.
@@ -98,6 +119,8 @@ Rebuild the saved results, and explain every difference before you commit them.
 OMP_NUM_THREADS=1 uv run --no-sync python -m tests.make_checkpoint
 ```
 
-The older `789e139.json.gz` fixture predates three corrections: the childcare
-exemption, counting a baby for the Accommodation Supplement only from birth, and
-ending a benefit's other effects on the `receiving` line when the benefit ends.
+The older `789e139.json.gz` fixture predates six corrections: the childcare
+exemption, counting a baby for the Accommodation Supplement only from birth,
+ending a benefit's other effects on the `receiving` line when the benefit ends,
+rounding up each winter instalment, counting whole dollars of weekly income for
+Sole Parent Support, and rounding up hours of childcare and work.

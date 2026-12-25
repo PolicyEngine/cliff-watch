@@ -9,6 +9,7 @@ import pytest
 from policyengine_core.simulations import Simulation
 
 from api._shared import series
+from nz_cliff_watch import calculator
 from nz_cliff_watch.calculator import (
     HouseholdInput,
     calculate_income_series,
@@ -18,6 +19,11 @@ from nz_cliff_watch.calculator import (
 from nz_cliff_watch.config import BENEFITS, DEDUCTIONS
 from nz_cliff_watch.model import family_work_hours, tax_system
 from tests.families import COUPLE, EXAMPLE, FAMILIES, PARTNERS, SINGLE, SOLE, TWO
+
+
+def winter_instalments(season):
+    """Social Security Act 2018, s 74: 22 weekly instalments, each rounded up to a cent."""
+    return 22 * math.ceil(Fraction(100 * round(season), 22)) / 100
 
 
 def direct(h, wage, benefit, fees=0, quarters=None):
@@ -51,6 +57,7 @@ def direct(h, wage, benefit, fees=0, quarters=None):
             mftc_excluded_payment=True,
             winter_energy_payment_receiving_other_qualifying_benefit=True,
             accommodation_supplement_beneficiary_status="BENEFICIARY",
+            sole_parent_support_weekly_assessable_income=wage // 52,
         )
     if len(h.adult_ages) == 2:
         people["parent"]["has_partner"] = True
@@ -103,6 +110,9 @@ def direct(h, wage, benefit, fees=0, quarters=None):
             "familyboost_tax_credit",
         )
     }
+    amounts["winter_energy_payment"] = winter_instalments(
+        amounts["winter_energy_payment"]
+    )
     tax = round(
         total("income_tax_after_credits")
         - total("jobseeker_support_tax")
@@ -159,7 +169,83 @@ def test_couple_wages_shares_and_single_claims():
         > 0
     )
     assert points[2]["jobseeker_support"] == 0
-    assert points[0]["winter_energy_payment"] == 700
+    assert points[0]["winter_energy_payment"] == 700.04
+
+
+def test_winter_instalments_are_rounded_up_to_a_cent():
+    """$450 / 22 is $20.4545, so $20.46. $700 / 22 is $31.8182, so $31.82."""
+    for h, season in ((SINGLE, 450.12), (SOLE, 700.04)):
+        (point,) = calculate_points(h, [0])
+        assert point["winter_energy_payment"] == season
+        assert point["net_resources"] == round(
+            sum(point[k] for k in BENEFITS) - sum(point[k] for k in DEDUCTIONS), 2
+        )
+
+
+# Pay under the minimum wage, because at $23.95 an hour or more the income test ends the benefit
+# before 30 hours for everyone but a sole parent.
+LOW_PAID = HouseholdInput([30], [], 20, 0, 1, 0, "jobseeker_support")
+
+
+def test_jobseeker_support_ends_at_30_hours_of_work():
+    """Social Security Act 2018, ss 20(a) and 21(1)(a): it's for people not in full-time employment."""
+    before, after = calculate_points(LOW_PAID, [31_199, 31_200])
+    assert before["on_benefit"] and before["jobseeker_support"] == 3393
+    assert before["net_resources"] == 29_862.94
+    assert not after["on_benefit"] and after["jobseeker_support"] == 0
+    assert after["winter_energy_payment"] == 0
+    assert after["net_resources"] == 26_806.00
+    assert after["receiving"] == after["without_benefit"]
+
+
+def test_couple_loses_jobseeker_support_when_both_work_30_hours():
+    """Either partner can apply, so one of them working under 30 hours is enough."""
+    couple = replace(
+        LOW_PAID,
+        adult_ages=[40, 40],
+        hourly_wage=15,
+        partner_wages=23_400,
+        partner_hours=30,
+    )
+    before, after = calculate_points(couple, [23_399, 23_400])
+    assert before["on_benefit"] and before["jobseeker_support"] > 6_000
+    assert after["jobseeker_support"] == after["winter_energy_payment"] == 0
+    assert after["receiving"] == after["without_benefit"]
+    fall = before["net_resources"] - after["net_resources"]
+    assert fall > before["jobseeker_support"]
+    for hours, pay in ((29.99, 23_400), (29.99, 31_200), (30, 23_399), (60, 0)):
+        (point,) = calculate_points(replace(couple, partner_hours=hours), [pay])
+        assert point["jobseeker_support"] > 0, (hours, pay)
+
+
+def test_sole_parent_on_jobseeker_support_moves_to_in_work_credits_at_30_hours():
+    parent = replace(LOW_PAID, adult_ages=[40], child_ages=[15], childcare_hours=[0])
+    before, after = calculate_points(parent, [31_199, 31_200])
+    assert before["receiving"]["jobseeker_support"] > 0
+    assert before["receiving"]["in_work_tax_credit"] == 0
+    assert after["receiving"] == after["without_benefit"]
+    assert after["receiving"]["in_work_tax_credit"] > 0
+    # The in-work credits were already worth more, so there's no fall here.
+    assert not before["on_benefit"]
+    assert after["net_resources"] == pytest.approx(before["net_resources"], abs=1)
+
+
+def test_sole_parent_support_has_no_limit_on_hours():
+    """Social Security Act 2018, s 29, doesn't ask for a work gap."""
+    (point,) = calculate_points(SOLE, [31 * 25 * 52])
+    assert point["receiving"]["sole_parent_support"] > 0
+
+
+def test_30_hours_is_exact():
+    """In 64 bits, pay / 52 / wage can come to just under 30."""
+    below = 0
+    for wage in range(5, 100_001, 5):  # In cents
+        h = replace(LOW_PAID, hourly_wage=wage / 100)
+        pay = 1560 * wage // 100
+        below += pay / 52 / h.hourly_wage < 30
+        assert calculator.all_full_time(h, pay)
+        assert not calculator.all_full_time(h, pay - 1)
+    assert below
 
 
 def test_seeded_households():
@@ -304,20 +390,39 @@ def test_tax_and_benefit_are_right_to_the_cent():
     wages = [rng.randrange(0, 49_000) for _ in range(300)]
     parent = replace(TWO, childcare_hours=[0, 0], childcare_hourly_fee=0)
     for pay, point in zip(wages, calculate_points(parent, wages), strict=True):
-        week = Fraction(pay, 52)
+        week = pay // 52
         cut = Fraction("0.3") * min(max(week - 160, 0), 90)
         cut += Fraction("0.7") * max(week - 250, 0)
         support = nearest_cent(52 * (Fraction("521.52") - cut))
         assert point["receiving"]["sole_parent_support"] == support, pay
 
 
-def test_a_cent_does_not_change_the_better_line():
-    """The two lines tie at $64,721.58, and a tie keeps the benefit. In 32 bits it lost a cent."""
+def test_sole_parent_support_counts_whole_dollars_of_weekly_income():
+    """$19,551 a year is $375.98 a week, which counts as $375, the same as for Jobseeker Support."""
+    h = replace(SOLE, child_ages=[5], childcare_hours=[0], weekly_rent=0, cash_assets=0)
+    pays = [19_551, 19_552]
+    support = [p["receiving"]["sole_parent_support"] for p in calculate_points(h, pays)]
+    assert support == [21_165.04, 21_128.64]
+    jobseeker = calculate_points(replace(h, benefit="jobseeker_support"), pays)
+    assert support == [p["receiving"]["jobseeker_support"] for p in jobseeker]
+
+
+def test_a_tie_to_the_cent_keeps_the_benefit():
+    """The two lines tie at $65,550.12. In 32 bits both came to a cent more."""
     h = replace(
-        EXAMPLE, hourly_wage=45, childcare_hours=[3.18], childcare_hourly_fee=6.78
+        COUPLE,
+        adult_ages=[30, 33],
+        hourly_wage=31.64,
+        weekly_rent=300,
+        area=4,
+        cash_assets=0,
+        benefit="jobseeker_support",
+        partner_wages=3794,
+        partner_hours=15,
     )
-    (point,) = calculate_points(h, [37_972])
-    assert point["sole_parent_support"] == 8241.59
+    (point,) = calculate_points(h, [31_856])
+    assert point["jobseeker_support"] == 15_698.80
+    assert point["net_resources"] == 65_550.12
     assert point["net_resources"] == point["without_benefit"]["net_resources"]
     assert point["on_benefit"]
 
@@ -328,8 +433,8 @@ def test_familyboost_is_right_to_the_cent():
     )
     (point,) = calculate_points(h, [45_000])
     assert point["childcare_hourly_rate"] == 6.72
-    # 52 weeks x 18.34 hours x $1.43 left to pay x 40% = $545.50496
-    assert point["familyboost_tax_credit"] == 545.50
+    # 52 weeks x (18.34 hours x $8.15 - 19 hours x $6.72) x 40% = $453.2528
+    assert point["familyboost_tax_credit"] == 453.25
 
 
 def test_family_tax_credit_is_within_a_step():
@@ -346,7 +451,7 @@ def test_family_tax_credit_is_within_a_step():
 
     wages = [rng.randrange(35_000, 49_000) for _ in range(200)]
     for pay, point in zip(wages, calculate_points(family, wages), strict=True):
-        support = 52 * (Fraction("521.52") - 27) - Fraction("0.7") * (pay - 52 * 250)
+        support = 52 * (Fraction("494.52") - Fraction("0.7") * (pay // 52 - 250))
         assert 0 < support < 13_962  # so all the tax on it is at 10.5%
         income = pay + support * Fraction(1000, 895)
         credit = full - Fraction("0.275") * max(0, math.floor(income - 44_900))
@@ -355,22 +460,10 @@ def test_family_tax_credit_is_within_a_step():
         assert gap < (0.2851 if close else 0.0101), pay
 
 
-def test_benefit_under_a_cent_counts_as_ended():
-    """At $49,740 this parent's Sole Parent Support is $0.003 a year. At $49,739 it's $0.70."""
-    h = replace(
-        SINGLE,
-        adult_ages=[30],
-        child_ages=[2],
-        hourly_wage=35,
-        weekly_rent=600,
-        area=1,
-        cash_assets=0,
-        benefit="sole_parent_support",
-        childcare_hours=[8.14],
-        childcare_hourly_fee=6.73,
-    )
-    paid, ended = calculate_points(h, [49_739, 49_740])
-    assert paid["receiving"]["sole_parent_support"] == pytest.approx(0.70, abs=0.01)
+def test_sole_parent_support_ends_at_957_dollars_a_week():
+    """At $956 of weekly income it's $521.52 - $27 - 70% of $706, which is 32 cents a week."""
+    paid, ended = calculate_points(SOLE, [957 * 52 - 1, 957 * 52])
+    assert paid["receiving"]["sole_parent_support"] == 16.64
     assert paid["receiving"]["in_work_tax_credit"] == 0
     assert ended["receiving"] == ended["without_benefit"]
     assert ended["receiving"]["in_work_tax_credit"] > 0
@@ -386,7 +479,7 @@ def test_no_benefit_matches_both_paths_and_switch_is_whole_row():
     )["data"]
     assert on["on_benefit"] and not off["on_benefit"]
     assert off["receiving"]["sole_parent_support"] > 0
-    assert off["receiving"]["net_resources"] == 67022.04
+    assert off["receiving"]["net_resources"] == 67022.08
     assert off["net_resources"] == off["without_benefit"]["net_resources"] == 72531.00
     assert on["sole_parent_support"] > 0 and on["in_work_tax_credit"] == 0
     assert off["sole_parent_support"] == 0 and off["in_work_tax_credit"] > 0
@@ -522,7 +615,7 @@ def test_jobseeker_jump_and_accommodation_drop_at_refined_wages():
     assert grant["jobseeker_support"] == 7.8
     assert grant["winter_energy_payment"] > 0 == after["winter_energy_payment"]
     assert after["income_tax"] < grant["income_tax"]
-    assert round(after["net_resources"] - grant["net_resources"], 2) == 103.18
+    assert round(after["net_resources"] - grant["net_resources"], 2) == 103.06
     drop = points[-1]
     assert all("rate" not in key for key in drop)
     assert round(points[-2]["net_resources"] - drop["net_resources"], 2) == 11.62

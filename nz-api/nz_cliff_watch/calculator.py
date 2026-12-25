@@ -4,10 +4,11 @@ import math
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
-from .childcare import WEEKS_PER_HALF, weekly_hours_by_half
+from .childcare import WEEKS_PER_HALF, exact, weekly_hours_by_half, work_hours
 from .config import (
     CHART_MAX_EARNINGS,
     DEDUCTIONS,
+    FULL_TIME_HOURS,
     MAX_CARE_POINTS,
     MAX_CASH_ASSETS,
     MAX_DEPENDENTS,
@@ -238,6 +239,19 @@ def calculate_income_series(
     return {"data": calculate_points(household, wages), "step_annual": step}
 
 
+def all_full_time(h, pay):
+    """Whether every adult works full time, which rules out Jobseeker Support.
+
+    It's only for people not in full-time employment, which is 30 hours a week or more: Social
+    Security Act 2018, ss 20(a) and 21(1)(a) and Schedule 2. Either partner can apply for a couple,
+    so a couple loses it only when both work full time.
+    """
+    hours = [work_hours(h, pay)]
+    if len(h.adult_ages) == 2:
+        hours.append(exact(h.partner_hours))
+    return min(hours) >= FULL_TIME_HOURS
+
+
 def calculate_points(household, wages):
     """Calculate both lines on the same grid, including any extra boundary probes."""
     # Metadata and bad requests do not need to load the tax model.
@@ -260,10 +274,12 @@ def calculate_points(household, wages):
             "Check the adult’s age and selected benefit."
         )
     points = []
-    for receiving, without in zip(on, off):
+    for pay, receiving, without in zip(wages, on, off):
         # Once the benefit has ended, nothing that depends on it is paid either. Rows are in whole
         # cents, so a benefit under a cent a year has ended: see model.is_paid.
-        if not receiving.get(benefit):
+        if not receiving.get(benefit) or (
+            benefit == "jobseeker_support" and all_full_time(household, pay)
+        ):
             receiving = without
         # Compare pre-cost balances. A tie keeps the original primary row.
         paid = (

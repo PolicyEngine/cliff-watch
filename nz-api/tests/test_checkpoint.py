@@ -15,8 +15,7 @@ def load(name):
 
 
 CASES = load("checkpoint.json.gz")
-# Before the $20 childcare exemption in the sole parent benefits, and with a baby counted for the
-# Accommodation Supplement all year.
+# Before the six corrections that the README lists.
 # Saved when the tax model stored amounts in 32 bits, so a line can be a cent out.
 BEFORE = load("789e139.json.gz")
 EXEMPT = {"example", "two", "three"}
@@ -104,12 +103,6 @@ def test_matches_checkpoint(name, monkeypatch):
         check_points(extra, case["extra"], h)
 
 
-def same(new, old):
-    """Whether two rows match, allowing the older file's cent."""
-    assert new.keys() == old.keys()
-    return all(abs(new[k] - old[k]) < 0.0101 for k in new)
-
-
 def paid(row):
     return row["jobseeker_support"] > 0 or row["sole_parent_support"] > 0
 
@@ -135,42 +128,48 @@ def test_costs(name):
     )
 
 
+def moved(new, old):
+    return {k for k in new if abs(new[k] - old[k]) >= 0.0101}
+
+
+def check_hours(new, old, h):
+    """Part hours of care or work round up, by under an hour a week for each child in care."""
+    in_care = sum(1 for hours in h.childcare_hours if hours)
+    gain = new["childcare_subsidy"] - old["childcare_subsidy"]
+    assert -0.0101 <= gain <= in_care * 52 * 6.72 + 0.01
+    # FamilyBoost refunds 40% of the fees left to pay, so it falls when the subsidy rises.
+    refund = old["familyboost_tax_credit"] - new["familyboost_tax_credit"]
+    assert -0.0101 <= refund <= 0.4 * gain + 0.0201
+
+
 @pytest.mark.parametrize("name", CASES)
-def test_exemption_changes_only_sole_parents_who_pay_for_childcare(name):
+def test_only_the_corrections_change_the_older_file(name):
+    """The README lists all six."""
     assert BEFORE[name]["household"] == CASES[name]["household"]
+    h = HouseholdInput(**CASES[name]["household"])
     before = without_costs(BEFORE[name]["series"]["data"] + BEFORE[name]["extra"])
     after = without_costs(CASES[name]["series"]["data"] + CASES[name]["extra"])
+    allowed = {"net_resources"}
+    if any(h.childcare_hours):
+        allowed |= {"childcare_subsidy", "familyboost_tax_credit"}
     if name in BABIES:
-        return
-    if name not in EXEMPT:
-        for old, new in zip(before, after, strict=True):
-            assert same(new["without_benefit"], old["without_benefit"])
-            # The older file kept a benefit's other effects after the benefit ended.
-            line = "receiving" if paid(new["receiving"]) else "without_benefit"
-            assert same(new["receiving"], old[line])
-        return
-    changed = 0
+        allowed |= {"accommodation_supplement"}
+    # Whole dollars of weekly income, and in some households the $20 childcare exemption.
+    most = 0.7 * 52 * (21 if name in EXEMPT else 1)
+    raised = 0
     for old, new in zip(before, after, strict=True):
-        assert same(new["without_benefit"], old["without_benefit"])
-        if not paid(new["receiving"]):
-            assert new["receiving"] == new["without_benefit"]
-        gain = (
-            new["receiving"]["sole_parent_support"]
-            - old["receiving"]["sole_parent_support"]
-        )
-        assert -0.0101 <= gain <= 0.7 * 20 * 52 + 0.01
-        changed += gain > 0.0101
-    assert changed
-
-
-@pytest.mark.parametrize("name", sorted(BABIES))
-def test_baby_changes_only_the_accommodation_supplement(name):
-    before = without_costs(BEFORE[name]["series"]["data"] + BEFORE[name]["extra"])
-    after = without_costs(CASES[name]["series"]["data"] + CASES[name]["extra"])
-    for old, new in zip(before, after, strict=True):
-        moved = {
-            k
-            for k, v in new["without_benefit"].items()
-            if abs(v - old["without_benefit"][k]) > 0.0101
-        }
-        assert moved <= {"accommodation_supplement", "net_resources"}
+        assert moved(new["without_benefit"], old["without_benefit"]) <= allowed
+        check_hours(new["without_benefit"], old["without_benefit"], h)
+        new_on, old_on = new["receiving"], old["receiving"]
+        if not paid(new_on):
+            assert new_on == new["without_benefit"]
+            continue
+        check_hours(new_on, old_on, h)
+        winter = new_on["winter_energy_payment"] - old_on["winter_energy_payment"]
+        assert round(winter, 2) == (0.12 if name == "single" else 0.04)
+        gain = new_on["sole_parent_support"] - old_on["sole_parent_support"]
+        assert -0.0101 <= gain <= most + 0.01
+        raised += gain > 36.41
+        if h.benefit == "jobseeker_support":
+            assert moved(new_on, old_on) <= allowed | {"winter_energy_payment"}
+    assert (raised > 0) == (name in EXEMPT)
