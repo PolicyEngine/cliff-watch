@@ -420,7 +420,7 @@ function CliffWatch() {
             </div>
           }
         >
-          {catalogMatch && !sample && <p>These inputs match a chart from PolicyEngine’s 2024 synthetic US population. The sample catalog supplies the state. The chart uses an example ZIP and applies {metadata.year} rules to the original dollar amounts.</p>}
+          {catalogMatch && !sample && <p>These inputs match a chart we calculated in advance for a household in PolicyEngine’s 2024 synthetic US population. We can’t tell whether they came from that sample or someone entered them. The chart uses ZIP {combinedInputs.zip} and applies {metadata.year} rules to the dollar amounts in the link.</p>}
           <ResultsPanel
             sample={matchesOriginalSample(sample, combinedInputs) ? sample : null}
             metadata={metadata}

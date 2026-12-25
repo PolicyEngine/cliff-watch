@@ -176,20 +176,27 @@ test('manual and existing shared scenarios do not load or draw a sample', async 
   assert.equal(calculateSeries.mock.calls[0][0].people[0].ssi_amount, 0)
 })
 
-test('a legacy link matching a bundled chart discloses the source without guessing a slot', async () => {
+test.each([
+  ['a legacy link', '', '30044'],
+  ['an unknown slot', '&sample=test-release-2024:VA-28:example', '30303'],
+  ['a mismatched slot', '&sample=test-release-2024:VA-6:example', '30303'],
+])('%s matching a bundled chart discloses the source without guessing a slot', async (_, marker, zip) => {
   calculateSeriesForSample.mockImplementationOnce(async (_inputs, _meta, _options, { onCatalogMatch }) => {
     onCatalogMatch()
     return { data: [{ earned_income: 0, net_resources: 5678 }], point_count: 1, step_annual: 100 }
   })
-  await mount('?s=GA&zip=30044&ms=unmarried&p=33:a::0')
-  assert.equal(calculateSeriesForSample.mock.calls[0][0].zip, '30044')
+  await mount(`?s=GA&zip=${zip}&ms=unmarried&p=33:a::0${marker}`)
+  assert.equal(calculateSeriesForSample.mock.calls[0][0].zip, zip)
   assert.equal(chart().textContent, '5678')
   assert.equal(drawCliffWatchSample.mock.calls.length, 0)
   assert.equal(calculateSeries.mock.calls.length, 0)
-  assert.equal(getCliffWatchSample.mock.calls.length, 0)
-  assert.match(host.textContent, /These inputs match a chart from PolicyEngine’s 2024 synthetic US population/)
+  assert.equal(getCliffWatchSample.mock.calls.length, marker ? 1 : 0)
+  const message = `These inputs match a chart we calculated in advance for a household in PolicyEngine’s 2024 synthetic US population. We can’t tell whether they came from that sample or someone entered them. The chart uses ZIP ${zip} and applies 2026 rules to the dollar amounts in the link.`
+  assert.ok([...host.querySelectorAll('p')].some(p => p.textContent === message))
   assert.equal(host.querySelector('.sample-details'), null)
   assert.equal(new URLSearchParams(window.location.hash.slice(1)).has('sample'), false)
+  await fillZip('30309')
+  assert.doesNotMatch(host.textContent, /These inputs match a chart/)
 })
 
 test('a pending draw cannot override manual entry and a failed draw can be retried', async () => {
