@@ -147,7 +147,7 @@ function Dependents({ draft, change }) {
       )}
       {draft.partner_wages > 0 && <CurrencyField id="partner_hours" label="Partner’s paid work" unit="hours/week"
         min={minHours} max={168} step={0.01} required={requiredHours} value={draft.partner_hours}
-        help={requiredHours ? 'We use your partner’s fixed weekly hours for the childcare and tax credit rules.' : 'Optional without children. If you leave this blank, we assume your partner works under 30 hours a week, which matters for Jobseeker Support.'}
+        help={requiredHours ? 'We use your partner’s fixed weekly hours for the childcare, tax credit and Jobseeker Support rules.' : 'Optional without children. If you leave this blank, we assume your partner works under 30 hours a week, which matters for Jobseeker Support.'}
         errorMessage={`Enter your partner’s weekly hours, from ${minHours} to 168, ${TWO_DECIMALS}`}
         onChange={value => change({ partner_hours: value })} />}
       {(hasUnderFive || hasFiveYearOld) && <p className="chart-note" id="childcare-help">

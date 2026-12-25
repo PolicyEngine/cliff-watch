@@ -117,7 +117,7 @@ function NzChartNotes({ profile }) {
         Student Loan repayments, KiwiSaver contributions, Temporary Additional Support, Disability Allowance, 20 Hours ECE, Supported Living Payment, Community Services Card, OSCAR Subsidy, income-related rent, board, and NZ Super.
       </p>
       <p>
-        Jobseeker Support and Sole Parent Support are shown after tax. Income tax leaves out the tax MSD pays on them. For profiles starting on a main benefit, the curve assumes the household moves off the main benefit once doing so yields higher net income (for example, when coming off Sole Parent Support unlocks the In-Work Tax Credit and Minimum Family Tax Credit). Jobseeker Support also ends when a person works 30 hours a week or more, even if net income falls. A couple loses it only when both partners do.
+        Jobseeker Support and Sole Parent Support are shown after tax. Income tax leaves out the tax MSD pays on them. For profiles starting on a main benefit, the curve assumes the household moves off the main benefit once doing so yields higher net income (for example, when coming off Sole Parent Support unlocks the In-Work Tax Credit and Minimum Family Tax Credit). Jobseeker Support also ends when a person works 30 hours a week or more, even if net income falls. For a couple, this applies only when both partners work 30 hours or more.
       </p>
       <p>
         For a sole parent on a main benefit who pays for childcare, we assume Work and Income ignores up to NZ$20 a week of the pay that goes on fees the Childcare Subsidy doesn’t cover (Social Security Act 2018, Schedule 4). Work and Income decides whether to do this.

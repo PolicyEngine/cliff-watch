@@ -128,7 +128,7 @@ describe('New Zealand CliffWatch preview (/nz)', { timeout: 20_000 }, () => {
     expect(host.textContent).not.toContain("If they weren't getting the benefit")
     expect(host.textContent).not.toContain('dashed comparison line')
     expect(host.textContent).toContain('moves off the main benefit once doing so yields higher net income')
-    expect(host.textContent).toContain('Jobseeker Support also ends when a person works 30 hours a week or more, even if net income falls. A couple loses it only when both partners do.')
+    expect(host.textContent).toContain('Jobseeker Support also ends when a person works 30 hours a week or more, even if net income falls. For a couple, this applies only when both partners work 30 hours or more.')
     expect(host.querySelector('.nz-breakdown-disclosure')).toBeNull()
 
     // "More to come in New Zealand" teaser banner with signup & feedback links (no inline Mailchimp form)
