@@ -34,9 +34,9 @@ be exempt from the main benefit income test. That test runs separately for each 
 of the year when a baby's care starts in October. A benefit that would last only half
 the year counts as not claimed. The calculator omits KiwiSaver and student loans.
 
-Jobseeker Support ends when a person works 30 hours a week or more. A couple loses
-it only when both partners do, because either can apply. A partner whose hours you
-leave out counts as working fewer than 30. Hours are pay divided by 52 and by the
+Jobseeker Support ends when a person works 30 hours a week or more. For a couple,
+this applies only when both partners work 30 hours or more, because either can apply.
+A partner whose hours you leave out counts as working fewer than 30. Hours are pay divided by 52 and by the
 hourly wage.
 
 The calculator also makes these choices:
