@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatCurrency, getZipState } from '../dataLookup'
+import { encodeInputs } from '../utils/urlState'
 import { drawCliffWatchSample } from '../wizard/sampleHousehold'
 
 const dollars = amount => formatCurrency(amount, Number.isInteger(amount) ? 0 : 2)
@@ -9,15 +10,20 @@ const participation = {
   custom: 'Program selection starts with the calculator’s custom defaults.',
 }
 
-export function SampleDetails({ sample, metadata }) {
-  const state = metadata.states?.find(option => option.code === sample.draft.state)?.name || sample.draft.state
+export function SampleDetails({ sample, metadata, inputs }) {
+  const stateName = code => metadata.states?.find(option => option.code === code)?.name || code
+  const changed = encodeInputs(inputs) !== sample.originalQuery
+  const moved = inputs.state && inputs.state !== sample.draft.state
   const omitted = sample.nonwageIncome.filter(item => !item.included)
   return (
     <div className="sample-details">
       <p role="status">
-        Sample household from {state} in PolicyEngine’s {sample.provenance.year} synthetic US population.
+        {changed ? 'You changed this household. It started as a sample' : 'Sample'} household from {stateName(sample.draft.state)} in PolicyEngine’s {sample.provenance.year} synthetic US population.
         {sample.exampleZip && ` The sample catalog supplies the state. The chart uses example ZIP ${sample.exampleZip}.`}
-        {' '}CliffWatch applies {metadata.year} rules to the original {sample.provenance.year} dollar amounts.
+        {changed && moved && ` The household is now in ${stateName(inputs.state)}.`}
+        {' '}CliffWatch applies {metadata.year} rules{changed
+          ? `. Dollar amounts you haven’t changed are the original ${sample.provenance.year} ones.`
+          : ` to the original ${sample.provenance.year} dollar amounts.`}
       </p>
       {omitted.length > 0 && (
         <p>
@@ -28,7 +34,7 @@ export function SampleDetails({ sample, metadata }) {
         </p>
       )}
       <details>
-        <summary>Source income and calculation assumptions</summary>
+        <summary>{changed ? 'Original household' : 'Source income'} and calculation assumptions</summary>
         <p>{participation[metadata.defaults?.programs_mode || 'all']}</p>
         <ul>
           {sample.draft.people.map(person => (
@@ -54,7 +60,7 @@ export function SampleDetails({ sample, metadata }) {
 }
 
 export default function SampleHousehold({
-  metadata, draft, sample, filter, setFilter, onSample, onEdit,
+  metadata, draft, inputs, sample, filter, setFilter, onSample, onEdit,
 }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(false)
@@ -107,7 +113,7 @@ export default function SampleHousehold({
         {onEdit && <button type="button" className="reset-btn" onClick={onEdit}>Edit household</button>}
       </div>
       {error && <p role="alert">No sample could be loaded. Try again or enter the household manually.</p>}
-      {sample && <SampleDetails sample={sample} metadata={metadata} />}
+      {sample && <SampleDetails sample={sample} metadata={metadata} inputs={inputs} />}
     </div>
   )
 }

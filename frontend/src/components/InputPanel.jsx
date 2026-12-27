@@ -475,6 +475,7 @@ function InputPanel({
     <SampleHousehold
       metadata={metadata}
       draft={draft}
+      inputs={inputs}
       sample={sample}
       filter={sampleFilter}
       setFilter={setSampleFilter}
@@ -773,7 +774,7 @@ function InputPanel({
               <h3 ref={headingRef} tabIndex={-1}>{sample ? 'Edit household' : 'Review and calculate'}</h3>
               <p>{sample ? 'Choose a household detail to edit, then update the chart.' : 'Check the household, adjust optional details if needed, then build the cliff chart.'}</p>
             </div>
-            {sample && <SampleDetails sample={sample} metadata={metadata} />}
+            {sample && <SampleDetails sample={sample} metadata={metadata} inputs={inputs} />}
 
             <div className="wizard-review-grid">
               <button type="button" className="wizard-review-item" onClick={() => openFromReview('location')}>
