@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   getZipState,
   hasCompleteRequiredInputs,
@@ -6,6 +6,7 @@ import {
   hasValidZip,
 } from '../dataLookup.js'
 import { applyStateProgramLabels } from '../utils/programLabels.js'
+import CurrencyField from './CurrencyField'
 import SampleHousehold, { SampleDetails } from './SampleHousehold'
 import { maxAdultsForMetadata } from '../utils/filingStatus.js'
 import { FORM_ACTION } from '../utils/urlState.js'
@@ -143,80 +144,6 @@ const WIZARD_STEPS = [
   { id: 'dependents', label: 'Dependents' },
   { id: 'review', label: 'Review' },
 ]
-
-function InfoTooltip({ text }) {
-  return (
-    <span className="info-tooltip-wrapper">
-      <span className="info-tooltip-icon">i</span>
-      <span className="info-tooltip-text">{text}</span>
-    </span>
-  )
-}
-
-function CurrencyField({
-  id,
-  label,
-  value,
-  onChange,
-  compact = false,
-  unit = '$/year',
-  min = 0,
-  tooltip,
-}) {
-  const inputRef = useRef(null)
-  const lastUnit = useRef(unit)
-  const displayValue = value ? String(value) : ''
-
-  useLayoutEffect(() => {
-    const field = inputRef.current
-    const changedUnit = lastUnit.current !== unit
-    lastUnit.current = unit
-    if (changedUnit && !field.validity.valid) return
-    if (changedUnit || field !== field.ownerDocument.activeElement) {
-      field.value = displayValue
-    }
-  }, [displayValue, unit])
-
-  const input = (
-    <input
-      ref={inputRef}
-      type="number"
-      inputMode="decimal"
-      id={id}
-      min={min}
-      step="any"
-      placeholder={min === 0 ? '0' : undefined}
-      defaultValue={displayValue}
-      onChange={({ currentTarget: field }) => {
-        // The browser owns incomplete number tokens, which can expose an
-        // empty .value while validity.badInput distinguishes them from a clear.
-        if (field.validity.valid) onChange(field.value === '' ? 0 : field.valueAsNumber)
-      }}
-      onBlur={({ currentTarget: field }) => {
-        if (field.validity.valid) field.value = displayValue
-      }}
-    />
-  )
-
-  if (compact) {
-    return (
-      <label className="compact-field">
-        <span>{label} ({unit})</span>
-        {input}
-      </label>
-    )
-  }
-
-  return (
-    <div className="form-group">
-      <label htmlFor={id}>
-        {label} ({unit})
-        {tooltip ? <InfoTooltip text={tooltip} /> : null}
-      </label>
-      {input}
-    </div>
-  )
-}
 
 function PersonFlagGrid({ person, updatePerson }) {
   return (

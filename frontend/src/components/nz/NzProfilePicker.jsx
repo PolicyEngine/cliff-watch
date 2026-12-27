@@ -1,6 +1,6 @@
 import { formatNzd } from '../../utils/nzCurrency'
 
-function NzProfilePicker({ profiles, selectedId, onSelect }) {
+function NzProfilePicker({ profiles, selectedId, onSelect, onEnter }) {
   return (
     <section className="input-panel nz-profile-panel" aria-labelledby="nz-profiles-heading">
       <div className="nz-profile-panel-header">
@@ -10,6 +10,12 @@ function NzProfilePicker({ profiles, selectedId, onSelect }) {
             Switch instantly across 9 precomputed TY2026–27 households. Profiles with paid early childhood care show Schedule 2 Childcare Subsidy step-downs.
           </p>
         </div>
+        {onEnter && (
+          <button type="button" className="calculate-btn nz-enter-household"
+            aria-expanded={!selectedId} onClick={onEnter}>
+            {selectedId ? 'Enter your household' : 'Back to sample'}
+          </button>
+        )}
       </div>
 
       <div className="nz-profile-grid" role="group" aria-label="New Zealand household profiles">

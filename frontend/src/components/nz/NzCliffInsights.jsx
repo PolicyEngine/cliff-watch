@@ -4,7 +4,7 @@ import {
   buildCliffReport,
   describeDrivers,
 } from '../../utils/cliffReport'
-import { largestGradualFall } from '../../utils/nzProfiles'
+import { MIN_NZ_FALL, largestGradualFall } from '../../utils/nzProfiles'
 
 const MAX_ZONE_CARDS = 4
 
@@ -29,7 +29,7 @@ function NzCliffInsights({ data, stepAnnual, refinedStepAnnual, refinedZoneCount
 
   const minDrop = formatNzd(report.thresholds?.minDropAnnual || 0)
   const minDriver = formatNzd(report.thresholds?.minDriverLossAnnual || 0)
-  const thresholdCopy = `net income must fall as wages rise, with either a net drop of at least ${minDrop}/yr or a single benefit loss driving that drop of at least ${minDriver}/yr`
+  const thresholdCopy = `net income falls by at least ${formatNzd(MIN_NZ_FALL)}/yr as wages rise, with either a net drop of at least ${minDrop}/yr or a single benefit loss driving that drop of at least ${minDriver}/yr`
   const hasRefinement = Boolean(refinedZoneCount && refinedStepAnnual)
   const exampleBandWidth = formatNzd(hasRefinement ? Math.ceil(refinedStepAnnual) : (stepAnnual || 500))
   const resolutionCopy = stepAnnual

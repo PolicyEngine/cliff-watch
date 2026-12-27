@@ -54,7 +54,9 @@ function pointForDrivers(point, programKeys) {
   }
 }
 
-function recomputeDeltas(sortedData, programKeys, metadata, stateCode) {
+function recomputeDeltas(sortedData, metadata, stateCode) {
+  const programs = applyStateProgramLabels(metadata?.programs || [], metadata, stateCode)
+  const programKeys = programs.map((p) => p.key)
   return sortedData.map((point, index) => {
     if (index === 0) {
       return {
@@ -159,14 +161,14 @@ export async function refineCliffZones({
   inputs,
   metadata,
   calculateSeriesFn,
+  recomputeDeltasFn = recomputeDeltas,
+  onRefinementError = (err) => console.error('Cliff refinement failed', err),
   sampleRefinements,
   refineStep = 250,
   isCancelled = () => false,
 }) {
   const windows = getRefinementWindows(coarseSeries, refineStep)
   if (!windows.length) return coarseSeries
-  const programs = applyStateProgramLabels(metadata?.programs || [], metadata, inputs?.state)
-  const programKeys = programs.map((p) => p.key)
   const refinementJobs = windows.map(async window => {
     const saved = sampleRefinements?.[refinementWindowKey(window.request)]
     const batch = validateRefinement(coarseSeries, window, saved)
@@ -175,7 +177,7 @@ export async function refineCliffZones({
       const refined = await calculateSeriesFn(inputs, metadata, window.request)
       return validateRefinement(coarseSeries, window, refined?.data)
     } catch (err) {
-      console.error('Cliff refinement failed', err)
+      if (!isCancelled()) onRefinementError(err)
       return null
     }
   })
@@ -194,12 +196,7 @@ export async function refineCliffZones({
     .sort((a, b) => a.earned_income - b.earned_income)
 
   const deduped = dedupeSorted(mergedRaw)
-  const withDeltas = recomputeDeltas(
-    deduped,
-    programKeys,
-    metadata,
-    inputs?.state,
-  )
+  const withDeltas = recomputeDeltasFn(deduped, metadata, inputs?.state)
 
   return {
     ...coarseSeries,

@@ -1,4 +1,5 @@
 import NzClientApp from "./NzClientApp";
+import { guardNzHouseholdLinks } from "../../src/utils/nzHousehold.js";
 
 const NZ_CANONICAL_URL = "https://policyengine.org/cliffwatch/nz";
 const OG_IMAGE = "https://policyengine.org/cliffwatch/cliffwatch-og.png";
@@ -96,6 +97,8 @@ const nzJsonLd = {
 export default function NewZealandPage() {
   return (
     <>
+      {/* Runs even when the household form is off, so a link made while it was on stays private. */}
+      <script dangerouslySetInnerHTML={{ __html: `(${guardNzHouseholdLinks})()` }} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(nzJsonLd) }}
