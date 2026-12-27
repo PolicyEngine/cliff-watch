@@ -210,11 +210,12 @@ test('Back from an answer opened in the review still leaves one press to return'
   assertMovedTo(REVIEW)
 })
 
-test.each(['17', '30.5'])('an adult age of %s left with Back returns to Adults before the review', async (age) => {
+test.each(['17', '30.5', ''])('an adult age of %s left with Back returns to Adults before the review', async (age) => {
   await openReview()
   await press('Adults')
   await fill('[aria-label="Adult 1 age"]', age)
   await press('Back')
+  assertStep(MARITAL)
   await press('Continue')
   assertMovedTo(ADULTS)
   await fill('[aria-label="Adult 1 age"]', '31')
@@ -272,4 +273,73 @@ test('an edited sample household updates the chart in one press', async () => {
   assert.equal(calculateSeries.mock.lastCall[0].zip, '30303')
   assert.ok(!host.querySelector('form'))
   assertFocused(samplePanel())
+})
+
+const family = '?s=GA&zip=30303&ms=married&p=30:a::0,57:a::123,12:c::45&rent=100'
+const moneyMoves = [
+  [ADULTS, '#adult-1-earned-income', 'Back', MARITAL],
+  [DEPENDENTS, '#dependent-2-earned-income', 'Back', ADULTS],
+  [REVIEW, '#rent_annual', 'Back', DEPENDENTS],
+  [REVIEW, '#rent_annual', 'Location', LOCATION],
+  [REVIEW, '#rent_annual', 'Marital status', MARITAL],
+  [REVIEW, '#rent_annual', 'Adults', ADULTS],
+  [REVIEW, '#rent_annual', 'Dependents', DEPENDENTS],
+]
+
+for (const [step, selector, button, destination] of moneyMoves) {
+  test.each([
+    ['negative', '12'],
+    ['negative', ''],
+    ['unfinished', '12'],
+    ['unfinished', ''],
+  ])(`${step} blocks ${button} for %s money until changed to "%s"`, async (kind, correction) => {
+    await mount(family)
+    for (let i = 0; i < [LOCATION, MARITAL, ADULTS, DEPENDENTS, REVIEW].indexOf(step); i++) {
+      await press('Continue')
+    }
+    assertStep(step)
+    const field = host.querySelector(selector)
+    const details = field.closest('details')
+    if (details) details.open = true
+    const report = vi.spyOn(field, 'reportValidity')
+    const raw = kind === 'negative' ? '-5' : ''
+    if (kind === 'unfinished') {
+      // jsdom cannot type a lone minus or dispatch its native invalid event.
+      Object.defineProperty(field, 'validity', { configurable: true, value: { valid: false, badInput: true } })
+      report.mockImplementation(() => {
+        field.dispatchEvent(new Event('invalid', { cancelable: true }))
+        return false
+      })
+    }
+    await fill(selector, raw)
+    if (details) details.open = false
+    await press(button)
+    assertStep(step)
+    assert.equal(field.value, raw)
+    assert.equal(report.mock.calls.length, 1)
+    if (details) assert.ok(details.open)
+    delete field.validity
+    await fill(selector, correction)
+    await press(button)
+    assertMovedTo(destination)
+  })
+}
+
+test('only the first invalid money box reports an error', async () => {
+  await openReview()
+  await fill('#rent_annual', '-5')
+  await fill('#chart_max_earned_income', '0')
+  const first = vi.spyOn(host.querySelector('#chart_max_earned_income'), 'reportValidity')
+  const second = vi.spyOn(host.querySelector('#rent_annual'), 'reportValidity')
+  await press('Back')
+  assertStep(REVIEW)
+  assert.equal(first.mock.calls.length, 1)
+  assert.equal(second.mock.calls.length, 0)
+})
+
+test('Reset discards invalid rent', async () => {
+  await openReview()
+  await fill('#rent_annual', '-5')
+  await press('Reset')
+  assertMovedTo(LOCATION)
 })

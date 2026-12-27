@@ -155,3 +155,16 @@ test('switching to monthly entry keeps invalid rent visible until corrected', as
   await submit()
   assert.equal(calculateSeries.mock.lastCall[0].rent_annual, 9600)
 })
+
+test.each([
+  ['0.004', 0.05, '0.01'],
+  ['0.0004', 0, ''],
+])('monthly rent of %s is stored to the annual cent', async (raw, annual, displayed) => {
+  await changePeriod('month')
+  const rent = host.querySelector('#rent_annual')
+  await input(rent, raw)
+  assert.equal(rent.value, raw)
+  await blur(rent)
+  assert.equal(rent.value, displayed)
+  assert.equal(current().rent_annual ?? 0, annual)
+})
