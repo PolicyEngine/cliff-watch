@@ -521,8 +521,8 @@ function InputPanel({
         aria-label="Household setup progress"
       />
       <form
-        ref={formRef}
         action={FORM_ACTION}
+        ref={formRef}
         onInvalidCapture={event => {
           const details = event.target.closest('details')
           if (details) details.open = true
