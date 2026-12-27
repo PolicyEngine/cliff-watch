@@ -1,0 +1,1 @@
+Read the right state from more ZIP codes. The US form put Northern Virginia's 201xx ZIPs in DC and DC's 569xx government ZIPs in Minnesota, and it refused El Paso's 885xx ZIPs. Five single ZIPs in New York, Texas and Wyoming now work too.
