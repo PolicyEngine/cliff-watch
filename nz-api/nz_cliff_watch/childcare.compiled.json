@@ -1,0 +1,2946 @@
+{
+  "artifact_format_version": 2,
+  "engine_version": "0.1.0",
+  "program": {
+    "extends": null,
+    "module": {
+      "summary": "Social Security Act 2018 section 77 gives childcare assistance eligibility\nto a principal caregiver or temporary OB or UCB caregiver who meets the\nregulations. Social Security Regulations 2018 subpart 6 sets the Childcare\nSubsidy and OSCAR Subsidy child eligibility gates, weekly hour caps,\nmutual-exclusion rule, other-government-funding exclusion, actual-fee cap,\nand Schedule 2 hourly rates.",
+      "source_verification": {
+        "corpus_citation_path": "nz/regulation/regulation/public/2018/0202/regulation/21"
+      }
+    },
+    "units": [
+      {
+        "name": "GBP",
+        "kind": "currency",
+        "minor_units": 2
+      },
+      {
+        "name": "USD",
+        "kind": "currency",
+        "minor_units": 2
+      },
+      {
+        "name": "EUR",
+        "kind": "currency",
+        "minor_units": 2
+      },
+      {
+        "name": "count",
+        "kind": "count"
+      },
+      {
+        "name": "person",
+        "kind": "count"
+      },
+      {
+        "name": "ratio",
+        "kind": "ratio"
+      },
+      {
+        "name": "status",
+        "kind": "custom",
+        "label": "judgment"
+      },
+      {
+        "name": "NZD",
+        "kind": "currency",
+        "minor_units": 2
+      }
+    ],
+    "relations": [],
+    "parameters": [
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_minimum_weekly_participation_hours",
+        "name": "childcare_assistance_minimum_weekly_participation_hours",
+        "unit": null,
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 3
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_subsidy_approved_activity_max_weekly_hours",
+        "name": "childcare_subsidy_approved_activity_max_weekly_hours",
+        "unit": null,
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 50
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_subsidy_serious_disability_max_weekly_hours",
+        "name": "childcare_subsidy_serious_disability_max_weekly_hours",
+        "unit": null,
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 50
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_subsidy_other_max_weekly_hours",
+        "name": "childcare_subsidy_other_max_weekly_hours",
+        "unit": null,
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 9
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_subsidy_serious_disability_hours_needed_threshold",
+        "name": "childcare_subsidy_serious_disability_hours_needed_threshold",
+        "unit": null,
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 9
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#oscar_subsidy_school_term_max_weekly_hours",
+        "name": "oscar_subsidy_school_term_max_weekly_hours",
+        "unit": null,
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 20
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#oscar_subsidy_school_holiday_max_weekly_hours",
+        "name": "oscar_subsidy_school_holiday_max_weekly_hours",
+        "unit": null,
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 50
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#oscar_subsidy_serious_disability_hours_needed_threshold",
+        "name": "oscar_subsidy_serious_disability_hours_needed_threshold",
+        "unit": null,
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 3
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_subsidy_age_5_years",
+        "name": "childcare_subsidy_age_5_years",
+        "unit": null,
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 5
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_subsidy_age_5_years_days_limit",
+        "name": "childcare_subsidy_age_5_years_days_limit",
+        "unit": null,
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 28
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_subsidy_child_disability_allowance_age_limit",
+        "name": "childcare_subsidy_child_disability_allowance_age_limit",
+        "unit": null,
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 6
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#oscar_subsidy_lower_age_limit",
+        "name": "oscar_subsidy_lower_age_limit",
+        "unit": null,
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 5
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#oscar_subsidy_upper_age_limit",
+        "name": "oscar_subsidy_upper_age_limit",
+        "unit": null,
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 14
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_highest_hourly_rate",
+        "name": "childcare_assistance_highest_hourly_rate",
+        "unit": "NZD",
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "decimal",
+                "value": "6.72"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_second_hourly_rate",
+        "name": "childcare_assistance_second_hourly_rate",
+        "unit": "NZD",
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "decimal",
+                "value": "5.36"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_third_hourly_rate",
+        "name": "childcare_assistance_third_hourly_rate",
+        "unit": "NZD",
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "decimal",
+                "value": "3.75"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_fourth_hourly_rate",
+        "name": "childcare_assistance_fourth_hourly_rate",
+        "unit": "NZD",
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "decimal",
+                "value": "2.09"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_one_child_income_threshold_1",
+        "name": "childcare_assistance_one_child_income_threshold_1",
+        "unit": "NZD",
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 1131
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_one_child_income_threshold_2",
+        "name": "childcare_assistance_one_child_income_threshold_2",
+        "unit": "NZD",
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 2060
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_one_child_income_threshold_3",
+        "name": "childcare_assistance_one_child_income_threshold_3",
+        "unit": "NZD",
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 2232
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_one_child_income_threshold_4",
+        "name": "childcare_assistance_one_child_income_threshold_4",
+        "unit": "NZD",
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 2404
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_two_children_income_threshold_1",
+        "name": "childcare_assistance_two_children_income_threshold_1",
+        "unit": "NZD",
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 1301
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_two_children_income_threshold_2",
+        "name": "childcare_assistance_two_children_income_threshold_2",
+        "unit": "NZD",
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 2370
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_two_children_income_threshold_3",
+        "name": "childcare_assistance_two_children_income_threshold_3",
+        "unit": "NZD",
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 2557
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_two_children_income_threshold_4",
+        "name": "childcare_assistance_two_children_income_threshold_4",
+        "unit": "NZD",
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 2748
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_three_plus_children_income_threshold_1",
+        "name": "childcare_assistance_three_plus_children_income_threshold_1",
+        "unit": "NZD",
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 1457
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_three_plus_children_income_threshold_2",
+        "name": "childcare_assistance_three_plus_children_income_threshold_2",
+        "unit": "NZD",
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 2644
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_three_plus_children_income_threshold_3",
+        "name": "childcare_assistance_three_plus_children_income_threshold_3",
+        "unit": "NZD",
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 2868
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_three_plus_children_income_threshold_4",
+        "name": "childcare_assistance_three_plus_children_income_threshold_4",
+        "unit": "NZD",
+        "indexed_by": null,
+        "versions": [
+          {
+            "effective_from": "2026-04-01",
+            "values": {
+              "0": {
+                "kind": "integer",
+                "value": 3091
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "derived": [
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_caregiver_eligible_under_act",
+        "name": "childcare_assistance_caregiver_eligible_under_act",
+        "entity": "Person",
+        "dtype": "judgment",
+        "unit": null,
+        "period": "Year",
+        "source": "Social Security Act 2018 s 77",
+        "source_url": null,
+        "semantics": "judgment",
+        "expr": {
+          "kind": "comparison",
+          "left": {
+            "kind": "input",
+            "name": "childcare_assistance_caregiver_is_principal_or_temporary_ob_or_ucb"
+          },
+          "op": "eq",
+          "right": {
+            "kind": "literal",
+            "value": {
+              "kind": "bool",
+              "value": true
+            }
+          }
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_not_receiving_both_subsidies",
+        "name": "childcare_assistance_not_receiving_both_subsidies",
+        "entity": "Person",
+        "dtype": "judgment",
+        "unit": null,
+        "period": "Year",
+        "source": "Social Security Regulations 2018 reg 21",
+        "source_url": null,
+        "semantics": "judgment",
+        "expr": {
+          "kind": "not",
+          "item": {
+            "kind": "and",
+            "items": [
+              {
+                "kind": "comparison",
+                "left": {
+                  "kind": "input",
+                  "name": "childcare_subsidy_granted_for_child"
+                },
+                "op": "eq",
+                "right": {
+                  "kind": "literal",
+                  "value": {
+                    "kind": "bool",
+                    "value": true
+                  }
+                }
+              },
+              {
+                "kind": "comparison",
+                "left": {
+                  "kind": "input",
+                  "name": "oscar_subsidy_granted_for_child"
+                },
+                "op": "eq",
+                "right": {
+                  "kind": "literal",
+                  "value": {
+                    "kind": "bool",
+                    "value": true
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_meets_minimum_weekly_participation",
+        "name": "childcare_assistance_meets_minimum_weekly_participation",
+        "entity": "Person",
+        "dtype": "judgment",
+        "unit": null,
+        "period": "Year",
+        "source": "Social Security Regulations 2018 regs 32, 34, 35, 38, and 42",
+        "source_url": null,
+        "semantics": "judgment",
+        "expr": {
+          "kind": "comparison",
+          "left": {
+            "kind": "input",
+            "name": "childcare_assistance_programme_participation_hours_per_week"
+          },
+          "op": "gte",
+          "right": {
+            "kind": "parameter_lookup",
+            "parameter": "childcare_assistance_minimum_weekly_participation_hours",
+            "index": {
+              "kind": "literal",
+              "value": {
+                "kind": "integer",
+                "value": 0
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_other_caregiver_condition",
+        "name": "childcare_assistance_other_caregiver_condition",
+        "entity": "Person",
+        "dtype": "judgment",
+        "unit": null,
+        "period": "Year",
+        "source": "Social Security Regulations 2018 regs 32, 34, 41, and 42",
+        "source_url": null,
+        "semantics": "judgment",
+        "expr": {
+          "kind": "or",
+          "items": [
+            {
+              "kind": "or",
+              "items": [
+                {
+                  "kind": "or",
+                  "items": [
+                    {
+                      "kind": "comparison",
+                      "left": {
+                        "kind": "input",
+                        "name": "childcare_assistance_child_has_no_other_caregiver"
+                      },
+                      "op": "eq",
+                      "right": {
+                        "kind": "literal",
+                        "value": {
+                          "kind": "bool",
+                          "value": true
+                        }
+                      }
+                    },
+                    {
+                      "kind": "comparison",
+                      "left": {
+                        "kind": "input",
+                        "name": "childcare_assistance_other_caregiver_engaged_in_approved_activity"
+                      },
+                      "op": "eq",
+                      "right": {
+                        "kind": "literal",
+                        "value": {
+                          "kind": "bool",
+                          "value": true
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "kind": "comparison",
+                  "left": {
+                    "kind": "input",
+                    "name": "childcare_assistance_other_caregiver_cannot_care_for_good_reason"
+                  },
+                  "op": "eq",
+                  "right": {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "bool",
+                      "value": true
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "comparison",
+              "left": {
+                "kind": "input",
+                "name": "childcare_assistance_child_disability_allowance_payable"
+              },
+              "op": "eq",
+              "right": {
+                "kind": "literal",
+                "value": {
+                  "kind": "bool",
+                  "value": true
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_subsidy_child_age_condition",
+        "name": "childcare_subsidy_child_age_condition",
+        "entity": "Person",
+        "dtype": "judgment",
+        "unit": null,
+        "period": "Year",
+        "source": "Social Security Regulations 2018 reg 30",
+        "source_url": null,
+        "semantics": "judgment",
+        "expr": {
+          "kind": "or",
+          "items": [
+            {
+              "kind": "or",
+              "items": [
+                {
+                  "kind": "and",
+                  "items": [
+                    {
+                      "kind": "or",
+                      "items": [
+                        {
+                          "kind": "comparison",
+                          "left": {
+                            "kind": "input",
+                            "name": "childcare_assistance_child_age_years"
+                          },
+                          "op": "lt",
+                          "right": {
+                            "kind": "parameter_lookup",
+                            "parameter": "childcare_subsidy_age_5_years",
+                            "index": {
+                              "kind": "literal",
+                              "value": {
+                                "kind": "integer",
+                                "value": 0
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "kind": "and",
+                          "items": [
+                            {
+                              "kind": "comparison",
+                              "left": {
+                                "kind": "input",
+                                "name": "childcare_assistance_child_age_years"
+                              },
+                              "op": "eq",
+                              "right": {
+                                "kind": "parameter_lookup",
+                                "parameter": "childcare_subsidy_age_5_years",
+                                "index": {
+                                  "kind": "literal",
+                                  "value": {
+                                    "kind": "integer",
+                                    "value": 0
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "kind": "comparison",
+                              "left": {
+                                "kind": "input",
+                                "name": "childcare_subsidy_child_days_after_fifth_birthday"
+                              },
+                              "op": "lte",
+                              "right": {
+                                "kind": "parameter_lookup",
+                                "parameter": "childcare_subsidy_age_5_years_days_limit",
+                                "index": {
+                                  "kind": "literal",
+                                  "value": {
+                                    "kind": "integer",
+                                    "value": 0
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "not",
+                      "item": {
+                        "kind": "comparison",
+                        "left": {
+                          "kind": "input",
+                          "name": "childcare_assistance_child_attending_school"
+                        },
+                        "op": "eq",
+                        "right": {
+                          "kind": "literal",
+                          "value": {
+                            "kind": "bool",
+                            "value": true
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "kind": "and",
+                  "items": [
+                    {
+                      "kind": "and",
+                      "items": [
+                        {
+                          "kind": "comparison",
+                          "left": {
+                            "kind": "input",
+                            "name": "childcare_assistance_child_age_years"
+                          },
+                          "op": "eq",
+                          "right": {
+                            "kind": "parameter_lookup",
+                            "parameter": "childcare_subsidy_age_5_years",
+                            "index": {
+                              "kind": "literal",
+                              "value": {
+                                "kind": "integer",
+                                "value": 0
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "kind": "comparison",
+                          "left": {
+                            "kind": "input",
+                            "name": "childcare_subsidy_cohort_entry_intended"
+                          },
+                          "op": "eq",
+                          "right": {
+                            "kind": "literal",
+                            "value": {
+                              "kind": "bool",
+                              "value": true
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "comparison",
+                      "left": {
+                        "kind": "input",
+                        "name": "childcare_subsidy_cohort_entry_eligibility_period_active"
+                      },
+                      "op": "eq",
+                      "right": {
+                        "kind": "literal",
+                        "value": {
+                          "kind": "bool",
+                          "value": true
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "and",
+              "items": [
+                {
+                  "kind": "comparison",
+                  "left": {
+                    "kind": "input",
+                    "name": "childcare_assistance_child_age_years"
+                  },
+                  "op": "lt",
+                  "right": {
+                    "kind": "parameter_lookup",
+                    "parameter": "childcare_subsidy_child_disability_allowance_age_limit",
+                    "index": {
+                      "kind": "literal",
+                      "value": {
+                        "kind": "integer",
+                        "value": 0
+                      }
+                    }
+                  }
+                },
+                {
+                  "kind": "comparison",
+                  "left": {
+                    "kind": "input",
+                    "name": "childcare_assistance_child_disability_allowance_payable"
+                  },
+                  "op": "eq",
+                  "right": {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "bool",
+                      "value": true
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_subsidy_child_eligible",
+        "name": "childcare_subsidy_child_eligible",
+        "entity": "Person",
+        "dtype": "judgment",
+        "unit": null,
+        "period": "Year",
+        "source": "Social Security Act 2018 s 77; Social Security Regulations 2018 reg 30",
+        "source_url": null,
+        "semantics": "judgment",
+        "expr": {
+          "kind": "and",
+          "items": [
+            {
+              "kind": "and",
+              "items": [
+                {
+                  "kind": "derived",
+                  "name": "childcare_assistance_caregiver_eligible_under_act"
+                },
+                {
+                  "kind": "comparison",
+                  "left": {
+                    "kind": "input",
+                    "name": "childcare_assistance_child_is_dependent_child"
+                  },
+                  "op": "eq",
+                  "right": {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "bool",
+                      "value": true
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "derived",
+              "name": "childcare_subsidy_child_age_condition"
+            }
+          ]
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_subsidy_approved_activity_condition",
+        "name": "childcare_subsidy_approved_activity_condition",
+        "entity": "Person",
+        "dtype": "judgment",
+        "unit": null,
+        "period": "Year",
+        "source": "Social Security Regulations 2018 regs 32 and 33",
+        "source_url": null,
+        "semantics": "judgment",
+        "expr": {
+          "kind": "and",
+          "items": [
+            {
+              "kind": "derived",
+              "name": "childcare_assistance_other_caregiver_condition"
+            },
+            {
+              "kind": "or",
+              "items": [
+                {
+                  "kind": "or",
+                  "items": [
+                    {
+                      "kind": "or",
+                      "items": [
+                        {
+                          "kind": "comparison",
+                          "left": {
+                            "kind": "input",
+                            "name": "childcare_assistance_caregiver_engaged_in_approved_activity"
+                          },
+                          "op": "eq",
+                          "right": {
+                            "kind": "literal",
+                            "value": {
+                              "kind": "bool",
+                              "value": true
+                            }
+                          }
+                        },
+                        {
+                          "kind": "comparison",
+                          "left": {
+                            "kind": "input",
+                            "name": "childcare_assistance_caregiver_travelling_to_approved_activity"
+                          },
+                          "op": "eq",
+                          "right": {
+                            "kind": "literal",
+                            "value": {
+                              "kind": "bool",
+                              "value": true
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "comparison",
+                      "left": {
+                        "kind": "input",
+                        "name": "childcare_assistance_caregiver_in_shift_employment_period"
+                      },
+                      "op": "eq",
+                      "right": {
+                        "kind": "literal",
+                        "value": {
+                          "kind": "bool",
+                          "value": true
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "kind": "comparison",
+                  "left": {
+                    "kind": "input",
+                    "name": "childcare_assistance_caregiver_travelling_for_shift_employment"
+                  },
+                  "op": "eq",
+                  "right": {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "bool",
+                      "value": true
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_subsidy_payable_under_regulation_32",
+        "name": "childcare_subsidy_payable_under_regulation_32",
+        "entity": "Person",
+        "dtype": "judgment",
+        "unit": null,
+        "period": "Year",
+        "source": "Social Security Regulations 2018 regs 31 and 32",
+        "source_url": null,
+        "semantics": "judgment",
+        "expr": {
+          "kind": "and",
+          "items": [
+            {
+              "kind": "and",
+              "items": [
+                {
+                  "kind": "derived",
+                  "name": "childcare_subsidy_child_eligible"
+                },
+                {
+                  "kind": "derived",
+                  "name": "childcare_assistance_meets_minimum_weekly_participation"
+                }
+              ]
+            },
+            {
+              "kind": "or",
+              "items": [
+                {
+                  "kind": "or",
+                  "items": [
+                    {
+                      "kind": "derived",
+                      "name": "childcare_subsidy_approved_activity_condition"
+                    },
+                    {
+                      "kind": "comparison",
+                      "left": {
+                        "kind": "input",
+                        "name": "childcare_assistance_child_disability_allowance_payable"
+                      },
+                      "op": "eq",
+                      "right": {
+                        "kind": "literal",
+                        "value": {
+                          "kind": "bool",
+                          "value": true
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "kind": "comparison",
+                  "left": {
+                    "kind": "input",
+                    "name": "childcare_assistance_caregiver_also_cares_for_other_child_in_hospital_or_with_disability_allowance"
+                  },
+                  "op": "eq",
+                  "right": {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "bool",
+                      "value": true
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_subsidy_payable_hours_regulation_32",
+        "name": "childcare_subsidy_payable_hours_regulation_32",
+        "entity": "Person",
+        "dtype": "decimal",
+        "unit": null,
+        "period": "Year",
+        "source": "Social Security Regulations 2018 reg 32",
+        "source_url": null,
+        "semantics": "scalar",
+        "expr": {
+          "kind": "if",
+          "condition": {
+            "kind": "derived",
+            "name": "childcare_subsidy_payable_under_regulation_32"
+          },
+          "then_expr": {
+            "kind": "min",
+            "items": [
+              {
+                "kind": "max",
+                "items": [
+                  {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "decimal",
+                      "value": "0"
+                    }
+                  },
+                  {
+                    "kind": "input",
+                    "name": "childcare_assistance_requested_hours_per_week"
+                  }
+                ]
+              },
+              {
+                "kind": "parameter_lookup",
+                "parameter": "childcare_subsidy_approved_activity_max_weekly_hours",
+                "index": {
+                  "kind": "literal",
+                  "value": {
+                    "kind": "integer",
+                    "value": 0
+                  }
+                }
+              }
+            ]
+          },
+          "else_expr": {
+            "kind": "literal",
+            "value": {
+              "kind": "decimal",
+              "value": "0"
+            }
+          }
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_subsidy_payable_under_regulation_34",
+        "name": "childcare_subsidy_payable_under_regulation_34",
+        "entity": "Person",
+        "dtype": "judgment",
+        "unit": null,
+        "period": "Year",
+        "source": "Social Security Regulations 2018 regs 31 and 34",
+        "source_url": null,
+        "semantics": "judgment",
+        "expr": {
+          "kind": "and",
+          "items": [
+            {
+              "kind": "and",
+              "items": [
+                {
+                  "kind": "and",
+                  "items": [
+                    {
+                      "kind": "and",
+                      "items": [
+                        {
+                          "kind": "and",
+                          "items": [
+                            {
+                              "kind": "derived",
+                              "name": "childcare_subsidy_child_eligible"
+                            },
+                            {
+                              "kind": "derived",
+                              "name": "childcare_assistance_meets_minimum_weekly_participation"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "not",
+                          "item": {
+                            "kind": "comparison",
+                            "left": {
+                              "kind": "input",
+                              "name": "childcare_assistance_caregiver_engaged_in_approved_activity"
+                            },
+                            "op": "eq",
+                            "right": {
+                              "kind": "literal",
+                              "value": {
+                                "kind": "bool",
+                                "value": true
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "comparison",
+                      "left": {
+                        "kind": "input",
+                        "name": "childcare_assistance_caregiver_has_serious_disability_or_illness_certificate"
+                      },
+                      "op": "eq",
+                      "right": {
+                        "kind": "literal",
+                        "value": {
+                          "kind": "bool",
+                          "value": true
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "kind": "comparison",
+                  "left": {
+                    "kind": "input",
+                    "name": "childcare_assistance_caregiver_needs_childcare_hours_per_week"
+                  },
+                  "op": "gt",
+                  "right": {
+                    "kind": "parameter_lookup",
+                    "parameter": "childcare_subsidy_serious_disability_hours_needed_threshold",
+                    "index": {
+                      "kind": "literal",
+                      "value": {
+                        "kind": "integer",
+                        "value": 0
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "derived",
+              "name": "childcare_assistance_other_caregiver_condition"
+            }
+          ]
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_subsidy_payable_hours_regulation_34",
+        "name": "childcare_subsidy_payable_hours_regulation_34",
+        "entity": "Person",
+        "dtype": "decimal",
+        "unit": null,
+        "period": "Year",
+        "source": "Social Security Regulations 2018 reg 34",
+        "source_url": null,
+        "semantics": "scalar",
+        "expr": {
+          "kind": "if",
+          "condition": {
+            "kind": "derived",
+            "name": "childcare_subsidy_payable_under_regulation_34"
+          },
+          "then_expr": {
+            "kind": "min",
+            "items": [
+              {
+                "kind": "max",
+                "items": [
+                  {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "decimal",
+                      "value": "0"
+                    }
+                  },
+                  {
+                    "kind": "input",
+                    "name": "childcare_assistance_requested_hours_per_week"
+                  }
+                ]
+              },
+              {
+                "kind": "parameter_lookup",
+                "parameter": "childcare_subsidy_serious_disability_max_weekly_hours",
+                "index": {
+                  "kind": "literal",
+                  "value": {
+                    "kind": "integer",
+                    "value": 0
+                  }
+                }
+              }
+            ]
+          },
+          "else_expr": {
+            "kind": "literal",
+            "value": {
+              "kind": "decimal",
+              "value": "0"
+            }
+          }
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_subsidy_payable_under_regulation_35",
+        "name": "childcare_subsidy_payable_under_regulation_35",
+        "entity": "Person",
+        "dtype": "judgment",
+        "unit": null,
+        "period": "Year",
+        "source": "Social Security Regulations 2018 regs 31 and 35",
+        "source_url": null,
+        "semantics": "judgment",
+        "expr": {
+          "kind": "and",
+          "items": [
+            {
+              "kind": "and",
+              "items": [
+                {
+                  "kind": "and",
+                  "items": [
+                    {
+                      "kind": "derived",
+                      "name": "childcare_subsidy_child_eligible"
+                    },
+                    {
+                      "kind": "derived",
+                      "name": "childcare_assistance_meets_minimum_weekly_participation"
+                    }
+                  ]
+                },
+                {
+                  "kind": "not",
+                  "item": {
+                    "kind": "comparison",
+                    "left": {
+                      "kind": "input",
+                      "name": "childcare_assistance_caregiver_engaged_in_approved_activity"
+                    },
+                    "op": "eq",
+                    "right": {
+                      "kind": "literal",
+                      "value": {
+                        "kind": "bool",
+                        "value": true
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "not",
+              "item": {
+                "kind": "derived",
+                "name": "childcare_subsidy_payable_under_regulation_34"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_subsidy_payable_hours_regulation_35",
+        "name": "childcare_subsidy_payable_hours_regulation_35",
+        "entity": "Person",
+        "dtype": "decimal",
+        "unit": null,
+        "period": "Year",
+        "source": "Social Security Regulations 2018 reg 35",
+        "source_url": null,
+        "semantics": "scalar",
+        "expr": {
+          "kind": "if",
+          "condition": {
+            "kind": "derived",
+            "name": "childcare_subsidy_payable_under_regulation_35"
+          },
+          "then_expr": {
+            "kind": "min",
+            "items": [
+              {
+                "kind": "max",
+                "items": [
+                  {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "decimal",
+                      "value": "0"
+                    }
+                  },
+                  {
+                    "kind": "input",
+                    "name": "childcare_assistance_requested_hours_per_week"
+                  }
+                ]
+              },
+              {
+                "kind": "parameter_lookup",
+                "parameter": "childcare_subsidy_other_max_weekly_hours",
+                "index": {
+                  "kind": "literal",
+                  "value": {
+                    "kind": "integer",
+                    "value": 0
+                  }
+                }
+              }
+            ]
+          },
+          "else_expr": {
+            "kind": "literal",
+            "value": {
+              "kind": "decimal",
+              "value": "0"
+            }
+          }
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_subsidy_payable_hours",
+        "name": "childcare_subsidy_payable_hours",
+        "entity": "Person",
+        "dtype": "decimal",
+        "unit": null,
+        "period": "Year",
+        "source": "Social Security Regulations 2018 regs 31, 32, 34, and 35",
+        "source_url": null,
+        "semantics": "scalar",
+        "expr": {
+          "kind": "if",
+          "condition": {
+            "kind": "derived",
+            "name": "childcare_subsidy_payable_under_regulation_32"
+          },
+          "then_expr": {
+            "kind": "derived",
+            "name": "childcare_subsidy_payable_hours_regulation_32"
+          },
+          "else_expr": {
+            "kind": "if",
+            "condition": {
+              "kind": "derived",
+              "name": "childcare_subsidy_payable_under_regulation_34"
+            },
+            "then_expr": {
+              "kind": "derived",
+              "name": "childcare_subsidy_payable_hours_regulation_34"
+            },
+            "else_expr": {
+              "kind": "derived",
+              "name": "childcare_subsidy_payable_hours_regulation_35"
+            }
+          }
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#oscar_subsidy_child_age_condition",
+        "name": "oscar_subsidy_child_age_condition",
+        "entity": "Person",
+        "dtype": "judgment",
+        "unit": null,
+        "period": "Year",
+        "source": "Social Security Regulations 2018 reg 38",
+        "source_url": null,
+        "semantics": "judgment",
+        "expr": {
+          "kind": "or",
+          "items": [
+            {
+              "kind": "and",
+              "items": [
+                {
+                  "kind": "comparison",
+                  "left": {
+                    "kind": "input",
+                    "name": "childcare_assistance_child_age_years"
+                  },
+                  "op": "gte",
+                  "right": {
+                    "kind": "parameter_lookup",
+                    "parameter": "oscar_subsidy_lower_age_limit",
+                    "index": {
+                      "kind": "literal",
+                      "value": {
+                        "kind": "integer",
+                        "value": 0
+                      }
+                    }
+                  }
+                },
+                {
+                  "kind": "comparison",
+                  "left": {
+                    "kind": "input",
+                    "name": "childcare_assistance_child_age_years"
+                  },
+                  "op": "lt",
+                  "right": {
+                    "kind": "parameter_lookup",
+                    "parameter": "oscar_subsidy_upper_age_limit",
+                    "index": {
+                      "kind": "literal",
+                      "value": {
+                        "kind": "integer",
+                        "value": 0
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "and",
+              "items": [
+                {
+                  "kind": "comparison",
+                  "left": {
+                    "kind": "input",
+                    "name": "childcare_assistance_child_age_years"
+                  },
+                  "op": "gte",
+                  "right": {
+                    "kind": "parameter_lookup",
+                    "parameter": "oscar_subsidy_upper_age_limit",
+                    "index": {
+                      "kind": "literal",
+                      "value": {
+                        "kind": "integer",
+                        "value": 0
+                      }
+                    }
+                  }
+                },
+                {
+                  "kind": "comparison",
+                  "left": {
+                    "kind": "input",
+                    "name": "childcare_assistance_child_disability_allowance_payable"
+                  },
+                  "op": "eq",
+                  "right": {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "bool",
+                      "value": true
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#oscar_subsidy_child_eligible",
+        "name": "oscar_subsidy_child_eligible",
+        "entity": "Person",
+        "dtype": "judgment",
+        "unit": null,
+        "period": "Year",
+        "source": "Social Security Regulations 2018 reg 38",
+        "source_url": null,
+        "semantics": "judgment",
+        "expr": {
+          "kind": "and",
+          "items": [
+            {
+              "kind": "and",
+              "items": [
+                {
+                  "kind": "comparison",
+                  "left": {
+                    "kind": "input",
+                    "name": "childcare_assistance_child_is_dependent_child"
+                  },
+                  "op": "eq",
+                  "right": {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "bool",
+                      "value": true
+                    }
+                  }
+                },
+                {
+                  "kind": "derived",
+                  "name": "childcare_assistance_meets_minimum_weekly_participation"
+                }
+              ]
+            },
+            {
+              "kind": "derived",
+              "name": "oscar_subsidy_child_age_condition"
+            }
+          ]
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#oscar_subsidy_weekly_hours_cap",
+        "name": "oscar_subsidy_weekly_hours_cap",
+        "entity": "Person",
+        "dtype": "decimal",
+        "unit": null,
+        "period": "Year",
+        "source": "Social Security Regulations 2018 regs 41 and 42",
+        "source_url": null,
+        "semantics": "scalar",
+        "expr": {
+          "kind": "if",
+          "condition": {
+            "kind": "comparison",
+            "left": {
+              "kind": "input",
+              "name": "oscar_subsidy_school_holiday_period"
+            },
+            "op": "eq",
+            "right": {
+              "kind": "literal",
+              "value": {
+                "kind": "bool",
+                "value": true
+              }
+            }
+          },
+          "then_expr": {
+            "kind": "parameter_lookup",
+            "parameter": "oscar_subsidy_school_holiday_max_weekly_hours",
+            "index": {
+              "kind": "literal",
+              "value": {
+                "kind": "integer",
+                "value": 0
+              }
+            }
+          },
+          "else_expr": {
+            "kind": "parameter_lookup",
+            "parameter": "oscar_subsidy_school_term_max_weekly_hours",
+            "index": {
+              "kind": "literal",
+              "value": {
+                "kind": "integer",
+                "value": 0
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#oscar_subsidy_approved_activity_condition",
+        "name": "oscar_subsidy_approved_activity_condition",
+        "entity": "Person",
+        "dtype": "judgment",
+        "unit": null,
+        "period": "Year",
+        "source": "Social Security Regulations 2018 regs 40 and 41",
+        "source_url": null,
+        "semantics": "judgment",
+        "expr": {
+          "kind": "and",
+          "items": [
+            {
+              "kind": "derived",
+              "name": "childcare_assistance_other_caregiver_condition"
+            },
+            {
+              "kind": "or",
+              "items": [
+                {
+                  "kind": "or",
+                  "items": [
+                    {
+                      "kind": "or",
+                      "items": [
+                        {
+                          "kind": "comparison",
+                          "left": {
+                            "kind": "input",
+                            "name": "childcare_assistance_caregiver_engaged_in_approved_activity"
+                          },
+                          "op": "eq",
+                          "right": {
+                            "kind": "literal",
+                            "value": {
+                              "kind": "bool",
+                              "value": true
+                            }
+                          }
+                        },
+                        {
+                          "kind": "comparison",
+                          "left": {
+                            "kind": "input",
+                            "name": "childcare_assistance_caregiver_travelling_to_approved_activity"
+                          },
+                          "op": "eq",
+                          "right": {
+                            "kind": "literal",
+                            "value": {
+                              "kind": "bool",
+                              "value": true
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "comparison",
+                      "left": {
+                        "kind": "input",
+                        "name": "childcare_assistance_caregiver_in_shift_employment_period"
+                      },
+                      "op": "eq",
+                      "right": {
+                        "kind": "literal",
+                        "value": {
+                          "kind": "bool",
+                          "value": true
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "kind": "comparison",
+                  "left": {
+                    "kind": "input",
+                    "name": "childcare_assistance_caregiver_travelling_for_shift_employment"
+                  },
+                  "op": "eq",
+                  "right": {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "bool",
+                      "value": true
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#oscar_subsidy_payable_under_regulation_41",
+        "name": "oscar_subsidy_payable_under_regulation_41",
+        "entity": "Person",
+        "dtype": "judgment",
+        "unit": null,
+        "period": "Year",
+        "source": "Social Security Regulations 2018 regs 39 and 41",
+        "source_url": null,
+        "semantics": "judgment",
+        "expr": {
+          "kind": "and",
+          "items": [
+            {
+              "kind": "derived",
+              "name": "oscar_subsidy_child_eligible"
+            },
+            {
+              "kind": "or",
+              "items": [
+                {
+                  "kind": "or",
+                  "items": [
+                    {
+                      "kind": "derived",
+                      "name": "oscar_subsidy_approved_activity_condition"
+                    },
+                    {
+                      "kind": "comparison",
+                      "left": {
+                        "kind": "input",
+                        "name": "childcare_assistance_child_disability_allowance_payable"
+                      },
+                      "op": "eq",
+                      "right": {
+                        "kind": "literal",
+                        "value": {
+                          "kind": "bool",
+                          "value": true
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "kind": "comparison",
+                  "left": {
+                    "kind": "input",
+                    "name": "childcare_assistance_caregiver_also_cares_for_other_child_in_hospital_or_with_disability_allowance"
+                  },
+                  "op": "eq",
+                  "right": {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "bool",
+                      "value": true
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#oscar_subsidy_payable_hours_regulation_41",
+        "name": "oscar_subsidy_payable_hours_regulation_41",
+        "entity": "Person",
+        "dtype": "decimal",
+        "unit": null,
+        "period": "Year",
+        "source": "Social Security Regulations 2018 reg 41",
+        "source_url": null,
+        "semantics": "scalar",
+        "expr": {
+          "kind": "if",
+          "condition": {
+            "kind": "derived",
+            "name": "oscar_subsidy_payable_under_regulation_41"
+          },
+          "then_expr": {
+            "kind": "min",
+            "items": [
+              {
+                "kind": "max",
+                "items": [
+                  {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "decimal",
+                      "value": "0"
+                    }
+                  },
+                  {
+                    "kind": "input",
+                    "name": "childcare_assistance_requested_hours_per_week"
+                  }
+                ]
+              },
+              {
+                "kind": "derived",
+                "name": "oscar_subsidy_weekly_hours_cap"
+              }
+            ]
+          },
+          "else_expr": {
+            "kind": "literal",
+            "value": {
+              "kind": "decimal",
+              "value": "0"
+            }
+          }
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#oscar_subsidy_payable_under_regulation_42",
+        "name": "oscar_subsidy_payable_under_regulation_42",
+        "entity": "Person",
+        "dtype": "judgment",
+        "unit": null,
+        "period": "Year",
+        "source": "Social Security Regulations 2018 regs 39 and 42",
+        "source_url": null,
+        "semantics": "judgment",
+        "expr": {
+          "kind": "and",
+          "items": [
+            {
+              "kind": "and",
+              "items": [
+                {
+                  "kind": "and",
+                  "items": [
+                    {
+                      "kind": "derived",
+                      "name": "oscar_subsidy_child_eligible"
+                    },
+                    {
+                      "kind": "comparison",
+                      "left": {
+                        "kind": "input",
+                        "name": "childcare_assistance_caregiver_has_serious_disability_or_illness_certificate"
+                      },
+                      "op": "eq",
+                      "right": {
+                        "kind": "literal",
+                        "value": {
+                          "kind": "bool",
+                          "value": true
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "kind": "comparison",
+                  "left": {
+                    "kind": "input",
+                    "name": "childcare_assistance_caregiver_needs_childcare_hours_per_week"
+                  },
+                  "op": "gt",
+                  "right": {
+                    "kind": "parameter_lookup",
+                    "parameter": "oscar_subsidy_serious_disability_hours_needed_threshold",
+                    "index": {
+                      "kind": "literal",
+                      "value": {
+                        "kind": "integer",
+                        "value": 0
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "derived",
+              "name": "childcare_assistance_other_caregiver_condition"
+            }
+          ]
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#oscar_subsidy_payable_hours_regulation_42",
+        "name": "oscar_subsidy_payable_hours_regulation_42",
+        "entity": "Person",
+        "dtype": "decimal",
+        "unit": null,
+        "period": "Year",
+        "source": "Social Security Regulations 2018 reg 42",
+        "source_url": null,
+        "semantics": "scalar",
+        "expr": {
+          "kind": "if",
+          "condition": {
+            "kind": "derived",
+            "name": "oscar_subsidy_payable_under_regulation_42"
+          },
+          "then_expr": {
+            "kind": "min",
+            "items": [
+              {
+                "kind": "max",
+                "items": [
+                  {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "decimal",
+                      "value": "0"
+                    }
+                  },
+                  {
+                    "kind": "input",
+                    "name": "childcare_assistance_requested_hours_per_week"
+                  }
+                ]
+              },
+              {
+                "kind": "derived",
+                "name": "oscar_subsidy_weekly_hours_cap"
+              }
+            ]
+          },
+          "else_expr": {
+            "kind": "literal",
+            "value": {
+              "kind": "decimal",
+              "value": "0"
+            }
+          }
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#oscar_subsidy_payable_hours",
+        "name": "oscar_subsidy_payable_hours",
+        "entity": "Person",
+        "dtype": "decimal",
+        "unit": null,
+        "period": "Year",
+        "source": "Social Security Regulations 2018 regs 39, 41, and 42",
+        "source_url": null,
+        "semantics": "scalar",
+        "expr": {
+          "kind": "if",
+          "condition": {
+            "kind": "derived",
+            "name": "oscar_subsidy_payable_under_regulation_41"
+          },
+          "then_expr": {
+            "kind": "derived",
+            "name": "oscar_subsidy_payable_hours_regulation_41"
+          },
+          "else_expr": {
+            "kind": "derived",
+            "name": "oscar_subsidy_payable_hours_regulation_42"
+          }
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_schedule_2_hourly_rate_before_fee_cap",
+        "name": "childcare_assistance_schedule_2_hourly_rate_before_fee_cap",
+        "entity": "Person",
+        "dtype": "decimal",
+        "unit": "NZD",
+        "period": "Year",
+        "source": "Social Security Regulations 2018 Schedule 2",
+        "source_url": null,
+        "semantics": "scalar",
+        "expr": {
+          "kind": "if",
+          "condition": {
+            "kind": "comparison",
+            "left": {
+              "kind": "input",
+              "name": "childcare_assistance_dependent_children_count"
+            },
+            "op": "lte",
+            "right": {
+              "kind": "literal",
+              "value": {
+                "kind": "integer",
+                "value": 1
+              }
+            }
+          },
+          "then_expr": {
+            "kind": "if",
+            "condition": {
+              "kind": "comparison",
+              "left": {
+                "kind": "input",
+                "name": "childcare_assistance_household_income_before_tax"
+              },
+              "op": "lt",
+              "right": {
+                "kind": "parameter_lookup",
+                "parameter": "childcare_assistance_one_child_income_threshold_1",
+                "index": {
+                  "kind": "literal",
+                  "value": {
+                    "kind": "integer",
+                    "value": 0
+                  }
+                }
+              }
+            },
+            "then_expr": {
+              "kind": "parameter_lookup",
+              "parameter": "childcare_assistance_highest_hourly_rate",
+              "index": {
+                "kind": "literal",
+                "value": {
+                  "kind": "integer",
+                  "value": 0
+                }
+              }
+            },
+            "else_expr": {
+              "kind": "if",
+              "condition": {
+                "kind": "comparison",
+                "left": {
+                  "kind": "input",
+                  "name": "childcare_assistance_household_income_before_tax"
+                },
+                "op": "lt",
+                "right": {
+                  "kind": "parameter_lookup",
+                  "parameter": "childcare_assistance_one_child_income_threshold_2",
+                  "index": {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "integer",
+                      "value": 0
+                    }
+                  }
+                }
+              },
+              "then_expr": {
+                "kind": "parameter_lookup",
+                "parameter": "childcare_assistance_second_hourly_rate",
+                "index": {
+                  "kind": "literal",
+                  "value": {
+                    "kind": "integer",
+                    "value": 0
+                  }
+                }
+              },
+              "else_expr": {
+                "kind": "if",
+                "condition": {
+                  "kind": "comparison",
+                  "left": {
+                    "kind": "input",
+                    "name": "childcare_assistance_household_income_before_tax"
+                  },
+                  "op": "lt",
+                  "right": {
+                    "kind": "parameter_lookup",
+                    "parameter": "childcare_assistance_one_child_income_threshold_3",
+                    "index": {
+                      "kind": "literal",
+                      "value": {
+                        "kind": "integer",
+                        "value": 0
+                      }
+                    }
+                  }
+                },
+                "then_expr": {
+                  "kind": "parameter_lookup",
+                  "parameter": "childcare_assistance_third_hourly_rate",
+                  "index": {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "integer",
+                      "value": 0
+                    }
+                  }
+                },
+                "else_expr": {
+                  "kind": "if",
+                  "condition": {
+                    "kind": "comparison",
+                    "left": {
+                      "kind": "input",
+                      "name": "childcare_assistance_household_income_before_tax"
+                    },
+                    "op": "lt",
+                    "right": {
+                      "kind": "parameter_lookup",
+                      "parameter": "childcare_assistance_one_child_income_threshold_4",
+                      "index": {
+                        "kind": "literal",
+                        "value": {
+                          "kind": "integer",
+                          "value": 0
+                        }
+                      }
+                    }
+                  },
+                  "then_expr": {
+                    "kind": "parameter_lookup",
+                    "parameter": "childcare_assistance_fourth_hourly_rate",
+                    "index": {
+                      "kind": "literal",
+                      "value": {
+                        "kind": "integer",
+                        "value": 0
+                      }
+                    }
+                  },
+                  "else_expr": {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "decimal",
+                      "value": "0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "else_expr": {
+            "kind": "if",
+            "condition": {
+              "kind": "comparison",
+              "left": {
+                "kind": "input",
+                "name": "childcare_assistance_dependent_children_count"
+              },
+              "op": "eq",
+              "right": {
+                "kind": "literal",
+                "value": {
+                  "kind": "integer",
+                  "value": 2
+                }
+              }
+            },
+            "then_expr": {
+              "kind": "if",
+              "condition": {
+                "kind": "comparison",
+                "left": {
+                  "kind": "input",
+                  "name": "childcare_assistance_household_income_before_tax"
+                },
+                "op": "lt",
+                "right": {
+                  "kind": "parameter_lookup",
+                  "parameter": "childcare_assistance_two_children_income_threshold_1",
+                  "index": {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "integer",
+                      "value": 0
+                    }
+                  }
+                }
+              },
+              "then_expr": {
+                "kind": "parameter_lookup",
+                "parameter": "childcare_assistance_highest_hourly_rate",
+                "index": {
+                  "kind": "literal",
+                  "value": {
+                    "kind": "integer",
+                    "value": 0
+                  }
+                }
+              },
+              "else_expr": {
+                "kind": "if",
+                "condition": {
+                  "kind": "comparison",
+                  "left": {
+                    "kind": "input",
+                    "name": "childcare_assistance_household_income_before_tax"
+                  },
+                  "op": "lt",
+                  "right": {
+                    "kind": "parameter_lookup",
+                    "parameter": "childcare_assistance_two_children_income_threshold_2",
+                    "index": {
+                      "kind": "literal",
+                      "value": {
+                        "kind": "integer",
+                        "value": 0
+                      }
+                    }
+                  }
+                },
+                "then_expr": {
+                  "kind": "parameter_lookup",
+                  "parameter": "childcare_assistance_second_hourly_rate",
+                  "index": {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "integer",
+                      "value": 0
+                    }
+                  }
+                },
+                "else_expr": {
+                  "kind": "if",
+                  "condition": {
+                    "kind": "comparison",
+                    "left": {
+                      "kind": "input",
+                      "name": "childcare_assistance_household_income_before_tax"
+                    },
+                    "op": "lt",
+                    "right": {
+                      "kind": "parameter_lookup",
+                      "parameter": "childcare_assistance_two_children_income_threshold_3",
+                      "index": {
+                        "kind": "literal",
+                        "value": {
+                          "kind": "integer",
+                          "value": 0
+                        }
+                      }
+                    }
+                  },
+                  "then_expr": {
+                    "kind": "parameter_lookup",
+                    "parameter": "childcare_assistance_third_hourly_rate",
+                    "index": {
+                      "kind": "literal",
+                      "value": {
+                        "kind": "integer",
+                        "value": 0
+                      }
+                    }
+                  },
+                  "else_expr": {
+                    "kind": "if",
+                    "condition": {
+                      "kind": "comparison",
+                      "left": {
+                        "kind": "input",
+                        "name": "childcare_assistance_household_income_before_tax"
+                      },
+                      "op": "lt",
+                      "right": {
+                        "kind": "parameter_lookup",
+                        "parameter": "childcare_assistance_two_children_income_threshold_4",
+                        "index": {
+                          "kind": "literal",
+                          "value": {
+                            "kind": "integer",
+                            "value": 0
+                          }
+                        }
+                      }
+                    },
+                    "then_expr": {
+                      "kind": "parameter_lookup",
+                      "parameter": "childcare_assistance_fourth_hourly_rate",
+                      "index": {
+                        "kind": "literal",
+                        "value": {
+                          "kind": "integer",
+                          "value": 0
+                        }
+                      }
+                    },
+                    "else_expr": {
+                      "kind": "literal",
+                      "value": {
+                        "kind": "decimal",
+                        "value": "0"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "else_expr": {
+              "kind": "if",
+              "condition": {
+                "kind": "comparison",
+                "left": {
+                  "kind": "input",
+                  "name": "childcare_assistance_household_income_before_tax"
+                },
+                "op": "lt",
+                "right": {
+                  "kind": "parameter_lookup",
+                  "parameter": "childcare_assistance_three_plus_children_income_threshold_1",
+                  "index": {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "integer",
+                      "value": 0
+                    }
+                  }
+                }
+              },
+              "then_expr": {
+                "kind": "parameter_lookup",
+                "parameter": "childcare_assistance_highest_hourly_rate",
+                "index": {
+                  "kind": "literal",
+                  "value": {
+                    "kind": "integer",
+                    "value": 0
+                  }
+                }
+              },
+              "else_expr": {
+                "kind": "if",
+                "condition": {
+                  "kind": "comparison",
+                  "left": {
+                    "kind": "input",
+                    "name": "childcare_assistance_household_income_before_tax"
+                  },
+                  "op": "lt",
+                  "right": {
+                    "kind": "parameter_lookup",
+                    "parameter": "childcare_assistance_three_plus_children_income_threshold_2",
+                    "index": {
+                      "kind": "literal",
+                      "value": {
+                        "kind": "integer",
+                        "value": 0
+                      }
+                    }
+                  }
+                },
+                "then_expr": {
+                  "kind": "parameter_lookup",
+                  "parameter": "childcare_assistance_second_hourly_rate",
+                  "index": {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "integer",
+                      "value": 0
+                    }
+                  }
+                },
+                "else_expr": {
+                  "kind": "if",
+                  "condition": {
+                    "kind": "comparison",
+                    "left": {
+                      "kind": "input",
+                      "name": "childcare_assistance_household_income_before_tax"
+                    },
+                    "op": "lt",
+                    "right": {
+                      "kind": "parameter_lookup",
+                      "parameter": "childcare_assistance_three_plus_children_income_threshold_3",
+                      "index": {
+                        "kind": "literal",
+                        "value": {
+                          "kind": "integer",
+                          "value": 0
+                        }
+                      }
+                    }
+                  },
+                  "then_expr": {
+                    "kind": "parameter_lookup",
+                    "parameter": "childcare_assistance_third_hourly_rate",
+                    "index": {
+                      "kind": "literal",
+                      "value": {
+                        "kind": "integer",
+                        "value": 0
+                      }
+                    }
+                  },
+                  "else_expr": {
+                    "kind": "if",
+                    "condition": {
+                      "kind": "comparison",
+                      "left": {
+                        "kind": "input",
+                        "name": "childcare_assistance_household_income_before_tax"
+                      },
+                      "op": "lt",
+                      "right": {
+                        "kind": "parameter_lookup",
+                        "parameter": "childcare_assistance_three_plus_children_income_threshold_4",
+                        "index": {
+                          "kind": "literal",
+                          "value": {
+                            "kind": "integer",
+                            "value": 0
+                          }
+                        }
+                      }
+                    },
+                    "then_expr": {
+                      "kind": "parameter_lookup",
+                      "parameter": "childcare_assistance_fourth_hourly_rate",
+                      "index": {
+                        "kind": "literal",
+                        "value": {
+                          "kind": "integer",
+                          "value": 0
+                        }
+                      }
+                    },
+                    "else_expr": {
+                      "kind": "literal",
+                      "value": {
+                        "kind": "decimal",
+                        "value": "0"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_actual_or_averaged_hourly_fee_payable",
+        "name": "childcare_assistance_actual_or_averaged_hourly_fee_payable",
+        "entity": "Person",
+        "dtype": "decimal",
+        "unit": "NZD",
+        "period": "Year",
+        "source": "Social Security Regulations 2018 reg 24(2) and (3)",
+        "source_url": null,
+        "semantics": "scalar",
+        "expr": {
+          "kind": "if",
+          "condition": {
+            "kind": "and",
+            "items": [
+              {
+                "kind": "comparison",
+                "left": {
+                  "kind": "input",
+                  "name": "childcare_assistance_periodic_flat_fee_payable"
+                },
+                "op": "eq",
+                "right": {
+                  "kind": "literal",
+                  "value": {
+                    "kind": "bool",
+                    "value": true
+                  }
+                }
+              },
+              {
+                "kind": "comparison",
+                "left": {
+                  "kind": "input",
+                  "name": "childcare_assistance_flat_fee_enrolled_hours"
+                },
+                "op": "gt",
+                "right": {
+                  "kind": "literal",
+                  "value": {
+                    "kind": "integer",
+                    "value": 0
+                  }
+                }
+              }
+            ]
+          },
+          "then_expr": {
+            "kind": "div",
+            "left": {
+              "kind": "max",
+              "items": [
+                {
+                  "kind": "literal",
+                  "value": {
+                    "kind": "decimal",
+                    "value": "0"
+                  }
+                },
+                {
+                  "kind": "sub",
+                  "left": {
+                    "kind": "input",
+                    "name": "childcare_assistance_periodic_flat_fee"
+                  },
+                  "right": {
+                    "kind": "input",
+                    "name": "childcare_assistance_third_party_flat_fee_payment"
+                  }
+                }
+              ]
+            },
+            "right": {
+              "kind": "input",
+              "name": "childcare_assistance_flat_fee_enrolled_hours"
+            }
+          },
+          "else_expr": {
+            "kind": "max",
+            "items": [
+              {
+                "kind": "literal",
+                "value": {
+                  "kind": "decimal",
+                  "value": "0"
+                }
+              },
+              {
+                "kind": "sub",
+                "left": {
+                  "kind": "input",
+                  "name": "childcare_assistance_stated_actual_hourly_fee"
+                },
+                "right": {
+                  "kind": "input",
+                  "name": "childcare_assistance_third_party_hourly_fee_payment"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_hourly_fee_cap",
+        "name": "childcare_assistance_hourly_fee_cap",
+        "entity": "Person",
+        "dtype": "decimal",
+        "unit": "NZD",
+        "period": "Year",
+        "source": "Social Security Regulations 2018 reg 24",
+        "source_url": null,
+        "semantics": "scalar",
+        "expr": {
+          "kind": "if",
+          "condition": {
+            "kind": "comparison",
+            "left": {
+              "kind": "input",
+              "name": "childcare_assistance_regulation_28_absence_applies"
+            },
+            "op": "eq",
+            "right": {
+              "kind": "literal",
+              "value": {
+                "kind": "bool",
+                "value": true
+              }
+            }
+          },
+          "then_expr": {
+            "kind": "max",
+            "items": [
+              {
+                "kind": "derived",
+                "name": "childcare_assistance_actual_or_averaged_hourly_fee_payable"
+              },
+              {
+                "kind": "input",
+                "name": "childcare_assistance_placekeeping_hourly_fee"
+              }
+            ]
+          },
+          "else_expr": {
+            "kind": "derived",
+            "name": "childcare_assistance_actual_or_averaged_hourly_fee_payable"
+          }
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_hourly_rate_after_fee_cap",
+        "name": "childcare_assistance_hourly_rate_after_fee_cap",
+        "entity": "Person",
+        "dtype": "decimal",
+        "unit": "NZD",
+        "period": "Year",
+        "source": "Social Security Regulations 2018 regs 24, 36, and 44",
+        "source_url": null,
+        "semantics": "scalar",
+        "expr": {
+          "kind": "min",
+          "items": [
+            {
+              "kind": "derived",
+              "name": "childcare_assistance_schedule_2_hourly_rate_before_fee_cap"
+            },
+            {
+              "kind": "derived",
+              "name": "childcare_assistance_hourly_fee_cap"
+            }
+          ]
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_assistance_not_blocked_by_other_government_funding",
+        "name": "childcare_assistance_not_blocked_by_other_government_funding",
+        "entity": "Person",
+        "dtype": "judgment",
+        "unit": null,
+        "period": "Year",
+        "source": "Social Security Regulations 2018 reg 23",
+        "source_url": null,
+        "semantics": "judgment",
+        "expr": {
+          "kind": "or",
+          "items": [
+            {
+              "kind": "not",
+              "item": {
+                "kind": "and",
+                "items": [
+                  {
+                    "kind": "comparison",
+                    "left": {
+                      "kind": "input",
+                      "name": "childcare_assistance_other_government_funding_purchases_childcare_hour"
+                    },
+                    "op": "eq",
+                    "right": {
+                      "kind": "literal",
+                      "value": {
+                        "kind": "bool",
+                        "value": true
+                      }
+                    }
+                  },
+                  {
+                    "kind": "comparison",
+                    "left": {
+                      "kind": "input",
+                      "name": "childcare_assistance_other_government_funding_amount_per_hour"
+                    },
+                    "op": "gt",
+                    "right": {
+                      "kind": "derived",
+                      "name": "childcare_assistance_hourly_rate_after_fee_cap"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "kind": "comparison",
+              "left": {
+                "kind": "input",
+                "name": "childcare_assistance_home_based_top_up_exception_applies"
+              },
+              "op": "eq",
+              "right": {
+                "kind": "literal",
+                "value": {
+                  "kind": "bool",
+                  "value": true
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#childcare_subsidy_weekly_payment",
+        "name": "childcare_subsidy_weekly_payment",
+        "entity": "Person",
+        "dtype": "decimal",
+        "unit": "NZD",
+        "period": "Year",
+        "source": "Social Security Act 2018 s 77; Social Security Regulations 2018 regs 21, 23, 24, 31, 32, 34, 35, and 36",
+        "source_url": null,
+        "semantics": "scalar",
+        "expr": {
+          "kind": "if",
+          "condition": {
+            "kind": "and",
+            "items": [
+              {
+                "kind": "and",
+                "items": [
+                  {
+                    "kind": "comparison",
+                    "left": {
+                      "kind": "input",
+                      "name": "childcare_subsidy_granted_for_child"
+                    },
+                    "op": "eq",
+                    "right": {
+                      "kind": "literal",
+                      "value": {
+                        "kind": "bool",
+                        "value": true
+                      }
+                    }
+                  },
+                  {
+                    "kind": "derived",
+                    "name": "childcare_assistance_not_receiving_both_subsidies"
+                  }
+                ]
+              },
+              {
+                "kind": "derived",
+                "name": "childcare_assistance_not_blocked_by_other_government_funding"
+              }
+            ]
+          },
+          "then_expr": {
+            "kind": "mul",
+            "left": {
+              "kind": "derived",
+              "name": "childcare_subsidy_payable_hours"
+            },
+            "right": {
+              "kind": "derived",
+              "name": "childcare_assistance_hourly_rate_after_fee_cap"
+            }
+          },
+          "else_expr": {
+            "kind": "literal",
+            "value": {
+              "kind": "decimal",
+              "value": "0"
+            }
+          }
+        }
+      },
+      {
+        "id": "nz:regulations/social_security/childcare_assistance/core#oscar_subsidy_weekly_payment",
+        "name": "oscar_subsidy_weekly_payment",
+        "entity": "Person",
+        "dtype": "decimal",
+        "unit": "NZD",
+        "period": "Year",
+        "source": "Social Security Act 2018 s 77; Social Security Regulations 2018 regs 21, 23, 24, 39, 41, 42, and 44",
+        "source_url": null,
+        "semantics": "scalar",
+        "expr": {
+          "kind": "if",
+          "condition": {
+            "kind": "and",
+            "items": [
+              {
+                "kind": "and",
+                "items": [
+                  {
+                    "kind": "comparison",
+                    "left": {
+                      "kind": "input",
+                      "name": "oscar_subsidy_granted_for_child"
+                    },
+                    "op": "eq",
+                    "right": {
+                      "kind": "literal",
+                      "value": {
+                        "kind": "bool",
+                        "value": true
+                      }
+                    }
+                  },
+                  {
+                    "kind": "derived",
+                    "name": "childcare_assistance_not_receiving_both_subsidies"
+                  }
+                ]
+              },
+              {
+                "kind": "derived",
+                "name": "childcare_assistance_not_blocked_by_other_government_funding"
+              }
+            ]
+          },
+          "then_expr": {
+            "kind": "mul",
+            "left": {
+              "kind": "derived",
+              "name": "oscar_subsidy_payable_hours"
+            },
+            "right": {
+              "kind": "derived",
+              "name": "childcare_assistance_hourly_rate_after_fee_cap"
+            }
+          },
+          "else_expr": {
+            "kind": "literal",
+            "value": {
+              "kind": "decimal",
+              "value": "0"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "metadata": {
+    "evaluation_order": [
+      "childcare_assistance_actual_or_averaged_hourly_fee_payable",
+      "childcare_assistance_caregiver_eligible_under_act",
+      "childcare_assistance_hourly_fee_cap",
+      "childcare_assistance_meets_minimum_weekly_participation",
+      "childcare_assistance_not_receiving_both_subsidies",
+      "childcare_assistance_other_caregiver_condition",
+      "childcare_assistance_schedule_2_hourly_rate_before_fee_cap",
+      "childcare_assistance_hourly_rate_after_fee_cap",
+      "childcare_assistance_not_blocked_by_other_government_funding",
+      "childcare_subsidy_approved_activity_condition",
+      "childcare_subsidy_child_age_condition",
+      "childcare_subsidy_child_eligible",
+      "childcare_subsidy_payable_under_regulation_32",
+      "childcare_subsidy_payable_hours_regulation_32",
+      "childcare_subsidy_payable_under_regulation_34",
+      "childcare_subsidy_payable_hours_regulation_34",
+      "childcare_subsidy_payable_under_regulation_35",
+      "childcare_subsidy_payable_hours_regulation_35",
+      "childcare_subsidy_payable_hours",
+      "childcare_subsidy_weekly_payment",
+      "oscar_subsidy_approved_activity_condition",
+      "oscar_subsidy_child_age_condition",
+      "oscar_subsidy_child_eligible",
+      "oscar_subsidy_payable_under_regulation_41",
+      "oscar_subsidy_payable_under_regulation_42",
+      "oscar_subsidy_weekly_hours_cap",
+      "oscar_subsidy_payable_hours_regulation_41",
+      "oscar_subsidy_payable_hours_regulation_42",
+      "oscar_subsidy_payable_hours",
+      "oscar_subsidy_weekly_payment"
+    ],
+    "fast_path": {
+      "strategy": "generic_bulk",
+      "compatible": true,
+      "blockers": []
+    }
+  }
+}

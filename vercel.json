@@ -19,15 +19,19 @@
   ],
   "functions": {
     "api/calculate.py": {
+      "excludeFiles": "nz-api/**",
       "maxDuration": 60
     },
     "api/series.py": {
+      "excludeFiles": "nz-api/**",
       "maxDuration": 60
     },
     "api/metadata.py": {
+      "excludeFiles": "nz-api/**",
       "maxDuration": 10
     },
     "api/households.py": {
+      "excludeFiles": "nz-api/**",
       "maxDuration": 60
     }
   }

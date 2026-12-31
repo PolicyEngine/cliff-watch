@@ -1,0 +1,9 @@
+{
+  "rulespec_commit": "7ec7e7c85572564649d4687dd6e8df6f09af5474",
+  "module": "nz/regulations/social_security/childcare_assistance/core.yaml",
+  "source_sha256": "eb61ffdda8026cba1860c3f9cdcdadfb42901abfbefbb37464bcc7c979f6bf64",
+  "engine_sha256": {
+    "Darwin-arm64": "674ca6e70afdccb59c3d6847933bc24b4590105e49db54790f2dcd0bdbbe32d7"
+  },
+  "compiled_sha256": "8f1397d7a82dcc66f45a55aa2694f1c858a2798690b03131ece67a68861a9e39"
+}
